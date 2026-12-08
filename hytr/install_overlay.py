@@ -106,24 +106,8 @@ def apply(s):
         'cert_renew_force() { if [[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]; then hytr_srv_cert_sync; elif [[ $(cf CERT_CLIENT) == certbot ]]; then')
     rep('  [[ $(cf CERT_CLIENT) == self ]] && { note "Тестовый сертификат не продлевается.";',
         '  if [[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]; then note "Продлением управляет внешний источник; HYTR только проверяет и синхронизирует копию."; cert_renew_check; return; fi\n  [[ $(cf CERT_CLIENT) == self ]] && { note "Тестовый сертификат не продлевается.";')
-    rep("  EMAIL=${EMAIL:-}\n  if [[ ${CERT_SELF_SIGNED:-0} != 1 ]]; then\n    section \"E-mail\" \"Let's Encrypt напишет, если с сертификатом что-то пойдёт не так. Можно пропустить.\"\n    ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?
-    rep('    show_user "$u"\n  done\n  if [[ -n $gw ]]', '    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then note "Пользователь $u: ключ шлюза — hytr key $u"; else show_user "$u"; fi\n  done\n  if [[ -n $gw ]]')
-    rep('  kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT") — обычный сайт для посторонних"', '  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv "Сайт" "Доступен внутри приватного канала"; else kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT")"; fi')
-    rep('Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged.', 'Приватный канал: 10.77.0.2:$(cf LINK_TT_PORT); имя TLS сохранено.')
-    rep('TrustTunnel port: $PORT (TCP + UDP, from pairing)', 'Порт TrustTunnel: $PORT (TCP + UDP, из сопряжения)')
-    s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
-    rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r1"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
-    return s
- \"Похоже, в адресе ошибка\"\n  fi", "  EMAIL=${EMAIL:-$(cf EMAIL)}")
-    rep("    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n", "    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n    if hytr_srv_uses_webroot && [[ -t 0 && -z $EMAIL ]]; then\n      section \"E-mail\" \"Для выпуска сертификата Let's Encrypt; можно пропустить.\"\n      ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?
-    rep('    show_user "$u"\n  done\n  if [[ -n $gw ]]', '    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then note "Пользователь $u: ключ шлюза — hytr key $u"; else show_user "$u"; fi\n  done\n  if [[ -n $gw ]]')
-    rep('  kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT") — обычный сайт для посторонних"', '  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv "Сайт" "Доступен внутри приватного канала"; else kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT")"; fi')
-    rep('Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged.', 'Приватный канал: 10.77.0.2:$(cf LINK_TT_PORT); имя TLS сохранено.')
-    rep('TrustTunnel port: $PORT (TCP + UDP, from pairing)', 'Порт TrustTunnel: $PORT (TCP + UDP, из сопряжения)')
-    s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
-    rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r1"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
-    return s
- \"Похоже, в адресе ошибка\"\n    fi\n")
+    rep("  EMAIL=${EMAIL:-}\n  if [[ ${CERT_SELF_SIGNED:-0} != 1 ]]; then\n    section \"E-mail\" \"Let's Encrypt напишет, если с сертификатом что-то пойдёт не так. Можно пропустить.\"\n    ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?$' \"Похоже, в адресе ошибка\"\n  fi", "  EMAIL=${EMAIL:-$(cf EMAIL)}")
+    rep("    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n", "    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n    if hytr_srv_uses_webroot && [[ -t 0 && -z $EMAIL ]]; then\n      section \"E-mail\" \"Для выпуска сертификата Let's Encrypt; можно пропустить.\"\n      ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?$' \"Похоже, в адресе ошибка\"\n    fi\n")
     # Linked servers do not print unusable native-client QR links by default.
     rep('    show_user "$u"\n  done\n  if [[ -n $gw ]]', '    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then note "Пользователь $u: ключ шлюза — hytr key $u"; else show_user "$u"; fi\n  done\n  if [[ -n $gw ]]')
     rep('  kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT") — обычный сайт для посторонних"', '  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv "Сайт" "Доступен внутри приватного канала"; else kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT")"; fi')
