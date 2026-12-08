@@ -101,7 +101,7 @@ srv_select_port() {
         "tt-cert.timer|/etc/systemd/system/tt-cert.timer|644|root:root|restart:tt-cert.timer\n",
         '$([[ -f $s/tt-cert.service ]] && printf "%s\\n" "tt-cert.service|/etc/systemd/system/tt-cert.service|644|root:root|daemon" "tt-cert.timer|/etc/systemd/system/tt-cert.timer|644|root:root|restart:tt-cert.timer")\n')
     gw = read("src/lib/gateway.sh")
-    names = """onoff ep_host ep_info doh_name ru_dns_name dns_explain_tunnel dns_explain_ru pick_doh v_ru_custom pick_ru_dns gw_exit_ip gw_apply gw_set gw_guard ru_count ru_fetch ru_active_dir ru_gc ru_download ru_update ru_enable ru_disable norm_dom ru_exc_change ru_exc_add ru_exc_del ru_exc_list ru_status tunnel_alive watchdog endpoint_rollback gw_repin udp_works gw_udp sb_install sb_version gw_update_client gw_update_singbox""".split()
+    names = """onoff ep_host ep_info doh_name ru_dns_name dns_explain_tunnel dns_explain_ru pick_doh v_ru_custom pick_ru_dns gw_exit_ip gw_apply gw_set gw_guard ru_count ru_fetch ru_active_dir ru_gc ru_download ru_update ru_enable ru_disable norm_dom ru_exc_change ru_exc_add ru_exc_del ru_exc_list ru_set_policy ru_status tunnel_alive watchdog endpoint_rollback gw_repin udp_works gw_udp sb_install sb_version gw_update_client gw_update_singbox""".split()
     shared = "\n".join(func(gw,n) for n in names)
     core = rename_hints(core, [("Меняйте через tt (меню) — после правки вручную выполните: tt apply",
                                 "Меняйте командами hyt — после правки вручную выполните: hyt apply", 1)])
