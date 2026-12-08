@@ -108,11 +108,15 @@ def apply(s):
         '  if [[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]; then note "Продлением управляет внешний источник; HYTR только проверяет и синхронизирует копию."; cert_renew_check; return; fi\n  [[ $(cf CERT_CLIENT) == self ]] && { note "Тестовый сертификат не продлевается.";')
     rep("  EMAIL=${EMAIL:-}\n  if [[ ${CERT_SELF_SIGNED:-0} != 1 ]]; then\n    section \"E-mail\" \"Let's Encrypt напишет, если с сертификатом что-то пойдёт не так. Можно пропустить.\"\n    ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?$' \"Похоже, в адресе ошибка\"\n  fi", "  EMAIL=${EMAIL:-$(cf EMAIL)}")
     rep("    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n", "    hytr_srv_choose_cert || die \"Не удалось подготовить сертификат\"\n    if hytr_srv_uses_webroot && [[ -t 0 && -z $EMAIL ]]; then\n      section \"E-mail\" \"Для выпуска сертификата Let's Encrypt; можно пропустить.\"\n      ask EMAIL \"E-mail\" \"$(cf EMAIL)\" '^([^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+)?$' \"Похоже, в адресе ошибка\"\n    fi\n")
-    # Linked servers do not print unusable native-client QR links by default.
-    rep('    show_user "$u"\n  done\n  if [[ -n $gw ]]', '    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then note "Пользователь $u: ключ шлюза — hytr key $u"; else show_user "$u"; fi\n  done\n  if [[ -n $gw ]]')
+    # Export both link formats for every user, including arbitrary user names.
+    rep("  local gw=''\n  for u in $(user_names); do\n    case $u in gw|gateway|router) gw=$u; continue ;; esac\n    show_user \"$u\"\n  done\n  if [[ -n $gw ]]; then show_key \"$gw\"; else echo; note \"Для шлюза: hytr key ИМЯ — ключ подключения одной строкой.\"; fi", "  hytr_server_exports || return 1")
+    rep("  kv \"Управление\" \"hytr\"\n  kv \"Журнал\" \"$LOG\"", "  kv \"Управление\" \"hytr\"\n  kv \"Ключ шлюза\" \"ttgw: — ниже, для VPS-1\"\n  kv \"Ссылки\" \"tt:// — ниже, для приложений\"\n  kv \"Журнал\" \"$LOG\"")
     rep('  kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT") — обычный сайт для посторонних"', '  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv "Сайт" "Доступен внутри приватного канала"; else kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix "$PORT")"; fi')
     rep('Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged.', 'Приватный канал: 10.77.0.2:$(cf LINK_TT_PORT); имя TLS сохранено.')
     rep('TrustTunnel port: $PORT (TCP + UDP, from pairing)', 'Порт TrustTunnel: $PORT (TCP + UDP, из сопряжения)')
     s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
     rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r1"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
+    rep("      IFS= read -r -s -n 65536 -p \"$(ui_prompt 'Ключ подключения TrustTunnel')\" key || return 1\n      echo", "      hytr_read_masked key \"$(ui_prompt 'Ключ подключения TrustTunnel')\" 65536 || return 1")
+    rep("    IFS= read -r -s -p \"$(ui_prompt \"$_uq\")\" _ua || die \"Ввод прерван\"\n    echo", "    hytr_read_masked _ua \"$(ui_prompt \"$_uq\")\" 65536 || die \"Ввод прерван\"")
+    rep("ask_secret pass \"Пароль TrustTunnel (не отображается)\"", "ask_secret pass \"Пароль TrustTunnel (маскируется)\"")
     return s

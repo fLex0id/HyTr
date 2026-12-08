@@ -21,6 +21,7 @@ jobs:
           python3 -m unittest discover -s hytr -p 'test_link.py' -v
           bash hytr/check_regressions.sh
           bash hytr/check_install_ui.sh
+          python3 hytr/check_masked.py
           bash hytr/check_performance.sh
       - name: HYTR inherited direct-mode regressions and PTY
         run: |

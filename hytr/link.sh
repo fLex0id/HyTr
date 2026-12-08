@@ -304,8 +304,9 @@ hytr_link_prepare() {
   pkg_install python3 ca-certificates curl util-linux || die "Базовые зависимости"
   if [[ $action == join ]]; then
     section "Сопряжение серверов" "Введите код H2-..., полученный на первом VPS. Это не ключ TrustTunnel."
-    IFS= read -r -s -p "Код сопряжения (H2-...): " code || return 1; echo
+    hytr_read_masked code "Код сопряжения (H2-...): " 65536 || return 1
     printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect >/dev/null || die "Неверный код"
+    ok "Код сопряжения принят"
     outer_port=0
   else
     mode=$action

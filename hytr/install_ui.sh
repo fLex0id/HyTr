@@ -101,7 +101,7 @@ hytr_install_memo() {
         note "hytr list — список клиентов; hytr show ИМЯ — ссылка клиента"
       fi ;;
     server)
-      note "Сохраните ключ TrustTunnel для VPS-1: hytr key ИМЯ"
+      note "Сохраните строку ttgw: из блока данных подключения. Показать снова: hytr key ИМЯ"
       case $(cf LINK_MODE direct-tt) in
         direct-hy2)
           ok "ЭТАП 1/2 ЗАВЕРШЁН: VPS-2 готов."
@@ -170,4 +170,49 @@ hytr_install_log_latest() {
   note "Журнал: $latest"
   note "Полный файл: less $latest"
   tail -n 120 -- "$latest"
+}
+
+# Display secrets explicitly only to the installer output, never to hytr_event.
+# In private mode the native link is still useful as an import format; QR
+# codes and direct native access remain available through the existing menu.
+hytr_server_exports() {
+  local u l k failed=0
+  local -a users=()
+  mapfile -t users < <(user_names)
+  (( ${#users[@]} )) || { err "Не найдено пользователей для экспорта"; return 1; }
+  section "Данные подключения"
+  note "Скопируйте ttgw: для VPS-1. Ссылка tt:// — альтернативный формат импорта."
+  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then
+    note "Прямой доступ нативных приложений снаружи закрыт; ключи остаются пригодны для настройки шлюза."
+  fi
+  for u in "${users[@]}"; do
+    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then
+      if l=$(tt_link "$u") && [[ $l == tt://* && $l != *$'\n'* ]]; then
+        card "Пользователь $u · ссылка TrustTunnel"
+        card_end
+        printf '\n%s\n\n' "$l"
+      else
+        err "Не удалось сформировать tt:// для $u. Повторить: hytr link $u"
+        failed=1
+      fi
+    elif ! show_user "$u"; then
+      failed=1
+    fi
+    if k=$(gw_key "$u") && [[ $k == ttgw:* && $k != *$'\n'* ]]; then
+      card "Ключ шлюза · $u"
+      card_line "Вставьте на VPS-1 при запросе ключа TrustTunnel."
+      card_end
+      printf '\n%s\n\n' "$k"
+      note "Показать снова: hytr key $u"
+    else
+      err "Не удалось сформировать ttgw: для $u. Повторить: hytr key $u"
+      failed=1
+    fi
+  done
+  note "Оба формата содержат учётные данные. Не публикуйте их и не отправляйте в журналы."
+  if (( failed )); then
+    warn "Служба не удалена: экспорт неполный. Проверьте hytr users, hytr key ИМЯ и hytr link ИМЯ."
+    return 1
+  fi
+  return 0
 }

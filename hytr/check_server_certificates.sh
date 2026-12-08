@@ -41,6 +41,10 @@ grep -F "cert_chain_path = \"$(cert_dir)/fullchain.pem\"" /opt/trusttunnel/hosts
 systemctl is-active --quiet trusttunnel nginx tt-cert.timer
 curl -q -fsS --noproxy '*' --cacert "$fixture/ca.pem" --resolve "hy-server.test:$port:127.0.0.1" "https://hy-server.test:$port/" -o /dev/null
 hytr key gw >/dev/null
+# A successful real installation must display both complete formats for each user.
+for prefix in ttgw: tt://; do
+  [[ $(grep -Ec "^ *$prefix" "$fixture/install.log") -ge 2 ]]
+done
 grep -F 'ExecStart=/usr/local/sbin/hytr cert renew' /etc/systemd/system/tt-cert.service
 old=$(cert_dir)
 pid=$(systemctl show -p MainPID --value trusttunnel)

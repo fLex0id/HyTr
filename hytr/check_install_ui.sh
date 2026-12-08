@@ -73,3 +73,22 @@ grep -F 'DNS-over-HTTPS (DoH' "$d/dns-tunnel"
 grep -F 'choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"' dist/hytr.sh
 grep -F 'choose mode "Обфускация" "$(cf HY_MODE salamander)" "salamander|Salamander|" "none|Без обфускации|"' dist/hytr.sh
 echo 'PASS DNS defaults, existing/explicit values, DNS labels, consistent obfuscation order'
+
+# Arbitrary names, both formats, all three modes. No real secrets in fixtures.
+user_names(){ printf '%s\n' custom gw; }
+tt_link(){ printf 'tt://FIXTURE-%s\n' "$1"; }
+gw_key(){ printf 'ttgw:FIXTURE-%s\n' "$1"; }
+show_user(){ tt_link "$1"; }
+for mode in direct-tt reverse-hy2 direct-hy2; do
+  CFG=([ROLE]=server [LINK_MODE]="$mode")
+  hytr_server_exports >"$d/exports"
+  for name in custom gw; do
+    grep -Fxq "tt://FIXTURE-$name" "$d/exports"
+    grep -Fxq "ttgw:FIXTURE-$name" "$d/exports"
+  done
+done
+! grep -F 'FIXTURE-' "$LOG"
+gw_key(){ return 1; }
+if hytr_server_exports >"$d/failed" 2>&1; then echo 'Missing export must fail'; exit 1; fi
+grep -Fq 'экспорт неполный' "$d/failed"
+echo 'PASS both export formats for every user and all modes, no event-log secrets, explicit failure'
