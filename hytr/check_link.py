@@ -89,6 +89,7 @@ def one(bins,mode,obfs,proto):
             hf=nd/"hy.json";hf.write_text(json.dumps(cfg));readable(hf,"hytr-link")
             go(n,"nft","-c","-f",gf);go(n,"nft","-f",gf)
             go(n,"wg-quick","up",wgfile)
+            assert json.loads(subprocess.check_output(ns(n,"ip","-j","link","show","dev","wg-hytr")))[0]["mtu"]==1120
             configs[n]=hf
         # Match the shipped systemd service environment in the isolated lab.
         server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",hy,"server","-c",configs[listener])
@@ -191,6 +192,16 @@ gw_guard && hy_guard
             list(pool.map(lambda _: transfer(),range(2)))
         elapsed=time.monotonic()-started
         print("PASS",mode,obfs,proto,"two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s",round(2*len(payload)*8/elapsed/1e6,2),flush=True)
+        # A sustained transfer sequence on the reference reverse HTTP/2 link.
+        # No WAN bandwidth threshold: CI runner throughput is not production throughput.
+        if (mode,obfs,proto)==("reverse-hy2","none","http2"):
+            start=time.monotonic()
+            count=0
+            while time.monotonic()-start < 60:
+                transfer()
+                count+=1
+            elapsed=time.monotonic()-start
+            print("PASS sustained 60s reference link, verified transfers",count,"aggregate Mbit/s",round(count*len(payload)*8/elapsed/1e6,2),flush=True)
         send="import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(8); s.sendto(b'udp-ci',('127.0.0.1',1054)); assert s.recv(64)==b'udp-ci'"
         go(G,sys.executable,"-c",send)
         print("PASS",mode,obfs,proto,"UDP echo over full chain",flush=True)

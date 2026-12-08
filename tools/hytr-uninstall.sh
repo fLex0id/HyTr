@@ -235,9 +235,10 @@ if [[ -f /run/hytr-tcp-original && ! -L /run/hytr-tcp-original ]]; then
   read -r original </run/hytr-tcp-original
   if [[ $original =~ ^[a-zA-Z0-9_]+$ ]]; then
     if [[ $(sysctl -n net.ipv4.tcp_congestion_control) == bbr ]]; then
-      sysctl -w "net.ipv4.tcp_congestion_control=$original"
-    fi
-    rm -f /run/hytr-tcp-original
+      if ! sysctl -w "net.ipv4.tcp_congestion_control=$original" || [[ $(sysctl -n net.ipv4.tcp_congestion_control) != "$original" ]]; then
+        echo "ВНИМАНИЕ: исходный TCP-алгоритм не восстановлен; состояние сохранено в /run/hytr-tcp-original" >&2
+      else rm -f /run/hytr-tcp-original; fi
+    else rm -f /run/hytr-tcp-original; fi
   else
     echo "ВНИМАНИЕ: некорректный файл исходного TCP-алгоритма; оставлен для проверки" >&2
   fi
