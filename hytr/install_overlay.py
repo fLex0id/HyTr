@@ -7,6 +7,7 @@ def apply(s):
         if s.count(old)!=1:
             raise RuntimeError("HYTR install overlay mismatch: "+old[:100])
         s=s.replace(old,new,1)
+    rep('  dns_explain_app\n  if [[ -n ${APP_DNS:-} ]]; then ok "DNS: $(dns_name "$APP_DNS")"\n  else APP_DNS=$(cf APP_DNS); [[ -f $CONF ]] || APP_DNS=; pick_app_dns cloudflare; fi', '  hytr_app_dns_install')
     # Keep public function names used by existing regression fixtures.
     s,n=re.subn(r"(?ms)^hy_welcome\(\) \{\n.*?^\}", "hy_welcome() { hytr_welcome \"$@\"; }", s)
     assert n==1

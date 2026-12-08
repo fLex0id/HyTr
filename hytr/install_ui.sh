@@ -1,5 +1,16 @@
 # HYTR-specific installation interface. No interactive input is recorded.
 HYTR_INSTALL_LOG=
+hytr_app_dns_install() {
+  # Only native TrustTunnel deeplinks use APP_DNS; keep previous or explicit value.
+  if [[ ${APP_DNS+x} != x ]]; then APP_DNS=${CFG[APP_DNS]-tls://1.1.1.1}; fi
+  section "DNS нативных приложений TrustTunnel"
+  note "Для Hysteria2-шлюза не используется. Изменить: hytr dns на VPS-2."
+  if [[ -n $APP_DNS ]]; then
+    note "В ссылках tt://: $APP_DNS"
+  else
+    note "В ссылках tt://: настройки приложения"
+  fi
+}
 hytr_event() {
   [[ -n $HYTR_INSTALL_LOG ]] || return 0
   printf '%s [%s] %s\n' "$(date -Is)" "$1" "$2" >>"$HYTR_INSTALL_LOG"

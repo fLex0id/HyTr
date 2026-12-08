@@ -49,3 +49,27 @@ grep -F '[OK] Операция' "$LOG"
 grep -F '[ERROR] Ожидаемая ошибка' "$LOG"
 ! grep -F 'FIXTURE-SECRET' "$LOG"
 echo 'HYTR grouped initial menu, scenario guide and installation event log: OK'
+
+unset APP_DNS
+CFG=()
+hytr_app_dns_install >"$d/dns-default"
+[[ $APP_DNS == tls://1.1.1.1 ]]
+unset APP_DNS
+CFG=([APP_DNS]="")
+hytr_app_dns_install >"$d/dns-empty"
+[[ -z $APP_DNS ]]
+unset APP_DNS
+CFG=([APP_DNS]="https://dns.example/dns-query")
+hytr_app_dns_install >/dev/null
+[[ $APP_DNS == https://dns.example/dns-query ]]
+APP_DNS=quic://dns.example
+hytr_app_dns_install >/dev/null
+[[ $APP_DNS == quic://dns.example ]]
+grep -F 'Для Hysteria2-шлюза не используется' "$d/dns-default"
+dns_explain_app >"$d/dns-app"
+grep -F 'DoT (TCP/853)' "$d/dns-app"
+dns_explain_tunnel >"$d/dns-tunnel"
+grep -F 'DNS-over-HTTPS (DoH' "$d/dns-tunnel"
+grep -F 'choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"' dist/hytr.sh
+grep -F 'choose mode "Обфускация" "$(cf HY_MODE salamander)" "salamander|Salamander|" "none|Без обфускации|"' dist/hytr.sh
+echo 'PASS DNS defaults, existing/explicit values, DNS labels, consistent obfuscation order'

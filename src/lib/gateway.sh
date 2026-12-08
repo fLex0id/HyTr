@@ -29,24 +29,24 @@ ru_dns_name() {
 }
 dns_explain_tunnel() {
   section "DNS для зарубежных и заблокированных сайтов" \
-    "Через него узнаются адреса всех сайтов, которые идут через TrustTunnel." \
-    "Запросы шифруются и уходят через туннель — ни провайдер, ни хостер шлюза их не видят."
+    "DNS-over-HTTPS (DoH, обычно TCP/443): используется sing-box для DNS-запросов, направленных через зарубежный выход." \
+    "Запросы идут через TrustTunnel. Не изменяет системный DNS VPS и DNS в нативных ссылках tt://."
 }
 dns_explain_ru() {
   section "DNS для российских сайтов" \
     "Только для доменов из российских списков (банки, Госуслуги, маркетплейсы…)." \
     "Запросы идут напрямую с этого сервера, чтобы сайты отдавали российские адреса и открывались быстро." \
-    "Зарубежные домены сюда не попадают никогда."
+    "Протокол: DoH (HTTPS), UDP/53 либо системный DNS — в зависимости от выбора."
 }
 pick_doh() { # → DOH DOH_URL
   local k='' def=${DOH:-cloudflare} url
   [[ $def == custom && ${DOH_URL:-} == https://dns.nextdns.io/* ]] && def=nextdns
   choose k "" "$def" \
-    "cloudflare|Cloudflare|1.1.1.1 · самый быстрый" \
-    "quad9|Quad9|9.9.9.9 · блокирует вредоносные сайты" \
-    "google|Google|8.8.8.8" \
-    "opendns|OpenDNS|208.67.222.222 · Cisco" \
-    "nextdns|NextDNS|ваш профиль с фильтрами" \
+    "cloudflare|Cloudflare|1.1.1.1 · DoH" \
+    "quad9|Quad9|9.9.9.9 · DoH, фильтрация вредоносных доменов" \
+    "google|Google|8.8.8.8 · DoH" \
+    "opendns|OpenDNS|208.67.222.222 · DoH (Cisco)" \
+    "nextdns|NextDNS|DoH, ваш профиль с фильтрами" \
     "custom|Свой DoH|https://…"
   case $k in
     nextdns) url=; [[ ${DOH_URL:-} == https://dns.nextdns.io/* ]] && url=$DOH_URL; DOH_URL=
@@ -61,7 +61,7 @@ v_ru_custom() { [[ $1 =~ $RE_IPV4 || $1 =~ $RE_DOH_URL ]]; }
 pick_ru_dns() { # → RU_DNS RU_DNS_CUSTOM
   local k='' c
   choose k "" "${RU_DNS:-yandex}" \
-    "yandex|Яндекс|77.88.8.8 · российский · рекомендуется" \
+    "yandex|Яндекс|77.88.8.8 · UDP/53, без шифрования" \
     "yandex-doh|Яндекс DoH|российский, шифрованный" \
     "system|DNS хостера|настройки этого сервера" \
     "cloudflare-doh|Cloudflare DoH|1.1.1.1 · зарубежный, шифрованный" \

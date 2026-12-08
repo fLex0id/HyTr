@@ -286,7 +286,7 @@ hytr_link_prepare() {
     hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
     HYTR_INTRO_SHOWN=1
     section "Параметры межсерверного транспорта"
-    choose obfs "Межсерверная обфускация" none "none|Без обфускации|" "salamander|Salamander|"
+    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"
     ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"
     ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))

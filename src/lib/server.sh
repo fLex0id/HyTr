@@ -34,12 +34,12 @@ pick_app_dns() { # → APP_DNS (по текущему значению)
     tls://208.67.222.222) def=opendns ;; "") def=${1:-cloudflare} ;; *) def=custom ;; esac
   k=
   choose k "" "$def" \
-    "cloudflare|Cloudflare|1.1.1.1 · самый быстрый" \
-    "quad9|Quad9|9.9.9.9 · блокирует вредоносные сайты" \
-    "google|Google|8.8.8.8" \
-    "opendns|OpenDNS|208.67.222.222 · Cisco" \
+    "cloudflare|Cloudflare|1.1.1.1 · DoT" \
+    "quad9|Quad9|9.9.9.9 · DoT, фильтрация вредоносных доменов" \
+    "google|Google|8.8.8.8 · DoT" \
+    "opendns|OpenDNS|208.67.222.222 · DoT (Cisco)" \
     "app|Как в приложении|ничего не менять" \
-    "custom|Свой сервер|tls://…, https://… или quic://…"
+    "custom|Свой сервер|tls://… (DoT), https://… (DoH), quic://… (DoQ)"
   case $k in
     cloudflare) APP_DNS=tls://1.1.1.1 ;; quad9) APP_DNS=tls://9.9.9.9 ;; google) APP_DNS=tls://8.8.8.8 ;;
     opendns) APP_DNS=tls://208.67.222.222 ;; app) APP_DNS= ;;
@@ -49,8 +49,8 @@ pick_app_dns() { # → APP_DNS (по текущему значению)
 }
 dns_explain_app() {
   section "DNS для приложений" \
-    "Через него приложения TrustTunnel на телефонах и компьютерах узнают адреса сайтов." \
-    "Запросы идут внутри туннеля, провайдер их не видит. На шлюз не влияет — у него свой DNS."
+    "DNS в экспортируемых ссылках tt:// для нативных приложений TrustTunnel." \
+    "Стандартные варианты: DoT (TCP/853); свой сервер: DoT, DoH или DoQ. Не влияет на DNS шлюза Hysteria2, ключ ttgw: или системный DNS VPS."
 }
 
 # ── сборка конфигурации ──────────────────────────────────────────────────────
@@ -355,7 +355,7 @@ u_limits() {
 srv_set() { settings_transaction srv_apply "$@"; }
 s_dns() {
   dns_explain_app; note "Сейчас: $(dns_name "$(cf APP_DNS)")"
-  APP_DNS=$(cf APP_DNS); pick_app_dns
+  APP_DNS=$(cf APP_DNS); pick_app_dns app
   [[ $APP_DNS == "$(cf APP_DNS)" ]] && { note "Без изменений"; return 0; }
   conf_set APP_DNS "$APP_DNS"
   ok "DNS для приложений: $(dns_name "$APP_DNS")"

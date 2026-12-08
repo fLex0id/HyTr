@@ -39,5 +39,24 @@ backup=$(find /root -maxdepth 1 -type d -name "hytr-uninstall-*" -printf "%T@ %p
 [[ -n $backup && $(stat -c %a "$backup") == 700 ]]
 tar -tzf "$backup/files.tar.gz" >/dev/null
 if bash tools/hytr-uninstall.sh --check; then echo "Missing-owner check failed"; exit 1; fi
-echo "PASS HYTR uninstall, backup, unrelated management fixture, ownership refusal"
+# After uninstall, backup maintenance must work without /etc/tt.
+old1=/root/hytr-cleanup-20000101-000000-AbCd12
+old2=/root/hytr-uninstall-20010101-000000-AbCd12
+unrelated=/root/unrelated-backup-hytr-ci
+incomplete=/root/hytr-uninstall-20020101-000000-AbCd12
+symlink=/root/hytr-uninstall-20030101-000000-AbCd12
+for p in "$old1" "$old2" "$unrelated" "$incomplete" "$symlink"; do [[ ! -e $p && ! -L $p ]]; done
+mkdir -m 700 "$old1" "$old2" "$unrelated" "$incomplete"
+cp "$backup/files.tar.gz" "$old1/files.tar.gz"
+cp "$backup/files.tar.gz" "$old2/files.tar.gz"
+ln -s "$unrelated" "$symlink"
+printf '3\nNO\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-prune-cancel-ci.log
+[[ -d $old1 && -d $old2 ]]
+printf '3\nPRUNE\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-prune-ci.log
+grep -F 'Очистка завершена. Последний архив сохранён.' /tmp/hytr-prune-ci.log
+[[ ! -e $old1 && ! -e $old2 && -d $unrelated && -d $incomplete && -L $symlink && -d $backup ]]
+tar -tzf "$backup/files.tar.gz" >/dev/null
+rm -f -- "$symlink"
+rmdir -- "$unrelated" "$incomplete"
+echo "PASS HYTR uninstall, backup, unrelated management fixture, ownership refusal, prune confirmation and retention"
 )

@@ -7,6 +7,60 @@ case ${1:-} in
   -h|--help) echo "Использование: bash hytr-uninstall.sh [--check|--yes]"; exit 0 ;;
   *) echo "Неизвестный параметр: $1" >&2; exit 2 ;;
 esac
+# Backup maintenance is available even after HYTR has been removed.
+prune_backups() (
+  exec 8>/run/hytr-link-setup.lock
+  flock -n 8 || { echo "Выполняется сопряжение; повторите позже." >&2; return 1; }
+  exec 9>/run/hytr.lock
+  flock -n 9 || { echo "HYTR занят; повторите позже." >&2; return 1; }
+  local p name stamp latest confirm item
+  local -a candidates=() ordered=()
+  while IFS= read -r -d '' p; do
+    name=${p##*/}
+    [[ $name =~ ^hytr-(uninstall|cleanup)-([0-9]{8}-[0-9]{6})-[A-Za-z0-9]{6}$ ]] || continue
+    stamp=${BASH_REMATCH[2]}
+    if [[ -L $p || ! -d $p || $(stat -c %u -- "$p") != 0 || ! -f $p/files.tar.gz || -L $p/files.tar.gz ]] || mountpoint -q -- "$p"; then
+      echo "Пропущено (не подтверждён архив HYTR): $p"
+      continue
+    fi
+    candidates+=("$stamp $p")
+  done < <(find /root -mindepth 1 -maxdepth 1 -type d -name 'hytr-*' -print0)
+  if (( ${#candidates[@]} < 2 )); then echo "Старых подтверждённых резервных копий нет."; return 0; fi
+  mapfile -t ordered < <(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort -r)
+  latest=${ordered[0]#* }
+  if ! tar -tzf "$latest/files.tar.gz" >/dev/null; then
+    echo "Последний архив не прошёл проверку. Ничего не удалено." >&2; return 1
+  fi
+  echo "Сохраняется: $latest"
+  echo "К удалению (только резервные копии HYTR):"
+  for item in "${ordered[@]:1}"; do printf '  %s\n' "${item#* }"; done
+  IFS= read -r -p "Для удаления старых копий введите PRUNE: " confirm || return 0
+  [[ $confirm == PRUNE ]] || { echo "Отменено."; return 0; }
+  [[ -d $latest && ! -L $latest && -f $latest/files.tar.gz && ! -L $latest/files.tar.gz ]] && tar -tzf "$latest/files.tar.gz" >/dev/null || return 1
+  for item in "${ordered[@]:1}"; do
+    p=${item#* }
+    [[ -d $p && ! -L $p && $(stat -c %u -- "$p") == 0 && -f $p/files.tar.gz && ! -L $p/files.tar.gz ]] || return 1
+    if mountpoint -q -- "$p"; then echo "Пропущена точка монтирования: $p"; continue; fi
+    rm -rf --one-file-system -- "$p" || return 1
+    [[ ! -e $p ]] || { echo "Не удалось полностью удалить: $p" >&2; return 1; }
+    echo "Удалено: $p"
+  done
+  echo "Очистка завершена. Последний архив сохранён."
+)
+if [[ ${1:-} == "" ]]; then
+  [[ -t 0 ]] || { echo "Для неинтерактивного удаления укажите --yes." >&2; exit 2; }
+  while :; do
+    printf '\n=== HYTR — обслуживание и удаление ===\n1. Проверка и план (без изменений)\n2. Удалить HYTR с резервным копированием\n3. Удалить старые резервные копии (сохранить последнюю)\n0. Выход\n'
+    IFS= read -r -p "Выберите пункт: " choice || exit 0
+    case $choice in
+      1) bash "$0" --check || true ;;
+      2) break ;;
+      3) prune_backups || echo "Очистка не завершена; проверьте сообщения выше." >&2 ;;
+      0|q|Q|"") echo "Отменено."; exit 0 ;;
+      *) echo "Неизвестный пункт." ;;
+    esac
+  done
+fi
 for p in /etc/rp /usr/local/sbin/rp /etc/tt-hy2 /usr/local/sbin/tt-hy2 /usr/local/sbin/tt-ovpn /usr/local/sbin/hyt /usr/local/sbin/tt; do
   if [[ -e $p || -L $p ]]; then echo "Обнаружена другая установка: $p. Удаление запрещено." >&2; exit 1; fi
 done
@@ -49,17 +103,6 @@ preview() {
 }
 if [[ ${1:-} == --check ]]; then preview; exit 0; fi
 if [[ ${1:-} != --yes ]]; then
-  [[ -t 0 ]] || { echo "Для неинтерактивного удаления укажите --yes." >&2; exit 2; }
-  while :; do
-    printf '\n=== HYTR — удаление ===\n1. Проверка и план (без изменений)\n2. Удалить HYTR с резервным копированием\n0. Выход\n'
-    IFS= read -r -p "Выберите пункт: " choice || exit 0
-    case $choice in
-      1) preview ;;
-      2) break ;;
-      0|q|Q|"") echo "Отменено."; exit 0 ;;
-      *) echo "Неизвестный пункт." ;;
-    esac
-  done
   read -r -p "Для подтверждения введите HYTR: " confirm
   [[ $confirm == HYTR ]] || { echo "Отменено."; exit 0; }
 fi
