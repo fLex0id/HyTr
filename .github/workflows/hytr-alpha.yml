@@ -130,6 +130,7 @@ jobs:
       - name: Original application tests (HYTR artifact, actual installed menus)
         if: matrix.mode == 'direct'
         run: |
+          bash hytr/check_routing.sh "$RUNNER_TEMP/tt-bins"
           for f in check_hyt.py check_hyt_install.sh check_hyt_server.sh check_hyt_menu.py; do
             sed 's/hyt/hytr/g;s/HYT/HYTR/g' "tests/$f" >"tests/${f/hyt/hytr}"
           done

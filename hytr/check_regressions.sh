@@ -50,3 +50,24 @@ grep -Fx 'stop fixture.service' "$d/calls"
 grep -Fx 'disable fixture.service' "$d/calls"
 grep -Fx 'fixture service log' "$LOG"
 echo 'PASS fresh install rollback removes new units without restarting missing services'
+
+# Both CLI and menu must use the same staged policy update.
+CFG=([ROLE]=gateway [RU_DIRECT]=1)
+ru_download(){ printf 'download %s\n' "$*" >>"$d/policy"; }
+gw_set(){ printf 'apply %s\n' "$*" >>"$d/policy"; }
+conf_set(){ printf 'save %s\n' "$*" >>"$d/policy"; }
+ru_set_policy RU_GEOIP 1
+ru_set_policy RU_GUARD 1
+ru_set_policy RU_SUFFIX 1
+ru_set_policy RU_GEOIP 0
+CFG[RU_DIRECT]=0
+ru_set_policy RU_GEOIP 1
+cat >"$d/expected-policy" <<'EOF'
+download RU_GEOIP 1
+download RU_GUARD 1
+apply RU_SUFFIX 1
+apply RU_GEOIP 0
+save RU_GEOIP 1
+EOF
+cmp "$d/policy" "$d/expected-policy"
+echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save'

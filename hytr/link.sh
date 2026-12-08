@@ -360,6 +360,12 @@ main() {
       [[ $EUID == 0 ]] || die "Нужны права root"
       hytr_perf; return
     fi
+    if [[ $cmd == ru && ${2:-} == explain ]]; then
+      [[ $EUID == 0 && $(role) == gateway ]] || die "Нужны root и роль шлюза"
+      exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
+      conf_load
+      hytr_ru_explain "${3:-}"; return
+    fi
     if [[ $cmd == tune-tcp ]]; then
       [[ $EUID == 0 && $(role) == server ]] || return 1
       hytr_tcp_tune; return
