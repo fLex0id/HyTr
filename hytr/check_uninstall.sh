@@ -17,8 +17,9 @@ printf '1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hy
 grep -F 'Проверка и план' /tmp/hytr-uninstall-menu-ci.log
 grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-menu-ci.log
 test -f /etc/tt/tt.conf
-printf '2\nNO\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-cancel-ci.log
+printf '2\nNO\n1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-cancel-ci.log
 grep -F 'Отменено.' /tmp/hytr-uninstall-cancel-ci.log
+grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-cancel-ci.log
 test -f /etc/tt/tt.conf
 if grep -Fxq 'ROLE="server"' /etc/tt/tt.conf; then
   expected_nginx=$(sha256sum /etc/tt/nginx.conf.orig | cut -d" " -f1)
@@ -34,7 +35,18 @@ nft list table inet hytr_ping | grep -F 'icmpv6 type echo-request'
 /usr/local/sbin/hytr ping on
 ! nft list table inet hytr_ping >/dev/null 2>&1
 /usr/local/sbin/hytr ping off hytr-ping-ci
-bash tools/hytr-uninstall.sh --yes
+if [[ -n $expected_nginx ]]; then
+  # Preserve real noninteractive removal coverage on the server.
+  bash tools/hytr-uninstall.sh --yes
+else
+  # Actual removal, immediately followed by backup maintenance in the
+  # same terminal. A clean runner normally has only the new archive.
+  printf '2\nHYTR\n3\nNO\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-return-ci.log
+  grep -F 'Удаление HYTR завершено.' /tmp/hytr-uninstall-return-ci.log
+  grep -Eq 'Старых подтверждённых резервных копий нет|Сохраняется:' /tmp/hytr-uninstall-return-ci.log
+  [[ $(grep -Fc '=== HYTR — обслуживание и удаление ===' /tmp/hytr-uninstall-return-ci.log) -ge 2 ]]
+  ! grep -Eq 'HYTR занят|Выполняется сопряжение|Удаление не завершено' /tmp/hytr-uninstall-return-ci.log
+fi
 ! nft list table inet hytr_ping >/dev/null 2>&1
 [[ ! -e /etc/systemd/system/hytr-ping-guard.service ]]
 ip link delete hytr-ping-ci
@@ -53,6 +65,9 @@ backup=$(find /root -maxdepth 1 -type d -name "hytr-uninstall-*" -printf "%T@ %p
 [[ -n $backup && $(stat -c %a "$backup") == 700 ]]
 tar -tzf "$backup/files.tar.gz" >/dev/null
 if bash tools/hytr-uninstall.sh --check; then echo "Missing-owner check failed"; exit 1; fi
+printf '2\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-refusal-ci.log
+grep -F 'Удаление не завершено' /tmp/hytr-uninstall-refusal-ci.log
+[[ $(grep -Fc '=== HYTR — обслуживание и удаление ===' /tmp/hytr-uninstall-refusal-ci.log) -ge 2 ]]
 # After uninstall, backup maintenance must work without /etc/tt.
 old1=/root/hytr-cleanup-20000101-000000-AbCd12
 old2=/root/hytr-uninstall-20010101-000000-AbCd12

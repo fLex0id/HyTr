@@ -4,6 +4,7 @@ umask 077
 [[ $EUID == 0 ]] || { echo 'Запустите от root'; exit 1; }
 case ${1:-} in
   ""|--yes|--check) [[ $# -le 1 ]] || exit 2 ;;
+  --interactive-remove) [[ $# == 1 && -t 0 ]] || exit 2 ;;
   -h|--help) echo "Использование: bash hytr-uninstall.sh [--check|--yes]"; exit 0 ;;
   *) echo "Неизвестный параметр: $1" >&2; exit 2 ;;
 esac
@@ -54,7 +55,9 @@ if [[ ${1:-} == "" ]]; then
     IFS= read -r -p "Выберите пункт: " choice || exit 0
     case $choice in
       1) bash "$0" --check || true ;;
-      2) break ;;
+      # A separate Bash process retains strict error handling and releases
+      # both flock descriptors before returning to backup maintenance.
+      2) bash "$0" --interactive-remove || echo "Удаление не завершено; проверьте сообщения выше." >&2 ;;
       3) prune_backups || echo "Очистка не завершена; проверьте сообщения выше." >&2 ;;
       0|q|Q|"") echo "Отменено."; exit 0 ;;
       *) echo "Неизвестный пункт." ;;
