@@ -128,15 +128,15 @@ hy_ru_menu() {
   local c d
   while :; do
     conf_load; banner "Маршрутизация" ""; mi 1 "Состояние"; mi 2 "Включить"; mi 3 "Выключить"; mi 4 "Обновить списки"
-    mi 5 "Исключение direct"; mi 6 "Исключение proxy"; mi 7 "Удалить исключение"; mi 8 "Список исключений"; mi 9 "UDP: auto/tunnel/block"; mi 10 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 11 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 0 "Назад"; mpick c
+    mi 5 "Исключение direct"; mi 6 "Исключение proxy"; mi 7 "Удалить исключение"; mi 8 "Список исключений"; mi 9 "UDP: auto/tunnel/block"; mi 10 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 11 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 0 "Назад"; mpick c
     case $c in
       1) "$BIN" ru status ;; 2) "$BIN" ru enable ;; 3) "$BIN" ru disable ;; 4) "$BIN" ru update ;;
       5|6|7) d=; ask d "Домен" "" "" ""; case $c in 5) "$BIN" ru add-direct "$d" ;; 6) "$BIN" ru add-proxy "$d" ;; 7) "$BIN" ru del "$d" ;; esac ;;
       8) "$BIN" ru exceptions ;;
       9) d=; choose d "UDP" "$(cf UDP_MODE tunnel)" "auto|Проверить|" "tunnel|Туннель|" "block|Блокировать|"; "$BIN" udp "$d" ;;
-      10|11) d=; local default
-        if [[ $c == 10 ]]; then default=$(cf RU_SUFFIX 1); else default=$(cf RU_GEOIP 0); fi
-        choose d "Режим" "$default" "0|Выключить|" "1|Включить|"; if [[ $c == 10 ]]; then "$BIN" ru suffix "$d"; else "$BIN" ru geoip "$d"; fi ;;
+      10|11|12) d=; local default key
+        case $c in 10) default=$(cf RU_SUFFIX 1); key=suffix;; 11) default=$(cf RU_GEOIP 0); key=geoip;; 12) default=$(cf RU_GUARD 1); key=guard;; esac
+        choose d "Режим" "$default" "0|Выключить|" "1|Включить|"; "$BIN" ru "$key" "$d" ;;
       0|q|Q|"") return ;; *) warn "Неизвестный пункт" ;;
     esac
     pause

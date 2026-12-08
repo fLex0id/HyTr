@@ -154,9 +154,10 @@ hytr_link_status() {
   section "Межсерверный транспорт" "$(cf LINK_MODE direct-tt) · $(role)"
   if ! hytr_is_link; then kv "TrustTunnel" "$(if [[ $(role) == server ]]; then dot_state trusttunnel; else dot_state trusttunnel-client; fi)"; return; fi
   kv "Обфускация" "$(hytr_link_get obfs)"
+  kv "MTU" "$(cat /sys/class/net/wg-hytr/mtu 2>/dev/null || echo недоступен)"
   kv "Внешний UDP" "$(hytr_link_get ip):$(hytr_link_get port)"
   kv "TrustTunnel" "10.77.0.2:$(cf LINK_TT_PORT)"
-  if [[ $(role) == server ]]; then kv "Public native TT" "$(cf LINK_PUBLIC_TT 0)"; fi
+  if [[ $(role) == server ]]; then kv "Публичный TrustTunnel" "$(onoff "$(cf LINK_PUBLIC_TT 0)")"; fi
   local u
   for u in hytr-link-guard wg-quick@wg-hytr hytr-transport; do kv "$u" "$(dot_state "$u")"; done
   if nft list table inet hytr_link >/dev/null 2>&1; then ok "Link guard"; else err "Link guard missing"; fi
@@ -331,6 +332,19 @@ main() {
     if [[ $cmd == perf ]]; then
       [[ $EUID == 0 ]] || die "Нужны права root"
       hytr_perf; return
+    fi
+    if [[ $cmd == tune-tcp ]]; then
+      [[ $EUID == 0 && $(role) == server ]] || return 1
+      hytr_tcp_tune; return
+    fi
+    if [[ $cmd == ping || $cmd == tcp ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      if [[ $cmd == ping && ${2:-status} == status ]]; then hytr_ping_status; return; fi
+      exec 9>/run/hytr.lock
+      flock -w 120 9 || die "HYTR занят"
+      conf_load
+      if [[ $cmd == ping ]]; then hytr_ping_set "${2:-}" "${3:-}"; else hytr_tcp_mode "${2:-}"; fi
+      return
     fi
     if [[ $cmd == tune-udp ]]; then
       [[ $EUID == 0 ]] || die "Нужны права root"

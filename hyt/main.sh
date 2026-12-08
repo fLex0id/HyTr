@@ -638,8 +638,8 @@ main() {
         status) ru_status ;; update) ru_update ;; enable) ru_enable ;; disable) ru_disable ;;
         add-direct) ru_exc_add direct "${3:-}" ;; add-proxy) ru_exc_add proxy "${3:-}" ;;
         del) ru_exc_del "${3:-}" ;; exceptions) ru_exc_list ;;
-        suffix|geoip) [[ ${3:-} == 0 || ${3:-} == 1 ]] || die "Укажите 0 или 1"
-          if [[ $r == suffix ]]; then gw_set RU_SUFFIX "$3"; else gw_set RU_GEOIP "$3"; fi ;;
+        suffix|geoip|guard) [[ ${3:-} == 0 || ${3:-} == 1 ]] || die "Укажите 0 или 1"
+          case $r in suffix) ru_set_policy RU_SUFFIX "$3";; geoip) ru_set_policy RU_GEOIP "$3";; guard) ru_set_policy RU_GUARD "$3";; esac ;;
         *) die "Неизвестная команда ru" ;;
       esac ;;
     watchdog) need_role gateway; watchdog ;;

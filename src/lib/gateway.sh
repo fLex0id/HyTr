@@ -445,13 +445,16 @@ ru_download() { # effective policy overrides (pairs), one immutable generation
   rm -rf "${validation:?}"
   if (( ! batch_changed )); then
     rm -rf "${stage:?}"
-    if (( $# )); then gw_set "$@"; else gw_apply; fi
-    return $?
+    # Keep reconciliation/health checks; apply_manifest skips identical files.
+    if (( $# )); then gw_set "$@" || return 1; else gw_apply || return 1; fi
+    date -Is >"$STATE/ru-last-check" || warn "Не удалось сохранить время проверки списков"
+    return 0
   fi
   command -v restorecon >/dev/null 2>&1 && restorecon -R "$stage" 2>/dev/null || true
   # Only the config points to the new generation; the running instance sees no mixed batch.
   if gw_set RU_GENERATION "$gen" "$@"; then
     RU_CHANGED=1
+    date -Is >"$STATE/ru-last-check" || warn "Не удалось сохранить время проверки списков"
     ru_gc
     return 0
   fi
@@ -503,13 +506,19 @@ ru_exc_del() {
 }
 ru_exc_list() {
   section "Исключения"
-  printf '  %sВсегда напрямую%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_D ]]; then sed 's/^/    /' "$EXC_D"; else note "    —"; fi
+  printf '  %sНапрямую (если нет более приоритетного защитного правила)%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_D ]]; then sed 's/^/    /' "$EXC_D"; else note "    —"; fi
   printf '  %sВсегда через туннель%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_P ]]; then sed 's/^/    /' "$EXC_P"; else note "    —"; fi
 }
 ru_toggle() {
   local k=$1 v default=1
   [[ $k == RU_GEOIP ]] && default=0
   v=$([[ $(cf "$k" "$default") == 1 ]] && echo 0 || echo 1)
+  ru_set_policy "$k" "$v"
+}
+ru_set_policy() {
+  local k=$1 v=$2
+  case $k in RU_SUFFIX|RU_GEOIP|RU_GUARD) ;; *) return 1;; esac
+  [[ $v == 0 || $v == 1 ]] || return 1
   [[ $k == RU_GUARD && $v == 0 ]] && warn "Защитный набор выключается по явному запросу"
   if [[ $(cf RU_DIRECT 0) != 1 ]]; then
     conf_set "$k" "$v" || return 1
@@ -531,7 +540,12 @@ ru_status() {
   directory=$(ru_active_dir) || return 1
   if compgen -G "$directory/*.srs" >/dev/null; then
     kv "Поколение" "${directory##*/}"
-    kv "Списки" "$(find "$directory" -maxdepth 1 -name '*.srs' | wc -l) шт., обновлены $(date -r "$directory" '+%d.%m %H:%M') · раз в неделю"
+    kv "Загружено SRS" "$(find "$directory" -maxdepth 1 -name '*.srs' | wc -l)"
+    kv "Поколение создано" "$(date -r "$directory" '+%d.%m %H:%M')"
+    local active
+    active=$(python3 -c 'import json,sys; print(", ".join(x["tag"] for x in json.load(open(sys.argv[1])).get("route",{}).get("rule_set",[])) or "нет")' "${SB_CONF_PATH:-/etc/sing-box/config.json}" 2>/dev/null) || active=недоступно
+    kv "Активные в конфиге" "$active"
+    kv "Последняя проверка" "$(cat "$STATE/ru-last-check" 2>/dev/null || echo неизвестно)"
   fi
   return 0
 }
@@ -960,7 +974,7 @@ gw_ru_menu() {
     mi 3 "Обновить списки сейчас" "обычно — сами раз в неделю"
     mhead "Правила"
     mi 4 "Домены .ru .su .рф — напрямую" "$(onoff "$(cf RU_SUFFIX 1)")"
-    mi 5 "IP-адреса России — напрямую" "$(onoff "$(cf RU_GEOIP 1)")"
+    mi 5 "IP-адреса России — напрямую" "$(onoff "$(cf RU_GEOIP 0)")"
     mi 6 "Заблокированные в РФ — через туннель" "$(onoff "$(cf RU_GUARD 1)")"
     mhead "Исключения"
     mi 7 "Домен — всегда напрямую"; mi 8 "Домен — всегда через туннель"; mi 9 "Убрать домен из исключений"; mi 10 "Показать исключения"

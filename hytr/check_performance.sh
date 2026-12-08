@@ -49,3 +49,28 @@ hytr_udp_buffers >"$d/denied" 2>&1
 grep -F "запуск транспорта продолжается" "$d/denied"
 grep -F "недостаточный rmem_max" "$d/denied"
 echo "PASS UDP floor, higher administrator value preserved, repeat no-op, nonfatal restricted kernel, service hook"
+
+# BBR test uses mocked sysctl, no host changes.
+HYTR_TCP_ORIGINAL=$d/original
+CFG=([ROLE]=server [LINK_MODE]=reverse-hy2)
+declare -A tcp=([net.ipv4.tcp_congestion_control]=cubic [net.ipv4.tcp_available_congestion_control]="reno cubic bbr")
+sysctl() {
+  case $1 in
+    -n) printf '%s\n' "${tcp[$2]}" ;;
+    -w) tcp[${2%%=*}]=${2#*=} ;;
+    *) return 1 ;;
+  esac
+}
+hytr_tcp_tune
+[[ ${tcp[net.ipv4.tcp_congestion_control]} == bbr && $(cat "$HYTR_TCP_ORIGINAL") == cubic ]]
+hytr_tcp_tune
+CFG[HYTR_TCP_MODE]=system
+hytr_tcp_tune
+[[ ${tcp[net.ipv4.tcp_congestion_control]} == cubic && ! -e $HYTR_TCP_ORIGINAL ]]
+unset 'CFG[HYTR_TCP_MODE]'
+tcp[net.ipv4.tcp_available_congestion_control]="reno cubic"
+modprobe() { return 1; }
+hytr_tcp_tune
+[[ ${tcp[net.ipv4.tcp_congestion_control]} == cubic && ! -e $HYTR_TCP_ORIGINAL ]]
+grep -Fq 'ExecStartPre=+$BIN tune-tcp' dist/hytr.sh
+echo 'PASS BBR default, rollback, unsupported kernel fallback, server hook'

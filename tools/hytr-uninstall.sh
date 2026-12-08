@@ -134,6 +134,7 @@ fi
 if (( link_owned )); then
   units+=(hytr-transport.service wg-quick@wg-hytr.service hytr-link-guard.service)
 fi
+units+=(hytr-ping-guard.service)
 for u in "${units[@]}"; do
   state=$(systemctl show -p LoadState --value "$u" 2>/dev/null || true)
   if [[ -n $state && $state != not-found ]]; then
@@ -211,7 +212,7 @@ if command -v ufw >/dev/null && LC_ALL=C ufw status | grep -q '^Status: active';
 if (( link_owned )) && ip link show wg-hytr >/dev/null 2>&1; then ip link delete wg-hytr; fi
 if command -v nft >/dev/null; then
   nft list ruleset >/dev/null
-  tables=()
+  tables=('inet hytr_ping')
   if (( link_owned )); then tables+=('inet hytr_link'); fi
   if [[ $role == gateway ]]; then tables+=('inet hytr_guard' 'inet tt_guard' 'ip hytr_hop'); fi
   for spec in "${tables[@]}"; do
@@ -228,6 +229,18 @@ if (( link_owned )); then
   rmdir /etc/systemd/system/wg-quick@wg-hytr.service.d 2>/dev/null || true
   rm -f /etc/wireguard/wg-hytr.conf /usr/local/bin/hytr-hysteria
   rm -rf /etc/hytr-link
+fi
+# Restore only a TCP setting that HYTR changed during this boot.
+if [[ -f /run/hytr-tcp-original && ! -L /run/hytr-tcp-original ]]; then
+  read -r original </run/hytr-tcp-original
+  if [[ $original =~ ^[a-zA-Z0-9_]+$ ]]; then
+    if [[ $(sysctl -n net.ipv4.tcp_congestion_control) == bbr ]]; then
+      sysctl -w "net.ipv4.tcp_congestion_control=$original"
+    fi
+    rm -f /run/hytr-tcp-original
+  else
+    echo "ВНИМАНИЕ: некорректный файл исходного TCP-алгоритма; оставлен для проверки" >&2
+  fi
 fi
 rm -rf /etc/tt /usr/local/lib/tt /var/lib/tt
 rm -f /usr/local/sbin/hytr

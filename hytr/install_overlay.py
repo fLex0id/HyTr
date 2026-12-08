@@ -106,4 +106,12 @@ def apply(s):
         'cert_renew_force() { if [[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]; then hytr_srv_cert_sync; elif [[ $(cf CERT_CLIENT) == certbot ]]; then')
     rep('  [[ $(cf CERT_CLIENT) == self ]] && { note "Тестовый сертификат не продлевается.";',
         '  if [[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]; then note "Продлением управляет внешний источник; HYTR только проверяет и синхронизирует копию."; cert_renew_check; return; fi\n  [[ $(cf CERT_CLIENT) == self ]] && { note "Тестовый сертификат не продлевается.";')
+    # Linked servers do not print unusable native-client QR links by default.
+    rep('    show_user "$u"\n  done\n  if [[ -n $gw ]]', '    if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then note "Пользователь $u: ключ шлюза — hytr key $u"; else show_user "$u"; fi\n  done\n  if [[ -n $gw ]]')
+    rep('  kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN} — обычный сайт для посторонних"', '  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv "Сайт" "Доступен внутри приватного канала"; else kv "Сайт" "https://${DECOY_DOMAIN:-$DOMAIN}:$PORT"; fi')
+    rep('Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged.', 'Приватный канал: 10.77.0.2:$(cf LINK_TT_PORT); имя TLS сохранено.')
+    rep('TrustTunnel port: $PORT (TCP + UDP, from pairing)', 'Порт TrustTunnel: $PORT (TCP + UDP, из сопряжения)')
+    rep('TrustTunnel — private overlay', 'TrustTunnel — приватный канал') if s.count('TrustTunnel — private overlay') == 1 else None
+    s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
+    rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r1"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
     return s

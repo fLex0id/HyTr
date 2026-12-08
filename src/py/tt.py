@@ -686,6 +686,10 @@ def rule_count(args):
                 for val in values:
                     if not isinstance(val, str) or not val.strip():
                         raise ValueError("invalid entry")
+                    if key in ("domain", "domain_suffix", "domain_keyword") and val.strip() in (".", "*"):
+                        raise ValueError("universal domain selector")
+                    if key == "domain_regex" and val.strip() in (".*", "^.*$", ".+", "^.+$"):
+                        raise ValueError("universal domain regex")
                     if key == "ip_cidr":
                         net = ipaddress.ip_network(val, strict=False)
                         if net.prefixlen == 0:

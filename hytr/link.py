@@ -52,7 +52,7 @@ def render(token,listener):
     local,peer=(GW,EXIT) if role=="gateway" else (EXIT,GW)
     other="server" if role=="gateway" else "gateway"
     mykey,peerkey=key(seed,"wg/"+role),key(seed,"wg/"+other)
-    wg=f"[Interface]\nAddress = {local}/30\nListenPort = {WG}\nPrivateKey = {mykey}\nMTU = 1280\nTable = off\n\n[Peer]\nPublicKey = {pub(peerkey)}\nPresharedKey = {key(seed,'wg/psk')}\nAllowedIPs = {peer}/32\n"
+    wg=f"[Interface]\nAddress = {local}/30\nListenPort = {WG}\nPrivateKey = {mykey}\nMTU = 1120\nTable = off\n\n[Peer]\nPublicKey = {pub(peerkey)}\nPresharedKey = {key(seed,'wg/psk')}\nAllowedIPs = {peer}/32\n"
     auth=material(seed,"hy2/auth").hex()
     if listener:
         hy={"listen":f"0.0.0.0:{port}","tls":{"cert":str(D/"cert.pem"),"key":str(D/"key.pem")},

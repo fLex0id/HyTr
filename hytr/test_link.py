@@ -35,6 +35,7 @@ class PairingTests(unittest.TestCase):
                 self.assertEqual("obfs" in ah,obfs=="salamander")
                 for wg in (aw,bw):
                     self.assertIn("Table = off",wg)
+                    self.assertIn("MTU = 1120",wg)
                     self.assertNotIn("0.0.0.0/0",wg)
                 self.assertNotIn("Endpoint =",aw); self.assertIn("Endpoint = 127.0.0.1:51820",bw)
                 server_guard=ag if a["role"]=="server" else bg

@@ -152,6 +152,12 @@ User=ttclient''')
     return 0
   fi
   local cur want bk''')
+    # The server hook runs before its listening TCP socket is created.
+    rep('WorkingDirectory=$TT_DIR\nExecStart=$TT_DIR/trusttunnel_endpoint', 'WorkingDirectory=$TT_DIR\nExecStartPre=+$BIN tune-tcp\nExecStart=$TT_DIR/trusttunnel_endpoint')
+    rep('mi 23 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 0 "Выход"')
+    rep('23) hytr_transport_menu ;;', '23) hytr_transport_menu ;; 24) hytr_network_menu ;;')
+    rep('mi 17 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 17 "Межсерверный транспорт"; mi 18 "Сеть и производительность"; mi 0 "Выход"')
+    rep('17) hytr_transport_menu ;;', '17) hytr_transport_menu ;; 18) hytr_network_menu ;;')
     s=apply_install_overlay(s)
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","server_certificates.sh","performance.sh","link.sh"))
