@@ -150,12 +150,12 @@ die() {
 pkg_install() {
   if [[ -z $HYTR_INSTALL_LOG ]]; then hytr_original_pkg_install "$@"; return; fi
   local rc=0
-  note "Проверка и установка системных пакетов..."
+  if [[ ${HYTR_PKG_QUIET:-0} != 1 ]]; then note "Проверка и установка системных пакетов..."; fi
   hytr_event INFO "Пакеты: $*"
   hytr_original_pkg_install "$@" >>"$LOG" 2>&1 || rc=$?
   if (( rc == 0 )); then
     hytr_event OK "Системные пакеты готовы"
-    ok "Системные пакеты готовы"
+    if [[ ${HYTR_PKG_QUIET:-0} != 1 ]]; then ok "Системные пакеты готовы"; fi
   else
     hytr_event ERROR "Пакетный менеджер завершился с кодом $rc"
     err "Не удалось установить пакеты; журнал: $LOG"

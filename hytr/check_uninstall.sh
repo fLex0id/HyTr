@@ -23,7 +23,21 @@ test -f /etc/tt/tt.conf
 if grep -Fxq 'ROLE="server"' /etc/tt/tt.conf; then
   expected_nginx=$(sha256sum /etc/tt/nginx.conf.orig | cut -d" " -f1)
 else expected_nginx=; fi
+# Real systemd/nft integration on a disposable runner. A dummy interface
+# ensures management traffic is unaffected by the test.
+ip link add hytr-ping-ci type dummy
+ip link set hytr-ping-ci up
+/usr/local/sbin/hytr ping off hytr-ping-ci
+systemctl is-enabled --quiet hytr-ping-guard.service
+nft list table inet hytr_ping | grep -F 'icmp type echo-request'
+nft list table inet hytr_ping | grep -F 'icmpv6 type echo-request'
+/usr/local/sbin/hytr ping on
+! nft list table inet hytr_ping >/dev/null 2>&1
+/usr/local/sbin/hytr ping off hytr-ping-ci
 bash tools/hytr-uninstall.sh --yes
+! nft list table inet hytr_ping >/dev/null 2>&1
+[[ ! -e /etc/systemd/system/hytr-ping-guard.service ]]
+ip link delete hytr-ping-ci
 [[ ! -e /etc/tt && ! -e /usr/local/sbin/hytr ]]
 systemctl is-active --quiet teleport-hytr-ci.service
 [[ $(sha256sum "$fixture") == "$expected" ]]

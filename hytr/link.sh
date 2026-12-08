@@ -177,6 +177,437 @@ hytr_public_tt() {
   conf_set LINK_PUBLIC_TT "$current" && hytr_link_apply || warn "Rollback incomplete; use transport repair"
   return 1
 }
+
+hytr_link_mtu() {
+  local n=${1:-} live src="$HYTR_LINK/wg.conf" dst=/etc/wireguard/wg-hytr.conf tmp
+  [[ $n =~ ^[0-9]{4}$ ]] && (( 10#$n >= 1000 && 10#$n <= 1280 )) || { warn "MTU: целое число 1000–1280 (IPv4); измените на обоих VPS"; return 1; }
+  [[ -f $src && -f $dst && ! -L $src && ! -L $dst ]] || return 1
+  [[ $(grep -c '^MTU = [0-9]\+
+  local c=${1:-status}
+  case $c in status|doctor) hytr_link_status; return;; esac
+  hytr_is_link || { note "Direct TrustTunnel: используйте основные пункты HYTR."; return 1; }
+  case $c in
+    code) hytr_code;;
+    restart) systemctl restart hytr-transport;;
+    enable|repair) hytr_link_pkgs && hytr_link_apply;;
+    stop) systemctl disable --now hytr-transport;;
+    logs) journalctl -u hytr-transport -u wg-quick@wg-hytr -u hytr-link-guard -n 60 --no-pager;;
+    components) /usr/local/bin/hytr-hysteria version; wg --version;;
+    public) hytr_public_tt;;
+    *) err "transport status|doctor|code|restart|enable|stop|repair|logs|components"; return 1;;
+  esac
+}
+hytr_transport_menu() {
+  local c
+  while :; do
+    conf_load; banner "Межсерверный транспорт" "$(cf LINK_MODE direct-tt)"
+    mi 1 "Состояние и диагностика"
+    if hytr_is_link; then
+      mi 2 "Код подключения (слушатель)"
+      mi 3 "Перезапустить транспорт"
+      mi 4 "Запустить / восстановить"
+      mi 5 "Остановить транспорт"
+      mi 6 "Журнал транспорта"
+      mi 7 "Версии компонентов"
+      mi 9 "MTU приватного канала" "$(cat /sys/class/net/wg-hytr/mtu 2>/dev/null || echo недоступен)"
+      if [[ $(role) == server ]]; then mi 8 "Публичный доступ TrustTunnel" "$(cf LINK_PUBLIC_TT 0)"; fi
+    fi
+    mi 0 "Назад"; mpick c
+    case $c in
+      0|q|Q|"") return 0;;
+      1) "$BIN" transport status;;
+      2) "$BIN" transport code;;
+      3) "$BIN" transport restart;;
+      4) "$BIN" transport repair;;
+      5) yesno "Остановить межсерверный транспорт?" n && "$BIN" transport stop;;
+      6) "$BIN" transport logs;;
+      7) "$BIN" transport components;;
+      8) "$BIN" transport public;;
+      9) local mtu=; ask mtu "MTU (1000–1280; одинаково на обоих VPS)" 1120 "^[0-9]{4}$" "Допустимый диапазон 1000–1280"; "$BIN" transport mtu "$mtu";;
+      *) warn "Неизвестный пункт";;
+    esac
+    pause
+  done
+}
+hytr_outer_port() { v_port "$1" && (( 10#$1 >= 1024 && 10#$1 != 1080 && 10#$1 != 1987 && 10#$1 != 4433 && 10#$1 != 8008 && 10#$1 != 18080 && 10#$1 != 19080 && 10#$1 != 51820 && 10#$1 != 51821 )); }
+hytr_inner_port() { srv_valid_port "$1" && (( 10#$1 != 22 && 10#$1 != 443 && 10#$1 != 51820 && 10#$1 != 51821 && 10#$1 != outer_port )); }
+hytr_inner_port_fixed() { local outer_port=$2; hytr_inner_port "$1"; }
+
+# Separate immutable executable; never overwrite the GPG-verified upstream client.
+hytr_client_path() {
+  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-1.3.0-r1"
+  else printf '%s\n' "$TTC_DIR/trusttunnel_client"; fi
+}
+hytr_client_prepare() {
+  local a expected target actual tmp name
+  hytr_is_link || return 0
+  a=$(arch) || return 1
+  case $a in
+    x86_64) expected=$HYTR_TTC_HASH_X86_64;;
+    aarch64) expected=$HYTR_TTC_HASH_AARCH64;;
+    *) return 1;;
+  esac
+  [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет проверенной сборки HYTR для $a; официальный SOCKS-клиент не поддерживает bound_if"; return 1; }
+  target=$(hytr_client_path) || return 1
+  if [[ -f $target && ! -L $target && -x $target ]]; then
+    actual=$(sha256sum "$target") || return 1
+    [[ ${actual%% *} != "$expected" ]] || return 0
+  fi
+  name=trusttunnel_client-hytr-1.3.0-r1-$a
+  tmp=$(mktemp -d) || return 1
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v1.3.0-r1/$name" "$tmp/bin"; then
+    rm -rf "$tmp"; err "Проверенный компонент HYTR недоступен"; return 1
+  fi
+  actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
+  if [[ ${actual%% *} != "$expected" ]]; then rm -rf "$tmp"; err "SHA256 клиента HYTR не совпадает"; return 1; fi
+  install -d -m 755 "$TTC_DIR" || { rm -rf "$tmp"; return 1; }
+  if ! install -m 0755 "$tmp/bin" "$target.new" || ! mv -fT "$target.new" "$target"; then
+    rm -f "$target.new"; rm -rf "$tmp"; return 1
+  fi
+  rm -rf "$tmp"
+  if command -v restorecon >/dev/null 2>&1; then restorecon "$target" >>"$LOG" 2>&1 || true; fi
+  if command -v chcon >/dev/null 2>&1 && [[ $(getenforce 2>/dev/null) == Enforcing ]]; then chcon -t bin_t "$target" >>"$LOG" 2>&1 || true; fi
+  "$target" --version >>"$LOG" 2>&1 || { err "Не удалось запустить сборку HYTR на этой ОС"; return 1; }
+}
+
+hytr_link_prepare() {
+  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r HYTR_LINK_PREPARED=0
+  [[ $EUID == 0 ]] || die "Нужны права root"
+  hytr_install_start
+  [[ ! -e $CONF && ! -e $HYTR_LINK && ! -e /etc/rp && ! -e /usr/local/sbin/rp && ! -e /usr/local/sbin/hytr && ! -e /usr/local/sbin/hyt && ! -e /usr/local/sbin/tt && ! -e /usr/local/sbin/tt-hy2 && ! -e /usr/local/sbin/tt-ovpn && ! -e /etc/sing-box/config.json && ! -e $TT_DIR && ! -e $TTC_DIR ]] || die "Требуется чистый VPS (Teleport допускается)"
+  [[ -d /run/systemd/system ]] || die "Требуется systemd"
+  exec 8>/run/hytr-link-setup.lock
+  flock -n 8 || die "Настройка уже выполняется"
+  [[ ! -e $CONF && ! -e $HYTR_LINK ]] || die "Установка уже существует"
+  os_detect
+  [[ -n $PM ]] || die "Нужен apt или dnf"
+  install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Каталоги"
+  section "Подготовка системы" "Проверка базовых зависимостей."
+  pkg_install python3 ca-certificates curl util-linux || die "Базовые зависимости"
+  if [[ $action == join ]]; then
+    section "Сопряжение серверов" "Введите код H2-..., полученный на первом VPS. Это не ключ TrustTunnel."
+    IFS= read -r -s -p "Код сопряжения (H2-...): " code || return 1; echo
+    printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect >/dev/null || die "Неверный код"
+    outer_port=0
+  else
+    mode=$action
+    hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
+    HYTR_INTRO_SHOWN=1
+    section "Параметры межсерверного транспорта"
+    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"
+    ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"
+    ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
+    outer_port=$((10#$outer_port))
+    ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port
+    tt_port=$((10#$tt_port))
+  fi
+  section "Подготовка компонентов транспорта"
+  note "Проверка и установка компонентов транспорта..."
+  HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
+  ok "Компоненты транспорта готовы"
+  hytr_link_preflight "$outer_port" || die "Конфликт портов, сети 10.77.0.0/30 или существующего WG"
+  if [[ $action == join ]]; then
+    printf '%s' "$code" | python3 -c "$(hytr_link_python)" join || die "Не удалось создать конфигурацию"
+    unset code
+  else
+    python3 -c "$(hytr_link_python)" listen "$mode" "$obfs" "$ip" "$outer_port" "$tt_port" || die "Не удалось создать конфигурацию"
+  fi
+  r=$(hytr_link_get role) && mode=$(hytr_link_get mode) && tt_port=$(hytr_link_get tt_port) || die "Метаданные"
+  if [[ $action == join ]]; then
+    hytr_install_intro "$mode" "$(if [[ $r == server ]]; then echo "VPS-2 — второй сервер"; else echo "VPS-1 — второй сервер"; fi)"
+    HYTR_INTRO_SHOWN=1
+  fi
+  if [[ ! ${BASH_SOURCE[0]} -ef $BIN ]]; then install -m 755 "${BASH_SOURCE[0]}" "$BIN.new" && mv -f "$BIN.new" "$BIN" || die "Установка команды"; fi
+  conf_set EDITION hytr ROLE "$r" LINK_SCHEMA 2 LINK_MODE "$mode" LINK_TT_PORT "$tt_port" || die "Сохранение параметров"
+  section "Запуск межсерверного транспорта"
+  hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не запущен. Для повторной попытки: hytr install"
+  HYTR_LINK_PREPARED=1
+  hytr_event OK "Службы транспорта запущены"
+  ok "Службы транспорта запущены; сквозная связь ещё не подтверждена."
+  if [[ $action != join ]]; then hytr_code; note "На втором VPS выберите пункт 4 или выполните bash hytr.sh join"; fi
+  exec 8>&-
+  if [[ $r == server || $action == join ]]; then
+    hytr_original_main install "$r"
+  else
+    hytr_install_memo pairing
+  fi
+}
+main() {
+  local c cmd=${1:-}
+  case $cmd in version|--version|help|--help|-h) hytr_original_main "$@"; return;; esac
+  conf_load
+  if [[ $(cf EDITION) == hytr ]]; then
+    if hytr_is_link && [[ $(cf LINK_SCHEMA) != 2 ]]; then die "Старая alpha.1 несовместима с новой схемой; требуется чистая установка обоих VPS."; fi
+    if [[ $cmd == perf ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      hytr_perf; return
+    fi
+    if [[ $cmd == tune-tcp ]]; then
+      [[ $EUID == 0 && $(role) == server ]] || return 1
+      hytr_tcp_tune; return
+    fi
+    if [[ $cmd == transport && ${2:-} == mtu ]]; then
+      [[ $EUID == 0 ]] && hytr_is_link || die "Нужны root и межсерверный режим"
+      exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
+      conf_load
+      hytr_link_mtu "${3:-}"; return
+    fi
+    if [[ $cmd == ping || $cmd == tcp ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      if [[ $cmd == ping && ${2:-status} == status ]]; then hytr_ping_status; return; fi
+      exec 9>/run/hytr.lock
+      flock -w 120 9 || die "HYTR занят"
+      conf_load
+      if [[ $cmd == ping ]]; then hytr_ping_set "${2:-}" "${3:-}"; else hytr_tcp_mode "${2:-}"; fi
+      return
+    fi
+    if [[ $cmd == tune-udp ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      hytr_is_link || die "Настройка UDP-буферов предназначена для межсерверного Hysteria2"
+      if [[ $(cf HYTR_UDP_TUNE 1) == 0 ]]; then note "Автоматическая настройка UDP отключена"; return 0; fi
+      hytr_udp_buffers; return
+    fi
+    hytr_original_main "$@"; return
+  fi
+  if [[ -e $CONF || -e /usr/local/sbin/hyt || -e /etc/rp || -e /usr/local/sbin/rp || -e $HYTR_LINK ]]; then die "Обнаружена существующая установка. HYTR требует отдельный VPS."; fi
+  if [[ $cmd == join ]]; then
+    [[ -t 0 ]] || die "Pairing requires a terminal"
+    hytr_link_prepare join; return
+  fi
+  if [[ $cmd == install || ( -z $cmd && -t 0 && -t 1 ) ]]; then
+    [[ $EUID == 0 ]] || die "Нужны права root"
+    if [[ -t 0 && -z ${2:-} ]]; then
+      hytr_initial_menu
+      mpick c
+      case $c in
+        1|"") hytr_original_main install;;
+        2) hytr_link_prepare reverse-hy2;;
+        3) hytr_link_prepare direct-hy2;;
+        4) hytr_link_prepare join;;
+        0|q|Q) return 0;;
+        *) err "Invalid choice"; return 1;;
+      esac
+    else hytr_original_main "$@"; fi
+  else hytr_original_main "$@"; fi
+}
+ "$src") == 1 && $(grep -c '^MTU = [0-9]\+
+  local c=${1:-status}
+  case $c in status|doctor) hytr_link_status; return;; esac
+  hytr_is_link || { note "Direct TrustTunnel: используйте основные пункты HYTR."; return 1; }
+  case $c in
+    code) hytr_code;;
+    restart) systemctl restart hytr-transport;;
+    enable|repair) hytr_link_pkgs && hytr_link_apply;;
+    stop) systemctl disable --now hytr-transport;;
+    logs) journalctl -u hytr-transport -u wg-quick@wg-hytr -u hytr-link-guard -n 60 --no-pager;;
+    components) /usr/local/bin/hytr-hysteria version; wg --version;;
+    public) hytr_public_tt;;
+    *) err "transport status|doctor|code|restart|enable|stop|repair|logs|components"; return 1;;
+  esac
+}
+hytr_transport_menu() {
+  local c
+  while :; do
+    conf_load; banner "Межсерверный транспорт" "$(cf LINK_MODE direct-tt)"
+    mi 1 "Состояние и диагностика"
+    if hytr_is_link; then
+      mi 2 "Код подключения (слушатель)"
+      mi 3 "Перезапустить транспорт"
+      mi 4 "Запустить / восстановить"
+      mi 5 "Остановить транспорт"
+      mi 6 "Журнал транспорта"
+      mi 7 "Версии компонентов"
+      if [[ $(role) == server ]]; then mi 8 "Публичный доступ TrustTunnel" "$(cf LINK_PUBLIC_TT 0)"; fi
+    fi
+    mi 0 "Назад"; mpick c
+    case $c in
+      0|q|Q|"") return 0;;
+      1) "$BIN" transport status;;
+      2) "$BIN" transport code;;
+      3) "$BIN" transport restart;;
+      4) "$BIN" transport repair;;
+      5) yesno "Остановить межсерверный транспорт?" n && "$BIN" transport stop;;
+      6) "$BIN" transport logs;;
+      7) "$BIN" transport components;;
+      8) "$BIN" transport public;;
+      *) warn "Неизвестный пункт";;
+    esac
+    pause
+  done
+}
+hytr_outer_port() { v_port "$1" && (( 10#$1 >= 1024 && 10#$1 != 1080 && 10#$1 != 1987 && 10#$1 != 4433 && 10#$1 != 8008 && 10#$1 != 18080 && 10#$1 != 19080 && 10#$1 != 51820 && 10#$1 != 51821 )); }
+hytr_inner_port() { srv_valid_port "$1" && (( 10#$1 != 22 && 10#$1 != 443 && 10#$1 != 51820 && 10#$1 != 51821 && 10#$1 != outer_port )); }
+hytr_inner_port_fixed() { local outer_port=$2; hytr_inner_port "$1"; }
+
+# Separate immutable executable; never overwrite the GPG-verified upstream client.
+hytr_client_path() {
+  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-1.3.0-r1"
+  else printf '%s\n' "$TTC_DIR/trusttunnel_client"; fi
+}
+hytr_client_prepare() {
+  local a expected target actual tmp name
+  hytr_is_link || return 0
+  a=$(arch) || return 1
+  case $a in
+    x86_64) expected=$HYTR_TTC_HASH_X86_64;;
+    aarch64) expected=$HYTR_TTC_HASH_AARCH64;;
+    *) return 1;;
+  esac
+  [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет проверенной сборки HYTR для $a; официальный SOCKS-клиент не поддерживает bound_if"; return 1; }
+  target=$(hytr_client_path) || return 1
+  if [[ -f $target && ! -L $target && -x $target ]]; then
+    actual=$(sha256sum "$target") || return 1
+    [[ ${actual%% *} != "$expected" ]] || return 0
+  fi
+  name=trusttunnel_client-hytr-1.3.0-r1-$a
+  tmp=$(mktemp -d) || return 1
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v1.3.0-r1/$name" "$tmp/bin"; then
+    rm -rf "$tmp"; err "Проверенный компонент HYTR недоступен"; return 1
+  fi
+  actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
+  if [[ ${actual%% *} != "$expected" ]]; then rm -rf "$tmp"; err "SHA256 клиента HYTR не совпадает"; return 1; fi
+  install -d -m 755 "$TTC_DIR" || { rm -rf "$tmp"; return 1; }
+  if ! install -m 0755 "$tmp/bin" "$target.new" || ! mv -fT "$target.new" "$target"; then
+    rm -f "$target.new"; rm -rf "$tmp"; return 1
+  fi
+  rm -rf "$tmp"
+  if command -v restorecon >/dev/null 2>&1; then restorecon "$target" >>"$LOG" 2>&1 || true; fi
+  if command -v chcon >/dev/null 2>&1 && [[ $(getenforce 2>/dev/null) == Enforcing ]]; then chcon -t bin_t "$target" >>"$LOG" 2>&1 || true; fi
+  "$target" --version >>"$LOG" 2>&1 || { err "Не удалось запустить сборку HYTR на этой ОС"; return 1; }
+}
+
+hytr_link_prepare() {
+  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r HYTR_LINK_PREPARED=0
+  [[ $EUID == 0 ]] || die "Нужны права root"
+  hytr_install_start
+  [[ ! -e $CONF && ! -e $HYTR_LINK && ! -e /etc/rp && ! -e /usr/local/sbin/rp && ! -e /usr/local/sbin/hytr && ! -e /usr/local/sbin/hyt && ! -e /usr/local/sbin/tt && ! -e /usr/local/sbin/tt-hy2 && ! -e /usr/local/sbin/tt-ovpn && ! -e /etc/sing-box/config.json && ! -e $TT_DIR && ! -e $TTC_DIR ]] || die "Требуется чистый VPS (Teleport допускается)"
+  [[ -d /run/systemd/system ]] || die "Требуется systemd"
+  exec 8>/run/hytr-link-setup.lock
+  flock -n 8 || die "Настройка уже выполняется"
+  [[ ! -e $CONF && ! -e $HYTR_LINK ]] || die "Установка уже существует"
+  os_detect
+  [[ -n $PM ]] || die "Нужен apt или dnf"
+  install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Каталоги"
+  section "Подготовка системы" "Проверка базовых зависимостей."
+  pkg_install python3 ca-certificates curl util-linux || die "Базовые зависимости"
+  if [[ $action == join ]]; then
+    section "Сопряжение серверов" "Введите код H2-..., полученный на первом VPS. Это не ключ TrustTunnel."
+    IFS= read -r -s -p "Код сопряжения (H2-...): " code || return 1; echo
+    printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect >/dev/null || die "Неверный код"
+    outer_port=0
+  else
+    mode=$action
+    hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
+    HYTR_INTRO_SHOWN=1
+    section "Параметры межсерверного транспорта"
+    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"
+    ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"
+    ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
+    outer_port=$((10#$outer_port))
+    ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port
+    tt_port=$((10#$tt_port))
+  fi
+  section "Подготовка компонентов транспорта"
+  note "Проверка и установка компонентов транспорта..."
+  HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
+  ok "Компоненты транспорта готовы"
+  hytr_link_preflight "$outer_port" || die "Конфликт портов, сети 10.77.0.0/30 или существующего WG"
+  if [[ $action == join ]]; then
+    printf '%s' "$code" | python3 -c "$(hytr_link_python)" join || die "Не удалось создать конфигурацию"
+    unset code
+  else
+    python3 -c "$(hytr_link_python)" listen "$mode" "$obfs" "$ip" "$outer_port" "$tt_port" || die "Не удалось создать конфигурацию"
+  fi
+  r=$(hytr_link_get role) && mode=$(hytr_link_get mode) && tt_port=$(hytr_link_get tt_port) || die "Метаданные"
+  if [[ $action == join ]]; then
+    hytr_install_intro "$mode" "$(if [[ $r == server ]]; then echo "VPS-2 — второй сервер"; else echo "VPS-1 — второй сервер"; fi)"
+    HYTR_INTRO_SHOWN=1
+  fi
+  if [[ ! ${BASH_SOURCE[0]} -ef $BIN ]]; then install -m 755 "${BASH_SOURCE[0]}" "$BIN.new" && mv -f "$BIN.new" "$BIN" || die "Установка команды"; fi
+  conf_set EDITION hytr ROLE "$r" LINK_SCHEMA 2 LINK_MODE "$mode" LINK_TT_PORT "$tt_port" || die "Сохранение параметров"
+  section "Запуск межсерверного транспорта"
+  hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не запущен. Для повторной попытки: hytr install"
+  HYTR_LINK_PREPARED=1
+  hytr_event OK "Службы транспорта запущены"
+  ok "Службы транспорта запущены; сквозная связь ещё не подтверждена."
+  if [[ $action != join ]]; then hytr_code; note "На втором VPS выберите пункт 4 или выполните bash hytr.sh join"; fi
+  exec 8>&-
+  if [[ $r == server || $action == join ]]; then
+    hytr_original_main install "$r"
+  else
+    hytr_install_memo pairing
+  fi
+}
+main() {
+  local c cmd=${1:-}
+  case $cmd in version|--version|help|--help|-h) hytr_original_main "$@"; return;; esac
+  conf_load
+  if [[ $(cf EDITION) == hytr ]]; then
+    if hytr_is_link && [[ $(cf LINK_SCHEMA) != 2 ]]; then die "Старая alpha.1 несовместима с новой схемой; требуется чистая установка обоих VPS."; fi
+    if [[ $cmd == perf ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      hytr_perf; return
+    fi
+    if [[ $cmd == tune-tcp ]]; then
+      [[ $EUID == 0 && $(role) == server ]] || return 1
+      hytr_tcp_tune; return
+    fi
+    if [[ $cmd == ping || $cmd == tcp ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      if [[ $cmd == ping && ${2:-status} == status ]]; then hytr_ping_status; return; fi
+      exec 9>/run/hytr.lock
+      flock -w 120 9 || die "HYTR занят"
+      conf_load
+      if [[ $cmd == ping ]]; then hytr_ping_set "${2:-}" "${3:-}"; else hytr_tcp_mode "${2:-}"; fi
+      return
+    fi
+    if [[ $cmd == tune-udp ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      hytr_is_link || die "Настройка UDP-буферов предназначена для межсерверного Hysteria2"
+      if [[ $(cf HYTR_UDP_TUNE 1) == 0 ]]; then note "Автоматическая настройка UDP отключена"; return 0; fi
+      hytr_udp_buffers; return
+    fi
+    hytr_original_main "$@"; return
+  fi
+  if [[ -e $CONF || -e /usr/local/sbin/hyt || -e /etc/rp || -e /usr/local/sbin/rp || -e $HYTR_LINK ]]; then die "Обнаружена существующая установка. HYTR требует отдельный VPS."; fi
+  if [[ $cmd == join ]]; then
+    [[ -t 0 ]] || die "Pairing requires a terminal"
+    hytr_link_prepare join; return
+  fi
+  if [[ $cmd == install || ( -z $cmd && -t 0 && -t 1 ) ]]; then
+    [[ $EUID == 0 ]] || die "Нужны права root"
+    if [[ -t 0 && -z ${2:-} ]]; then
+      hytr_initial_menu
+      mpick c
+      case $c in
+        1|"") hytr_original_main install;;
+        2) hytr_link_prepare reverse-hy2;;
+        3) hytr_link_prepare direct-hy2;;
+        4) hytr_link_prepare join;;
+        0|q|Q) return 0;;
+        *) err "Invalid choice"; return 1;;
+      esac
+    else hytr_original_main "$@"; fi
+  else hytr_original_main "$@"; fi
+}
+ "$dst") == 1 ]] || return 1
+  live=$(cat /sys/class/net/wg-hytr/mtu) || return 1
+  tmp=$(mktemp -d "$HYTR_LINK/mtu.XXXXXX") || return 1
+  chmod 700 "$tmp"
+  if ! cp -p "$src" "$tmp/source" || ! cp -p "$dst" "$tmp/installed"; then rm -rf -- "$tmp"; return 1; fi
+  if ! sed "s/^MTU = [0-9]\+$/MTU = $n/" "$tmp/source" >"$tmp/source-new" ||
+     ! sed "s/^MTU = [0-9]\+$/MTU = $n/" "$tmp/installed" >"$tmp/installed-new"; then rm -rf -- "$tmp"; return 1; fi
+  if install -m 600 "$tmp/source-new" "$src" && install -m 600 "$tmp/installed-new" "$dst" && ip link set dev wg-hytr mtu "$n"; then
+    rm -rf -- "$tmp"
+    ok "MTU $n применён и сохранён. Установите такое же значение на втором VPS."
+  else
+    if install -m 600 "$tmp/source" "$src" && install -m 600 "$tmp/installed" "$dst" && ip link set dev wg-hytr mtu "$live"; then
+      rm -rf -- "$tmp"
+    else warn "Откат MTU не подтверждён; резервная копия: $tmp"; fi
+    return 1
+  fi
+}
+
 hytr_transport_cmd() {
   local c=${1:-status}
   case $c in status|doctor) hytr_link_status; return;; esac
@@ -295,7 +726,9 @@ hytr_link_prepare() {
     tt_port=$((10#$tt_port))
   fi
   section "Подготовка компонентов транспорта"
-  hytr_link_pkgs || die "Компоненты HYTR не установлены"
+  note "Проверка и установка компонентов транспорта..."
+  HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
+  ok "Компоненты транспорта готовы"
   hytr_link_preflight "$outer_port" || die "Конфликт портов, сети 10.77.0.0/30 или существующего WG"
   if [[ $action == join ]]; then
     printf '%s' "$code" | python3 -c "$(hytr_link_python)" join || die "Не удалось создать конфигурацию"
