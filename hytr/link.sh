@@ -321,7 +321,7 @@ hytr_transport_menu() {
     pause
   done
 }
-hytr_outer_port() { v_port "$1" && (( 10#$1 >= 1024 && 10#$1 != 1080 && 10#$1 != 1987 && 10#$1 != 4433 && 10#$1 != 8008 && 10#$1 != 18080 && 10#$1 != 19080 && 10#$1 != 51820 && 10#$1 != 51821 )); }
+hytr_outer_port() { v_port "$1" && (( (10#$1 == 443 || 10#$1 >= 1024) && 10#$1 != 1080 && 10#$1 != 1987 && 10#$1 != 4433 && 10#$1 != 8008 && 10#$1 != 18080 && 10#$1 != 19080 && 10#$1 != 51820 && 10#$1 != 51821 )); }
 hytr_inner_port() { srv_valid_port "$1" && (( 10#$1 != 22 && 10#$1 != 443 && 10#$1 != 51820 && 10#$1 != 51821 && 10#$1 != outer_port )); }
 hytr_inner_port_fixed() { local outer_port=$2; hytr_inner_port "$1"; }
 
@@ -400,7 +400,7 @@ hytr_link_prepare() {
       ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
       hytr_ipv6_routed "$ip" || die "IPv6-адрес или маршрут недоступен"
     else ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"; fi
-    ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
+    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port)" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))
     ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port
     tt_port=$((10#$tt_port))

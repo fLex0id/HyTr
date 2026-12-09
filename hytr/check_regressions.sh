@@ -71,3 +71,18 @@ save RU_GEOIP 1
 EOF
 cmp "$d/policy" "$d/expected-policy"
 echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save'
+
+# Test UDP port selection independently of TCP and existing overlay metadata.
+(
+  hytr_is_link() { return 1; }
+  ss() { return 0; }
+  [[ $(hytr_default_ingress_port) == 443 ]]
+  [[ $(hytr_default_outer_port) == 443 ]]
+  [[ $(hytr_default_tt_port) == 443 ]]
+  hy_valid_port 443
+  hytr_outer_port 443
+  ss() { printf '%s\n' busy; }
+  [[ $(hytr_default_ingress_port) == 4433 ]]
+  [[ $(hytr_default_outer_port) == 4444 ]]
+  [[ $(hytr_default_tt_port) == 8443 ]]
+)

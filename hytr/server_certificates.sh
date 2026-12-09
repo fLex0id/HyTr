@@ -1,6 +1,6 @@
 # HYTR server certificate sources. Existing acme/certbot/self modes keep their paths.
 hytr_srv_uses_webroot() {
-  case ${HYTR_SRV_CERT_MODE:-$(cf CERT_CLIENT acme)} in teleport|external) return 1;; *) return 0;; esac
+  case ${HYTR_SRV_CERT_MODE:-$(cf CERT_CLIENT acme)} in teleport|external|traefik) return 1;; *) return 0;; esac
 }
 hytr_srv_nginx() {
   if hytr_srv_uses_webroot; then hytr_original_srv_nginx_main; return; fi
@@ -14,7 +14,7 @@ hytr_srv_nginx() {
 }
 hytr_srv_cert_dir() {
   case ${HYTR_SRV_CERT_MODE:-$(cf CERT_CLIENT)} in
-    teleport|external) cf HYTR_SERVER_CERT_DIR ;;
+    teleport|external|traefik) cf HYTR_SERVER_CERT_DIR ;;
     *) printf '%s/certs/%s\n' "$ETC" "$(srv_domain)" ;;
   esac
 }
@@ -24,7 +24,7 @@ hytr_srv_stage_cert() (
   local mode=$1 host=$2 second=$3 source=$4 key=$5 stage
   case $mode in
     teleport) stage=$(hy_tp_stage "$host" "$source") || exit 1 ;;
-    external)
+    external|traefik)
       [[ $source == /* && $key == /* && -f $source && -f $key ]] || exit 1
       install -d -m 700 "$ETC/hytr-certs" || exit 1
       stage=$(mktemp -d "$ETC/hytr-certs/gen-XXXXXXXX") || exit 1
@@ -32,7 +32,7 @@ hytr_srv_stage_cert() (
     *) exit 1 ;;
   esac
   trap 'rm -rf -- "$stage"' EXIT
-  if [[ $mode == external ]]; then
+  if [[ $mode == external || $mode == traefik ]]; then
     install -m 600 "$source" "$stage/fullchain.pem" || exit 1
     install -m 600 "$key" "$stage/privkey.pem" || exit 1
   fi
@@ -42,11 +42,12 @@ hytr_srv_stage_cert() (
   printf '%s\n' "$stage"
 )
 hytr_srv_choose_cert() {
-  local def source existing
+  local def source existing path
+  local -a traefik_option=()
   existing=$(cf CERT_CLIENT)
   def=$ACME_CLIENT
   source=$(hy_tp_default "$DOMAIN")
-  case $existing in teleport|external|certbot|acme) def=$existing;; esac
+  case $existing in teleport|external|traefik|certbot|acme) def=$existing;; esac
   case ${ACME_CLIENT_OVERRIDE:-} in acme|certbot) def=$ACME_CLIENT_OVERRIDE;; esac
   if [[ -z $existing && -z ${ACME_CLIENT_OVERRIDE:-} && -f $source ]]; then
     # Prefer the discovered cache only if it has a valid certificate/key.
@@ -55,14 +56,23 @@ hytr_srv_choose_cert() {
       rm -rf -- "$probe"; def=teleport
     fi
   fi
+  if hytr_traefik_available; then
+    traefik_option=("traefik|Traefik ACME (TP 2.3.0)|выпуск через TCP/443 и автоматическое обновление PEM")
+    if [[ -z $existing && -z ${ACME_CLIENT_OVERRIDE:-} ]]; then def=traefik; fi
+  elif [[ $HYTR_SRV_CERT_MODE == traefik || $def == traefik ]]; then
+    err "Traefik недоступен; действующий источник не изменён"; return 1
+  fi
   while :; do
-    choose HYTR_SRV_CERT_MODE "Источник TLS-сертификата VPS-2" "$def" \
+    choose HYTR_SRV_CERT_MODE "Источник TLS-сертификата VPS-2" "$def" "${traefik_option[@]}" \
       "teleport|Teleport ACME|использовать сертификат Teleport и синхронизировать копию" \
       "external|Готовые PEM-файлы|внешний выпуск и продление" \
       "acme|Let's Encrypt (acme.sh)|выпуск и продление через TCP/80" \
       "certbot|Let's Encrypt (Certbot)|выпуск и продление через TCP/80"
     case $HYTR_SRV_CERT_MODE in
       acme|certbot) ACME_CLIENT=$HYTR_SRV_CERT_MODE; return 0 ;;
+      traefik)
+        path=$(hytr_traefik_cert hytr-server "$DOMAIN" "$DECOY_DOMAIN") || return 1
+        HYTR_SRV_SOURCE=$path/fullchain.pem; HYTR_SRV_KEY=$path/privkey.pem ;;
       teleport)
         HYTR_SRV_SOURCE=${HYTR_SERVER_TP_SOURCE:-}
         ask HYTR_SRV_SOURCE "Файл ACME-кэша Teleport" "$(cf HYTR_SERVER_TP_SOURCE "$source")" '^/[^[:cntrl:]]+$' "Абсолютный путь"
@@ -87,7 +97,7 @@ hytr_srv_cert_sync() {
   mode=$(cf CERT_CLIENT); host=$(srv_domain); second=$(cf DECOY_DOMAIN)
   case $mode in
     teleport) source=$(cf HYTR_SERVER_TP_SOURCE "$(hy_tp_default "$host")"); key= ;;
-    external) source=$(cf HYTR_SERVER_PEM_CERT); key=$(cf HYTR_SERVER_PEM_KEY) ;;
+    external|traefik) source=$(cf HYTR_SERVER_PEM_CERT); key=$(cf HYTR_SERVER_PEM_KEY) ;;
     *) return 1 ;;
   esac
   if ! stage=$(hytr_srv_stage_cert "$mode" "$host" "$second" "$source" "$key"); then
@@ -114,6 +124,7 @@ hytr_srv_cert_label() {
   case $(cf CERT_CLIENT) in
     teleport) echo 'Teleport ACME' ;;
     external) echo 'Готовые PEM-файлы' ;;
+    traefik) echo 'Traefik ACME' ;;
     *) hytr_original_cert_label ;;
   esac
 }

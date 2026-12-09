@@ -36,6 +36,13 @@ class PairingTests(unittest.TestCase):
                 with self.assertRaises(ValueError): link.decode("H2-"+t[3:])
         for bad in ("::1","fe80::1","fd00::1","ff02::1","::ffff:8.8.8.8","2001:db8::1","2606:4700::1%eth0"):
             with self.assertRaises(ValueError): link.encode("reverse-hy2","gecko",bad,4444,self.seed,self.pin)
+    def test_outer_udp_443(self):
+        for ip in ("8.8.8.8", "2606:4700:1234::8"):
+            for mode in ("direct-hy2", "reverse-hy2"):
+                t=link.encode(mode,"none",ip,443,self.seed,self.pin,8443)
+                self.assertEqual(link.decode(t)[3],443)
+        with self.assertRaises(ValueError):
+            link.encode("direct-hy2","none","8.8.8.8",80,self.seed,self.pin,8443)
     def test_corruption(self):
         t=self.token()
         for bad in (t[:-1],t+"x",t[:10]+("A" if t[10]!="A" else "B")+t[11:], "bad", "H1-"+t[3:]):

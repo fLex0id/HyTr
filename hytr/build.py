@@ -3,6 +3,7 @@
 from pathlib import Path
 import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
+from traefik_overlay import apply as apply_traefik_overlay
 ROOT=Path(__file__).resolve().parents[1]
 def main():
     subprocess.run([sys.executable,str(ROOT/"hyt/build.py")],check=True)
@@ -188,8 +189,9 @@ User=ttclient''')
     rep("nft delete table ip hytr_hop 2>/dev/null || true; } && fw_close", "nft delete table ip hytr_hop 2>/dev/null || true; nft delete table ip6 hytr_hop 2>/dev/null || true; } && fw_close")
     rep("  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"", "  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"\n  kv \"Адрес входа\" \"$(cf HY_LISTEN 0.0.0.0)\"")
     rep("    install) hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"", "    install) hytr_ipv6_report\n      hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"")
+    s=apply_traefik_overlay(s)
     code=(ROOT/"hytr/link.py").read_text().rstrip()
-    link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","performance.sh","routing.sh","link.sh"))
+    link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')
     py=s.split("  cat <<'HYTR_PY_EOF'\n",1)[1].split("\nHYTR_PY_EOF\n",1)[0]+"\n"
     compile(py,"tt.py","exec")
