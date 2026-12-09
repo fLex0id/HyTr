@@ -8,6 +8,13 @@ def apply(s):
             raise RuntimeError("HYTR install overlay mismatch: "+old[:100])
         s=s.replace(old,new,1)
     rep('  dns_explain_app\n  if [[ -n ${APP_DNS:-} ]]; then ok "DNS: $(dns_name "$APP_DNS")"\n  else APP_DNS=$(cf APP_DNS); [[ -f $CONF ]] || APP_DNS=; pick_app_dns cloudflare; fi', '  hytr_app_dns_install')
+    # HYTR-only A/AAAA checks; keep the shared TT/HYT sources unchanged.
+    rep("Создайте у регистратора A-запись: домен → ${ip:-IP этого сервера}.", "DNS: A → ${ip:-IPv4 этого сервера}; AAAA → глобальный IPv6 этого VPS. Для IPv6-only достаточно AAAA.")
+    rep("  r=$(resolve4 \"$DOMAIN\")\n  if [[ -n $r && $r == \"$ip\" ]]; then ok \"$DOMAIN → $r\"\n  else warn \"$DOMAIN пока указывает ${r:+на $r}${r:-в никуда}. Создайте запись — проверю ещё раз перед выпуском сертификата.\"; fi", "  if r=$(hytr_server_dns_check \"$DOMAIN\" \"$ip\"); then ok \"$DOMAIN: $r\"\n  else warn \"$DOMAIN: $r. Перед новым выпуском сертификата DNS будет проверен повторно.\"; fi")
+    rep("      dnsip=$(resolve4 \"$d\")\n      chk \"DNS: $d → ${dnsip:-нет записи}\" '[[ -n $ip && $dnsip == \"$ip\" ]]'", "      if dnsip=$(hytr_server_dns_check \"$d\" \"$ip\"); then ok \"DNS: $d: $dnsip\"\n      else err \"DNS: $d: $dnsip\"; fi")
+    rep("        r=$(resolve4 \"$d\")\n        if [[ -n $r && $r == \"$ip\" ]]; then ok \"DNS: $d → $r\"; else err \"DNS: $d → ${r:-нет записи} (нужно $ip)\"; bad=1; fi", "        if r=$(hytr_server_dns_check \"$d\" \"$ip\"); then ok \"DNS: $d: $r\"\n        else err \"DNS: $d: $r\"; bad=1; fi")
+    rep("      yesno \"Проверить ещё раз?\" y || die \"Создайте A-запись и запустите установку снова\"", "      yesno \"Проверить ещё раз?\" y || die \"Исправьте A/AAAA и запустите установку снова\"")
+    rep("    until run \"Выпуск сертификата Let's Encrypt\" cert_issue; do", "    for d in \"$DOMAIN\" ${DECOY_DOMAIN:+\"$DECOY_DOMAIN\"}; do\n      hytr_server_acme_ipv6 \"$d\" \"$ip\" || die \"IPv6 HTTP-01: проверьте DNS и доступность TCP/80\"\n    done\n    until run \"Выпуск сертификата Let's Encrypt\" cert_issue; do")
     # Keep public function names used by existing regression fixtures.
     s,n=re.subn(r"(?ms)^hy_welcome\(\) \{\n.*?^\}", "hy_welcome() { hytr_welcome \"$@\"; }", s)
     assert n==1
