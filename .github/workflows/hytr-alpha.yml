@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml']
   workflow_dispatch:
 permissions:

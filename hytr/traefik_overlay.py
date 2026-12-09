@@ -29,7 +29,7 @@ def apply(s):
   fi''')
     rep('$chosen != external && $chosen != certbot', '$chosen != external && $chosen != certbot && $chosen != traefik')
     rep('HY_CERT_MODE: teleport, external или certbot', 'HY_CERT_MODE: traefik, teleport, external или certbot')
-    rep('choose chosen "Источник TLS-сертификата" "$default" \\\\\n    "teleport|', 'choose chosen "Источник TLS-сертификата" "$default" "${traefik_option[@]}" \\\\\n    "teleport|')
+    rep('choose chosen "Источник TLS-сертификата" "$default" \\\n    "teleport|', 'choose chosen "Источник TLS-сертификата" "$default" "${traefik_option[@]}" \\\n    "teleport|')
     rep('  case $cmode in\n    teleport)', '''  case $cmode in
     traefik)
       stage=$(hytr_traefik_cert hytr-ingress "$h") || return 1
