@@ -138,7 +138,7 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" salamander' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" none' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; HYTR_TEST_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           sudo env GITHUB_ACTIONS=true bash tests/check_hytr_install.sh "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh

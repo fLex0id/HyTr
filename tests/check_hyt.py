@@ -22,7 +22,7 @@ MODULE.write_text(text.split("cat <<'HYT_PY_EOF'\n",1)[1].split("\nHYT_PY_EOF\n"
 spec = importlib.util.spec_from_file_location("hyt", MODULE)
 tt = importlib.util.module_from_spec(spec); spec.loader.exec_module(tt)
 from check_gateway import ORIGIN, CLIENT_NS, ORIGIN_NS, PORT, ns, setup_network
-V6=os.environ.get("HYTR_TEST_IPV6")=="1"
+V6=os.environ.get("TEST_OUTER_IPV6")=="1"
 INGRESS6="2606:4700:abce::1"
 FAMILY="ip6" if V6 else "ip"
 URI_HOST=f"[{INGRESS6}]" if V6 else "vpn.test"
@@ -71,7 +71,7 @@ source <(sed '$d' "$1/dist/hyt.sh")
 HY_CONFIG=$2/config.json
 CFG[HY_PORT]=18446
 CFG[HY_HOP]=$3
-if [[ ${HYTR_TEST_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d),hop)
@@ -142,7 +142,7 @@ HY_CONFIG=$2/config.json
 TTC_DIR=$2
 PY=$2/embedded.py
 py_source >"$PY"
-if [[ ${HYTR_TEST_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 gw_guard && hy_guard && hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d))
@@ -243,6 +243,7 @@ def main(bins, mode):
             stack.callback(subprocess.run, ["ip", "netns", "del", space], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         setup_network(d, "openvpn")
         if V6:
+            print("TEST IPv6 client ingress explicitly enabled",flush=True)
             run("ip","-6","address","add",INGRESS6+"/64","dev","ttc0","nodad")
             run(*ns(CLIENT_NS,"ip","-6","address","add","2606:4700:abce::2/64","dev","ttc1","nodad"))
         etc = d / "etc"

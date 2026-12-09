@@ -42,7 +42,7 @@ hytr_open_ingress() {
   if [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
 }
 hytr_pick_ingress_address() {
-  local selected=$1 family= default=ipv4 a
+  local selected=$1 family= default=ipv4 a selected6=
   if [[ $selected != 0.0.0.0 ]]; then
     hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
     printf '%s\n' "$selected"; return
@@ -51,9 +51,9 @@ hytr_pick_ingress_address() {
   if a=$(hytr_ipv6_source); then
     choose family "Семейство IP клиентского входа" "$default" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
     if [[ $family == ipv6 ]]; then
-      ask a "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed >&2
-      hytr_ipv6_routed "$a" || return 1
-      python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$a"; return
+      ask selected6 "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed >&2
+      hytr_ipv6_routed "$selected6" || return 1
+      python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$selected6"; return
     fi
   fi
   printf '%s\n' 0.0.0.0

@@ -73,6 +73,15 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False):
             for n,iface,local,peer in ((G,"hytrg",gw6,exit6),(E,"hytre",exit6,gw6)):
                 go(n,"ip","-6","addr","add",local+"/64","dev",iface,"nodad")
                 go(n,"ip","-6","route","add","default","via",peer)
+                # Exercise the same read-only probes used by the installer, not merely the renderer.
+                for args,expected in ((("source6",peer),local),(("source6",),local),(("local6",local),iface),(("route6-from",local),iface)):
+                    output=subprocess.check_output(ns(n,sys.executable,ROOT/"hytr/link.py",*args),text=True,timeout=8).strip()
+                    assert output==expected,(n,args,output,expected)
+                bad=subprocess.run(ns(n,sys.executable,ROOT/"hytr/link.py","local6","2606:4700:abcd::99"),capture_output=True,timeout=8)
+                assert bad.returncode!=0,"accepted IPv6 address not assigned to a local interface"
+            print("PASS installer IPv6 global-address, interface and route probes",flush=True)
+        else:
+            assert subprocess.run(ns(G,sys.executable,ROOT/"hytr/link.py","source6"),capture_output=True,timeout=8).returncode!=0
         go(E,"ip","addr","add",ORIGIN+"/32","dev","lo")
         # Use the actual shipped renderer and actual certificate pin.
         link.D=d/"listener"
