@@ -94,3 +94,34 @@ gw_key(){ return 1; }
 if hytr_server_exports >"$d/failed" 2>&1; then echo 'Missing export must fail'; exit 1; fi
 grep -Fq 'экспорт неполный' "$d/failed"
 echo 'PASS both export formats for every user and all modes, no event-log secrets, explicit failure'
+
+
+# Verify the generated installer using deterministic DNS/interface fixtures.
+(
+set -euo pipefail
+source <(sed '$d' dist/hytr.sh)
+hytr_server_dns_records() { printf '%s\n' "$DNS_FIXTURE"; }
+hytr_ipv6_assigned() { [[ $1 == 2001:4860:1234::42 ]]; }
+DNS_FIXTURE='A 192.0.2.42'
+hytr_server_dns_check server.test 192.0.2.42 | grep -Fx 'A=192.0.2.42'
+DNS_FIXTURE='AAAA 2001:4860:1234::42'
+hytr_server_dns_check server.test '' | grep -Fx 'AAAA=2001:4860:1234::42'
+DNS_FIXTURE=$'A 192.0.2.42\nAAAA 2001:4860:1234::42'
+hytr_server_dns_check server.test 192.0.2.42
+DNS_FIXTURE=$'A 192.0.2.42\nAAAA 2001:4860:1234::43'
+if hytr_server_dns_check server.test 192.0.2.42; then exit 1; fi
+DNS_FIXTURE=$'A 192.0.2.43\nAAAA 2001:4860:1234::42'
+if hytr_server_dns_check server.test 192.0.2.42; then exit 1; fi
+DNS_FIXTURE=''
+if hytr_server_dns_check server.test 192.0.2.42; then exit 1; fi
+hytr_server_dns_records() { return 1; }
+if hytr_server_dns_check server.test 192.0.2.42; then exit 1; fi
+hytr_server_dns_records() { printf '%s\n' 'AAAA 2001:4860:1234::42'; }
+hytr_ipv6_fw_open() { [[ $1 == 2001:4860:1234::42 && $2 == 80/tcp ]]; }
+hytr_server_acme_ipv6 server.test ''
+hytr_ipv6_fw_open() { return 1; }
+if hytr_server_acme_ipv6 server.test ''; then exit 1; fi
+hytr_server_dns_records() { printf '%s\n' 'A 192.0.2.42'; }
+hytr_server_acme_ipv6 server.test 192.0.2.42
+echo 'PASS A-only, AAAA-only, dual-stack, mismatched records, resolution failure and IPv6 HTTP-01 firewall'
+)
