@@ -9,7 +9,7 @@ class PairingTests(unittest.TestCase):
         return link.encode(mode,obfs,"8.8.8.8",4444,self.seed,self.pin,8443)
     def test_roundtrip(self):
         for mode in ("direct-hy2","reverse-hy2"):
-            for obfs in ("none","salamander"):
+            for obfs in ("none","salamander","gecko"):
                 t=self.token(mode,obfs)
                 self.assertEqual(len(t),82)
                 self.assertEqual(link.decode(t),(mode,obfs,"8.8.8.8",4444,self.seed,self.pin,8443))
@@ -23,7 +23,7 @@ class PairingTests(unittest.TestCase):
     @patch("link.pub", side_effect=lambda k: base64.b64encode(hashlib.sha256(k.encode()).digest()).decode())
     def test_pair_matrix(self,_):
         for mode in ("direct-hy2","reverse-hy2"):
-            for obfs in ("none","salamander"):
+            for obfs in ("none","salamander","gecko"):
                 token=self.token(mode,obfs)
                 a,aw,ah,ag=link.render(token,True)
                 b,bw,bh,bg=link.render(token,False)
@@ -32,7 +32,11 @@ class PairingTests(unittest.TestCase):
                 self.assertEqual(a["local"],b["peer"])
                 self.assertEqual(ah["auth"]["password"],bh["auth"])
                 self.assertEqual(bh["tls"]["pinSHA256"].replace(":","").lower(),self.pin.hex())
-                self.assertEqual("obfs" in ah,obfs=="salamander")
+                self.assertEqual("obfs" in ah,obfs!="none")
+                self.assertEqual(ah.get("obfs"),bh.get("obfs"))
+                if obfs!="none": self.assertEqual(ah["obfs"]["type"],obfs)
+                raw=base64.urlsafe_b64decode(token[3:]+"=")
+                self.assertEqual(raw[0],(8 if obfs=="gecko" else 4+2*(obfs=="salamander"))+(mode=="reverse-hy2"))
                 for wg in (aw,bw):
                     self.assertIn("Table = off",wg)
                     self.assertIn("MTU = 1120",wg)

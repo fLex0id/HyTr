@@ -51,7 +51,7 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto):
+def one(bins,mode,obfs,proto,ingress="salamander"):
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
         for n in (G,E):
@@ -131,7 +131,7 @@ def one(bins,mode,obfs,proto):
         gw=d/"gateway";gw.mkdir(mode=0o755)
         gcert=gw/"cert.pem";gkey=gw/"key.pem";certificate(gcert,gkey,"gw.test")
         tt.ETC=str(gw);tt.CONF=str(gw/"tt.conf");tt.EP_FILE=str(gw/"endpoint.json");tt.PIN_FILE=str(gw/"endpoint.ip");tt.HY_USERS=str(gw/"hy-users.json")
-        config=dict(EDITION="hytr",ROLE="gateway",LINK_MODE=mode,LINK_TT_PORT=str(TT_PORT),HY_HOST="gw.test",HY_PORT=str(INGRESS),HY_MODE="salamander",HY_CERT=str(gcert),HY_KEY=str(gkey),RU_DIRECT="0",DOH="quad9",PIN_MODE="pin",UDP_MODE="tunnel")
+        config=dict(EDITION="hytr",ROLE="gateway",LINK_MODE=mode,LINK_TT_PORT=str(TT_PORT),HY_HOST="gw.test",HY_PORT=str(INGRESS),HY_MODE=ingress,HY_CERT=str(gcert),HY_KEY=str(gkey),RU_DIRECT="0",DOH="quad9",PIN_MODE="pin",UDP_MODE="tunnel")
         tt.write_file(tt.CONF,"".join('%s="%s"\n'%kv for kv in config.items()),0o600)
         tt.ep_save(ep);tt.ep_cmd(["pin"])
         assert pathlib.Path(tt.PIN_FILE).read_text()=="10.77.0.2:%d\n"%TT_PORT
@@ -174,14 +174,14 @@ gw_guard && hy_guard
         users=tt.hy_load()
         client_cfg={"log":{"level":"warn"},"inbounds":[{"type":"mixed","tag":"local","listen":"127.0.0.1","listen_port":11080}],
                     "outbounds":[{"type":"hysteria2","tag":"hy","server":"127.0.0.1","server_port":INGRESS,"password":users["users"]["ci"],
-                    "obfs":{"type":"salamander","password":users["obfs"]},"tls":{"enabled":True,"server_name":"gw.test","certificate_path":str(gcert)}}],"route":{"final":"hy"}}
+                    "obfs":{"type":ingress,"password":users["obfs"]},"tls":{"enabled":True,"server_name":"gw.test","certificate_path":str(gcert)}}],"route":{"final":"hy"}}
         client_cfg["inbounds"].append({"type":"direct","tag":"udp-test","listen":"127.0.0.1","listen_port":1054,
                                       "override_address":ORIGIN,"override_port":18083})
         cpath=d/"ingress-client.json";cpath.write_text(json.dumps(client_cfg))
         end=stack.enter_context(process(ns(G,sb,"run","-c",cpath),d/"sb-client.log"))
         through=ns(G,"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:11080","-fsS","--connect-timeout","2","--max-time","5","http://"+ORIGIN+":18081/marker")
         retry(through,MARK)
-        print("PASS",mode,obfs,proto,"real Hysteria2 ingress -> sing-box -> TrustTunnel -> WG/HY2 link -> origin",flush=True)
+        print("PASS",mode,obfs,proto,ingress,"real Hysteria2 ingress -> sing-box -> TrustTunnel -> WG/HY2 link -> origin",flush=True)
         expected=hashlib.sha256(payload).digest()
         bulk=ns(G,"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:11080","-fsS","--connect-timeout","3","--max-time","30","http://"+ORIGIN+":18081/bulk")
         def transfer():
@@ -217,3 +217,8 @@ if __name__=="__main__":
         for obfs in ("none", "salamander"):
             for proto in ("http2", "http3"):
                 one(bins, mode, obfs, proto)
+        # Additional independent and combined Gecko paths, with both TT protocols.
+        for proto in ("http2","http3"):
+            one(bins,mode,"gecko",proto,"gecko")
+        one(bins,mode,"gecko","http2","salamander")
+        one(bins,mode,"salamander","http2","gecko")

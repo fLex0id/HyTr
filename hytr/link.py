@@ -14,13 +14,15 @@ def address(s):
     return a
 
 def encode(mode, obfs, ip, port, seed, pin, tt_port=8443):
-    if mode not in ("direct-hy2","reverse-hy2") or obfs not in ("none","salamander"):
+    if mode not in ("direct-hy2","reverse-hy2") or obfs not in ("none","salamander","gecko"):
         raise ValueError("Invalid mode")
     if type(port) is not int or not 1024<=port<=65535 or port in (1080,1987,4433,8008,18080,PORT,WG,FWD):
         raise ValueError("Invalid transport port")
     if type(tt_port) is not int or not 1<=tt_port<=65535 or tt_port in (22,80,443,8008,1987,WG,FWD,port): raise ValueError("Invalid TrustTunnel port")
     if len(seed)!=16 or len(pin)!=32: raise ValueError("Invalid key size")
-    flags=4+(mode=="reverse-hy2")+2*(obfs=="salamander")
+    # Preserve byte-for-byte legacy none/Salamander tokens. Reserve 8/9 for Gecko;
+    # old decoders reject these rather than silently downgrading the transport.
+    flags=(8 if obfs=="gecko" else 4+2*(obfs=="salamander"))+(mode=="reverse-hy2")
     raw=struct.pack("!B4sH16s32sH",flags,address(ip).packed,port,seed,pin,tt_port)
     # Detect accidental transcription errors; this is not authentication.
     raw+=hashlib.sha256(raw).digest()[:2]
@@ -32,8 +34,8 @@ def decode(token):
     if len(raw)!=59 or hashlib.sha256(raw[:-2]).digest()[:2]!=raw[-2:]:
         raise ValueError("Pairing code checksum mismatch")
     f,ip,p,seed,pin,tt_port=struct.unpack("!B4sH16s32sH",raw[:-2])
-    if f not in range(4,8): raise ValueError("Unsupported code version")
-    result=("reverse-hy2" if f&1 else "direct-hy2","salamander" if f&2 else "none",str(ipaddress.IPv4Address(ip)),p,seed,pin,tt_port)
+    if f not in range(4,10): raise ValueError("Unsupported code version")
+    result=("reverse-hy2" if f&1 else "direct-hy2","gecko" if f&8 else ("salamander" if f&2 else "none"),str(ipaddress.IPv4Address(ip)),p,seed,pin,tt_port)
     if encode(*result)!=token: raise ValueError("Invalid pairing code")
     return result
 
@@ -63,7 +65,7 @@ def render(token,listener):
         hy={"server":f"{ip}:{port}","auth":auth,"tls":{"sni":"hytr.local","insecure":True,
             "pinSHA256":":".join(f"{b:02X}" for b in pin)},"transport":{"type":"udp"},
             "udpForwarding":[{"listen":f"127.0.0.1:{FWD}","remote":f"127.0.0.1:{WG}","timeout":"120s"}]}
-    if obfs=="salamander": hy["obfs"]={"type":"salamander","salamander":{"password":material(seed,"hy2/obfs").hex()}}
+    if obfs in ("salamander","gecko"): hy["obfs"]={"type":obfs,obfs:{"password":material(seed,"hy2/obfs").hex()}}
     guard=f"""table inet hytr_link
 delete table inet hytr_link
 table inet hytr_link {{

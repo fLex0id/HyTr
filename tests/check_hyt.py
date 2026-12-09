@@ -35,7 +35,7 @@ def client_config(directory, settings, pem, port, bad=None, mode="salamander"):
            "certificate_path": pem, "insecure": False}
     hy = {"type":"hysteria2","tag":"hy","server":"198.51.100.1","server_port":18446,
           "password": "x"*64 if bad=="password" else settings["users"]["ci"],
-          "obfs":{"type":"salamander","password":"x"*64 if bad=="obfs" else settings["obfs"]},
+          "obfs":{"type":mode,"password":"x"*64 if bad=="obfs" else settings["obfs"]},
           "tls":tls}
     if mode=="none": hy.pop("obfs")
     c = {"log":{"level":"warn"}, "inbounds":[{"type":"mixed","tag":"local","listen":"127.0.0.1","listen_port":port}],
@@ -143,14 +143,16 @@ gw_guard && hy_guard && hy_guard
     settings=tt.hy_load()
     generated=json.loads(cfg.read_text())
     assert len(generated["inbounds"])==2 and all(i["type"]!="tproxy" for i in generated["inbounds"])
-    assert ("obfs" in generated["inbounds"][0])==(mode=="salamander")
+    assert ("obfs" in generated["inbounds"][0])==(mode!="none")
     import io
     out=io.StringIO()
     with contextlib.redirect_stdout(out): tt.hy_cmd(["uri","ci"])
     uri=urlsplit(out.getvalue().strip())
     query=parse_qs(uri.query)
     assert uri.username==settings["users"]["ci"] and uri.port==18446 and query["insecure"]==["0"]
-    assert (query.get("obfs-password")==[settings["obfs"]])==(mode=="salamander")
+    assert (query.get("obfs-password")==[settings["obfs"]])==(mode!="none")
+    if mode!="none":
+        assert query["obfs"]==[mode] and generated["inbounds"][0]["obfs"]["type"]==mode
     run(*ns(ORIGIN_NS,"ip","address","add","203.0.113.9/32","dev","lo"))
     run("ip","route","add","203.0.113.9/32","via",ORIGIN)
     (d/"marker").write_bytes(MARKER)
@@ -175,7 +177,7 @@ gw_guard && hy_guard && hy_guard
     assert result.returncode==0 and result.stdout==MARKER, result.stderr
     assert client_curl("http://198.51.100.1:18080/",timeout=3).returncode!=0
     assert client_curl("http://127.0.0.1:1080/",timeout=3).returncode!=0
-    for i,bad in enumerate(("password","tls","obfs") if mode=="salamander" else ("password","tls"),11081):
+    for i,bad in enumerate(("password","tls","obfs") if mode!="none" else ("password","tls"),11081):
         cfgbad=client_config(d,settings,pem,i,bad,mode)
         with process(ns(CLIENT_NS,str(binpath),"run","-c",str(cfgbad)),d/f"bad-{bad}.log") as bad_client:
             time.sleep(.3)

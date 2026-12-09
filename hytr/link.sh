@@ -6,9 +6,11 @@ hytr_link_check() { [[ -s $HYTR_LINK/meta.json ]] && systemctl is-active --quiet
 hytr_link_binary() {
   local a url tmp h actual
   case $(uname -m) in x86_64) a=amd64;; aarch64) a=arm64;; *) return 1;; esac
-  url=https://github.com/apernet/hysteria/releases/download/app%2Fv2.8.2
+  url=https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0
   tmp=$(mktemp -d) || return 1
   if ! fetch "$url/hashes.txt" "$tmp/hashes" || ! fetch "$url/hysteria-linux-$a" "$tmp/bin"; then rm -rf "$tmp"; return 1; fi
+  # The manifest digest is pinned to the upstream release asset.
+  if ! printf '%s  %s\n' ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627 "$tmp/hashes" | sha256sum -c --status; then rm -rf "$tmp"; return 1; fi
   h=$(awk -v n="hysteria-linux-$a" '{f=$2;sub(/^.*\//,"",f);if(f==n)print tolower($1)}' "$tmp/hashes")
   actual=$(sha256sum "$tmp/bin"); actual=${actual%% *}
   if [[ ! $h =~ ^[a-f0-9]{64}$ || $actual != "$h" ]]; then rm -rf "$tmp"; return 1; fi
@@ -23,7 +25,11 @@ hytr_link_pkgs() {
   getent group hytr-link >/dev/null || groupadd -r hytr-link || return 1
   id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /sbin/nologin hytr-link || return 1
   [[ $(id -u hytr-link) != 0 && $(id -gn hytr-link) == hytr-link ]] || return 1
-  [[ -x /usr/local/bin/hytr-hysteria ]] || hytr_link_binary || return 1
+  # New pairs always use the validated release; never silently replace the
+  # binary of an already configured pair. Gecko requires a supported binary.
+  if [[ ! -x /usr/local/bin/hytr-hysteria || ( ! -e $HYTR_LINK/meta.json && ${HYTR_LINK_NEW:-0} == 1 ) ]]; then
+    hytr_link_binary || return 1
+  fi
   return 0
 }
 hytr_link_preflight() {
@@ -313,7 +319,7 @@ hytr_link_prepare() {
     hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
     HYTR_INTRO_SHOWN=1
     section "Параметры межсерверного транспорта"
-    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|"
+    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется HYTR 0.2.6 на обоих VPS"
     ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"
     ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))
@@ -322,7 +328,7 @@ hytr_link_prepare() {
   fi
   section "Подготовка компонентов транспорта"
   note "Проверка и установка компонентов транспорта..."
-  HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
+  HYTR_LINK_NEW=1 HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
   ok "Компоненты транспорта готовы"
   hytr_link_preflight "$outer_port" || die "Конфликт портов, сети 10.77.0.0/30 или существующего WG"
   if [[ $action == join ]]; then

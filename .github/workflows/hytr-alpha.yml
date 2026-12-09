@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4]
+    branches: [main, next-0.2.4, next-0.2.6-gecko]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml']
   workflow_dispatch:
 permissions:
@@ -137,6 +137,7 @@ jobs:
           done
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" salamander' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" none' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           sudo env GITHUB_ACTIONS=true bash tests/check_hytr_install.sh "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
@@ -157,8 +158,9 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/tt-bins"
-          url=https://github.com/apernet/hysteria/releases/download/app%2Fv2.8.2
+          url=https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0
           curl -q -fsSL --retry 3 --retry-all-errors "$url/hashes.txt" -o hashes.txt
+          echo "ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627  hashes.txt" | sha256sum -c
           curl -q -fsSL --retry 3 --retry-all-errors "$url/hysteria-linux-amd64" -o hysteria-linux-amd64
           awk '$2 ~ /(^|\/)hysteria-linux-amd64$/ {print tolower($1)"  hysteria-linux-amd64"}' hashes.txt > hysteria.sha256
           sha256sum -c hysteria.sha256
