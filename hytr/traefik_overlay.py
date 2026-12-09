@@ -5,6 +5,7 @@ def apply(s):
         if s.count(old) != 1:
             raise RuntimeError("HYTR Traefik overlay mismatch: "+old[:100])
         s = s.replace(old, new, 1)
+    rep('SB_PINNED=v1.14.6', 'SB_PINNED=v1.14.8')
     # UDP/443 is independent of Traefik's TCP/443.
     rep('v_port "$1" && (( 10#$1 != 443 ))', 'v_port "$1"')
     rep('if p == 443 or not 1 <= p <= 65535: raise ValueError()', 'if not 1 <= p <= 65535: raise ValueError()')

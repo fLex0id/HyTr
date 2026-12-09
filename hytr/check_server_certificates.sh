@@ -72,6 +72,10 @@ if hytr_srv_stage_cert external wrong.test '' "$fixture/two.chain" "$fixture/two
 stage=$(hytr_srv_stage_cert external hy-server.test '' "$fixture/two.chain" "$fixture/two.key")
 [[ -s $stage/fullchain.pem && -s $stage/privkey.pem ]]
 rm -rf "$stage"
+stage=$(hytr_srv_stage_cert traefik hy-server.test '' "$fixture/two.chain" "$fixture/two.key")
+[[ -s $stage/fullchain.pem && -s $stage/privkey.pem ]]
+rm -rf "$stage"
+if hytr_srv_stage_cert traefik hy-server.test '' "$fixture/two.chain" "$fixture/one.key"; then exit 1; fi
 log=$(find /var/log/hytr/install -type f -name '*.log' -printf '%T@ %p\n' | sort -nr | sed -n '1p' | cut -d' ' -f2-)
 [[ -f $log && $(stat -c %a "$log") == 600 ]]
 grep -F 'Завершение процесса, код 0' "$log"
