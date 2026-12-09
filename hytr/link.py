@@ -8,10 +8,53 @@ PORT, WG, FWD = 19080, 51821, 51820
 PRIVATE = ["0.0.0.0/8","10.0.0.0/8","100.64.0.0/10","127.0.0.0/8","169.254.0.0/16","172.16.0.0/12","192.0.0.0/24","192.168.0.0/16","198.18.0.0/15","224.0.0.0/4","240.0.0.0/4"]
 
 def address(s):
-    a=ipaddress.IPv4Address(s)
-    if not a.is_global or a.is_multicast:
-        raise ValueError("A public IPv4 listener address is required")
+    a=ipaddress.ip_address(s)
+    if not a.is_global or a.is_multicast or (a.version==6 and (a.scope_id is not None or a not in ipaddress.IPv6Network("2000::/3"))):
+        raise ValueError("A public unicast IP address is required")
     return a
+
+def socket_address(ip,port):
+    a=address(ip)
+    return f"[{a}]:{port}" if a.version==6 else f"{a}:{port}"
+
+# Read-only checks; never turn IPv6 on, change interfaces or install routes.
+PROBE6="2606:4700:4700::1111"
+def ip_json(*args):
+    return json.loads(subprocess.check_output(["ip","-j","-6",*args],stderr=subprocess.DEVNULL,text=True,timeout=4))
+
+def local6(value):
+    a=address(value)
+    if a.version!=6: raise ValueError("Expected IPv6")
+    if pathlib.Path("/proc/sys/net/ipv6/conf/all/disable_ipv6").read_text().strip()!="0":
+        raise ValueError("IPv6 disabled")
+    for iface in ip_json("address","show","scope","global"):
+        if "UP" not in iface.get("flags",[]): continue
+        for item in iface.get("addr_info",[]):
+            if item.get("family")!="inet6" or item.get("scope")!="global": continue
+            if any(item.get(k) or k in item.get("flags",[]) for k in ("tentative","dadfailed","deprecated")): continue
+            if item.get("preferred_life_time")==0: continue
+            if ipaddress.IPv6Address(item["local"])==a:
+                dev=iface["ifname"]
+                if pathlib.Path("/proc/sys/net/ipv6/conf",dev,"disable_ipv6").read_text().strip()=="0":
+                    return dev
+    raise ValueError("IPv6 address is not usable on a local interface")
+
+def source6(target=PROBE6):
+    a=address(target)
+    if a.version!=6: raise ValueError("Expected IPv6 destination")
+    routes=ip_json("route","get",str(a))
+    if len(routes)!=1: raise ValueError("No unique IPv6 route")
+    r=routes[0]
+    src=address(r.get("prefsrc") or r.get("src") or "")
+    if src.version!=6 or local6(src)!=r.get("dev"): raise ValueError("No usable IPv6 source")
+    return str(src)
+
+def route6_from(value):
+    a=address(value)
+    dev=local6(a)
+    routes=ip_json("route","get",PROBE6,"from",str(a))
+    if len(routes)!=1 or routes[0].get("dev")!=dev: raise ValueError("No IPv6 route from selected address")
+    return dev
 
 def encode(mode, obfs, ip, port, seed, pin, tt_port=8443):
     if mode not in ("direct-hy2","reverse-hy2") or obfs not in ("none","salamander","gecko"):
@@ -23,19 +66,22 @@ def encode(mode, obfs, ip, port, seed, pin, tt_port=8443):
     # Preserve byte-for-byte legacy none/Salamander tokens. Reserve 8/9 for Gecko;
     # old decoders reject these rather than silently downgrading the transport.
     flags=(8 if obfs=="gecko" else 4+2*(obfs=="salamander"))+(mode=="reverse-hy2")
-    raw=struct.pack("!B4sH16s32sH",flags,address(ip).packed,port,seed,pin,tt_port)
+    a=address(ip)
+    raw=struct.pack(f"!B{4 if a.version==4 else 16}sH16s32sH",flags,a.packed,port,seed,pin,tt_port)
     # Detect accidental transcription errors; this is not authentication.
     raw+=hashlib.sha256(raw).digest()[:2]
-    return "H2-"+base64.urlsafe_b64encode(raw).decode().rstrip("=")
+    return ("H2-" if a.version==4 else "H6-")+base64.urlsafe_b64encode(raw).decode().rstrip("=")
 
 def decode(token):
-    if not re.fullmatch(r"H2-[A-Za-z0-9_-]{79}",token): raise ValueError("Invalid pairing code")
+    if re.fullmatch(r"H2-[A-Za-z0-9_-]{79}",token): size=4
+    elif re.fullmatch(r"H6-[A-Za-z0-9_-]{95}",token): size=16
+    else: raise ValueError("Invalid pairing code")
     raw=base64.b64decode(token[3:]+"=",altchars=b"-_",validate=True)
-    if len(raw)!=59 or hashlib.sha256(raw[:-2]).digest()[:2]!=raw[-2:]:
+    if len(raw)!=55+size or hashlib.sha256(raw[:-2]).digest()[:2]!=raw[-2:]:
         raise ValueError("Pairing code checksum mismatch")
-    f,ip,p,seed,pin,tt_port=struct.unpack("!B4sH16s32sH",raw[:-2])
+    f,ip,p,seed,pin,tt_port=struct.unpack(f"!B{size}sH16s32sH",raw[:-2])
     if f not in range(4,10): raise ValueError("Unsupported code version")
-    result=("reverse-hy2" if f&1 else "direct-hy2","gecko" if f&8 else ("salamander" if f&2 else "none"),str(ipaddress.IPv4Address(ip)),p,seed,pin,tt_port)
+    result=("reverse-hy2" if f&1 else "direct-hy2","gecko" if f&8 else ("salamander" if f&2 else "none"),str(ipaddress.ip_address(ip)),p,seed,pin,tt_port)
     if encode(*result)!=token: raise ValueError("Invalid pairing code")
     return result
 
@@ -57,12 +103,12 @@ def render(token,listener):
     wg=f"[Interface]\nAddress = {local}/30\nListenPort = {WG}\nPrivateKey = {mykey}\nMTU = 1120\nTable = off\n\n[Peer]\nPublicKey = {pub(peerkey)}\nPresharedKey = {key(seed,'wg/psk')}\nAllowedIPs = {peer}/32\n"
     auth=material(seed,"hy2/auth").hex()
     if listener:
-        hy={"listen":f"0.0.0.0:{port}","tls":{"cert":str(D/"cert.pem"),"key":str(D/"key.pem")},
+        hy={"listen":socket_address(ip,port) if address(ip).version==6 else f"0.0.0.0:{port}","tls":{"cert":str(D/"cert.pem"),"key":str(D/"key.pem")},
             "auth":{"type":"password","password":auth},"disableUDP":False,"udpIdleTimeout":"120s",
             "acl":{"inline":[f"direct(127.0.0.1, udp/{WG})","reject(all)"]}}
     else:
         wg+=f"Endpoint = 127.0.0.1:{FWD}\nPersistentKeepalive = 25\n"
-        hy={"server":f"{ip}:{port}","auth":auth,"tls":{"sni":"hytr.local","insecure":True,
+        hy={"server":socket_address(ip,port),"auth":auth,"tls":{"sni":"hytr.local","insecure":True,
             "pinSHA256":":".join(f"{b:02X}" for b in pin)},"transport":{"type":"udp"},
             "udpForwarding":[{"listen":f"127.0.0.1:{FWD}","remote":f"127.0.0.1:{WG}","timeout":"120s"}]}
     if obfs in ("salamander","gecko"): hy["obfs"]={"type":obfs,obfs:{"password":material(seed,"hy2/obfs").hex()}}
@@ -82,7 +128,7 @@ table inet hytr_link {{
 '''
     guard+=f'  iifname "wg-hytr" ip saddr {peer} ip daddr {local} ct state established,related accept\n'
     guard+='  iifname "wg-hytr" drop\n }\n chain forward {\n  type filter hook forward priority -10; policy accept;\n  iifname "wg-hytr" drop\n  oifname "wg-hytr" drop\n }\n}\n'
-    return dict(schema=2,mode=mode,obfs=obfs,role=role,listener=listener,ip=ip,port=port,tt_port=tt_port,local=local,peer=peer),wg,hy,guard
+    return dict(schema=2,mode=mode,obfs=obfs,role=role,listener=listener,ip=ip,family=address(ip).version,port=port,tt_port=tt_port,local=local,peer=peer),wg,hy,guard
 
 def write(p,s):
     p.write_text(s,encoding="utf-8")
@@ -91,6 +137,10 @@ def write(p,s):
 def main():
     os.umask(0o077)
     action=sys.argv[1]
+    if action=="source6": print(source6(sys.argv[2] if len(sys.argv)>2 else PROBE6));return
+    if action=="local6": print(local6(sys.argv[2]));return
+    if action=="route6-from": print(route6_from(sys.argv[2]));return
+    if action=="inspect-ip": print(decode(sys.stdin.read().strip())[2]);return
     if action=="inspect":
         v=decode(sys.stdin.read().strip())
         print(json.dumps({"mode":v[0],"obfs":v[1],"ip":v[2],"port":v[3],"tt_port":v[6]}));return
@@ -123,5 +173,5 @@ def main():
 
 if __name__=="__main__":
     try: main()
-    except (ValueError,OSError,subprocess.CalledProcessError) as e:
+    except (ValueError,OSError,subprocess.CalledProcessError,subprocess.TimeoutExpired,KeyError) as e:
         print("HYTR link error:",type(e).__name__,file=sys.stderr);sys.exit(1)

@@ -71,6 +71,8 @@ grep -F 'DoT (TCP/853)' "$d/dns-app"
 dns_explain_tunnel >"$d/dns-tunnel"
 grep -F 'DNS-over-HTTPS (DoH' "$d/dns-tunnel"
 grep -F 'choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется HYTR 0.2.6 на обоих VPS"' dist/hytr.sh
+grep -F 'choose family "Семейство IP межсерверного транспорта"' dist/hytr.sh
+grep -F 'choose family "Семейство IP клиентского входа"' dist/hytr.sh
 grep -F 'choose mode "Обфускация" "$(cf HY_MODE salamander)" "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется поддержка клиента"' dist/hytr.sh
 echo 'PASS DNS defaults, existing/explicit values, DNS labels, consistent obfuscation order'
 

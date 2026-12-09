@@ -127,6 +127,7 @@ done
 ss -lntup >"$backup/listeners.txt"
 ip -4 rule show >"$backup/ip-rules.txt"
 ip -4 route show table all >"$backup/ip-routes.txt"
+ip -6 route show table all >"$backup/ip6-routes.txt" || true
 
 # Timers first, then application, then the private transport.
 if [[ $role == gateway ]]; then
@@ -217,7 +218,7 @@ if command -v nft >/dev/null; then
   nft list ruleset >/dev/null
   tables=('inet hytr_ping')
   if (( link_owned )); then tables+=('inet hytr_link'); fi
-  if [[ $role == gateway ]]; then tables+=('inet hytr_guard' 'inet tt_guard' 'ip hytr_hop'); fi
+  if [[ $role == gateway ]]; then tables+=('inet hytr_guard' 'inet tt_guard' 'ip hytr_hop' 'ip6 hytr_hop'); fi
   for spec in "${tables[@]}"; do
     read -r family table <<<"$spec"
     if nft list table "$family" "$table" >/dev/null 2>&1; then nft delete table "$family" "$table"; fi

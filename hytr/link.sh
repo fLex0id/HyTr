@@ -1,5 +1,63 @@
 # HYTR transport integration, experimental; shared HYT paths are exclusive.
 HYTR_LINK=/etc/hytr-link
+# IPv6 is only the outer transport: no changes to the kernel forwarding,
+# network manager, DNS or the protected IPv4 WireGuard/application path.
+hytr_ipv6_source() { python3 -c "$(hytr_link_python)" source6 "$@" 2>/dev/null; }
+hytr_ipv6_device() { python3 -c "$(hytr_link_python)" local6 "$1" 2>/dev/null; }
+hytr_ipv6_assigned() { hytr_ipv6_device "$1" >/dev/null; }
+hytr_ipv6_routed() { python3 -c "$(hytr_link_python)" route6-from "$1" >/dev/null 2>&1; }
+hytr_ipv6_report() {
+  local a
+  [[ ${HYTR_IPV6_REPORTED:-0} != 1 ]] || return 0
+  HYTR_IPV6_REPORTED=1
+  if a=$(hytr_ipv6_source); then
+    ok "IPv6: $a — глобальный адрес и маршрут найдены"
+    if curl -q -6 --noproxy '*' --connect-timeout 3 --max-time 6 -fsS -o /dev/null https://api64.ipify.org; then
+      ok "IPv6: исходящий HTTPS работает"
+    else warn "IPv6: внешний HTTPS не подтверждён; проверка адреса и маршрута пройдена"; fi
+  else note "IPv6: пригодный глобальный адрес/маршрут не найден; IPv4 остаётся доступен"; fi
+  return 0
+}
+hytr_ipv6_fw_open() {
+  local addr=$1 p=$2 dev kind status
+  dev=$(hytr_ipv6_device "$addr") || { err "IPv6-адрес не назначен локальному интерфейсу"; return 1; }
+  kind=$(fw_kind)
+  if [[ $kind == ufw ]]; then
+    grep -Eq '^IPV6=yes[[:space:]]*$' /etc/default/ufw || { err "UFW не поддерживает IPv6 в текущих настройках; включите вручную"; return 1; }
+    status=$(LC_ALL=C ufw status) || return 1
+    if grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" <<<"$status"; then return 0; fi
+    if grep -Eq "^$p[[:space:]]+ALLOW" <<<"$status"; then
+      err "UFW: порт уже разрешён только для IPv4. Добавьте разрешение IPv6 вручную"; return 1
+    fi
+  fi
+  HYTR_FW_IF="$dev" fw_open "$p" || return 1
+  if [[ $kind == ufw ]]; then
+    LC_ALL=C ufw status | grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" || { err "UFW: разрешение IPv6 не подтверждено"; return 1; }
+  fi
+  return 0
+}
+hytr_open_ingress() {
+  local addr
+  addr=$(cf HY_LISTEN 0.0.0.0)
+  if [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
+}
+hytr_pick_ingress_address() {
+  local selected=$1 family= default=ipv4 a
+  if [[ $selected != 0.0.0.0 ]]; then
+    hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
+    printf '%s\n' "$selected"; return
+  fi
+  # The interactive chooser writes to stderr; stdout contains the address only.
+  if a=$(hytr_ipv6_source); then
+    choose family "Семейство IP клиентского входа" "$default" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
+    if [[ $family == ipv6 ]]; then
+      ask a "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed >&2
+      hytr_ipv6_routed "$a" || return 1
+      python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$a"; return
+    fi
+  fi
+  printf '%s\n' 0.0.0.0
+}
 hytr_is_link() { [[ $(cf LINK_MODE) == direct-hy2 || $(cf LINK_MODE) == reverse-hy2 ]]; }
 hytr_link_get() { python3 -c 'import json,sys; print(json.load(open("/etc/hytr-link/meta.json"))[sys.argv[1]])' "$1"; }
 hytr_link_check() { [[ -s $HYTR_LINK/meta.json ]] && systemctl is-active --quiet wg-quick@wg-hytr && systemctl is-active --quiet hytr-transport && nft list table inet hytr_link >/dev/null; }
@@ -68,10 +126,15 @@ hytr_overlay_firewall() {
   esac
 }
 hytr_link_apply() {
-  local listener r port tt_port action nftbin
+  local listener r port tt_port action nftbin outer_ip
   [[ $(hytr_link_get schema) == 2 ]] || return 1
   listener=$(hytr_link_get listener) && r=$(hytr_link_get role) && port=$(hytr_link_get port) && tt_port=$(hytr_link_get tt_port) || return 1
   [[ $listener == True || $listener == False ]] || return 1
+  outer_ip=$(hytr_link_get ip) || return 1
+  if [[ $outer_ip == *:* ]]; then
+    if [[ $listener == True ]]; then hytr_ipv6_assigned "$outer_ip" || { err "IPv6 слушателя недоступен"; return 1; }
+    else hytr_ipv6_source "$outer_ip" >/dev/null || { err "Нет IPv6-маршрута к слушателю"; return 1; }; fi
+  fi
   [[ $r == "$(role)" && $tt_port == "$(cf LINK_TT_PORT)" ]] || return 1
   [[ $port =~ ^[0-9]{4,5}$ ]] || return 1
   # Refuse to install a guard over an existing unrelated listener.
@@ -142,7 +205,10 @@ EOF
   "$nftbin" -c -f "$active_guard" && mv -f "$active_guard" "$HYTR_LINK/guard-active.nft" || { rm -f "$active_guard"; return 1; }
   systemctl daemon-reload && systemctl enable --now hytr-link-guard.service && systemctl restart hytr-link-guard.service || return 1
   systemctl enable --now wg-quick@wg-hytr.service || return 1
-  if [[ $listener == True ]]; then fw_open "$port/udp" || return 1; fi
+  if [[ $listener == True ]]; then
+    if [[ $outer_ip == *:* ]]; then hytr_ipv6_fw_open "$outer_ip" "$port/udp" || return 1
+    else fw_open "$port/udp" || return 1; fi
+  fi
   if [[ $r == server ]]; then
     hytr_overlay_firewall "$tt_port" || return 1
     if [[ $(cf LINK_PUBLIC_TT 0) == 1 ]]; then fw_open "$tt_port/tcp" "$tt_port/udp" || return 1
@@ -161,7 +227,9 @@ hytr_link_status() {
   if ! hytr_is_link; then kv "TrustTunnel" "$(if [[ $(role) == server ]]; then dot_state trusttunnel; else dot_state trusttunnel-client; fi)"; return; fi
   kv "Обфускация" "$(hytr_link_get obfs)"
   kv "MTU" "$(cat /sys/class/net/wg-hytr/mtu 2>/dev/null || echo недоступен)"
-  kv "Внешний UDP" "$(hytr_link_get ip):$(hytr_link_get port)"
+  local outer_ip; outer_ip=$(hytr_link_get ip) || return 1
+  if [[ $outer_ip == *:* ]]; then kv "Внешний UDP / IPv6" "[$outer_ip]:$(hytr_link_get port)"
+  else kv "Внешний UDP / IPv4" "$outer_ip:$(hytr_link_get port)"; fi
   kv "TrustTunnel" "10.77.0.2:$(cf LINK_TT_PORT)"
   if [[ $(role) == server ]]; then kv "Публичный TrustTunnel" "$(onoff "$(cf LINK_PUBLIC_TT 0)")"; fi
   local u
@@ -295,7 +363,7 @@ hytr_client_prepare() {
 }
 
 hytr_link_prepare() {
-  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r HYTR_LINK_PREPARED=0
+  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r family= a HYTR_LINK_PREPARED=0
   [[ $EUID == 0 ]] || die "Нужны права root"
   hytr_install_start
   [[ ! -e $CONF && ! -e $HYTR_LINK && ! -e /etc/rp && ! -e /usr/local/sbin/rp && ! -e /usr/local/sbin/hytr && ! -e /usr/local/sbin/hyt && ! -e /usr/local/sbin/tt && ! -e /usr/local/sbin/tt-hy2 && ! -e /usr/local/sbin/tt-ovpn && ! -e /etc/sing-box/config.json && ! -e $TT_DIR && ! -e $TTC_DIR ]] || die "Требуется чистый VPS (Teleport допускается)"
@@ -308,10 +376,15 @@ hytr_link_prepare() {
   install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Каталоги"
   section "Подготовка системы" "Проверка базовых зависимостей."
   pkg_install python3 ca-certificates curl util-linux || die "Базовые зависимости"
+  hytr_ipv6_report
   if [[ $action == join ]]; then
-    section "Сопряжение серверов" "Введите код H2-..., полученный на первом VPS. Это не ключ TrustTunnel."
-    hytr_read_masked code "Код сопряжения (H2-...): " 65536 || return 1
-    printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect >/dev/null || die "Неверный код"
+    section "Сопряжение серверов" "Введите код H2-... (IPv4) или H6-... (IPv6), полученный на первом VPS. Это не ключ TrustTunnel."
+    hytr_read_masked code "Код сопряжения (H2-/H6-...): " 65536 || return 1
+    ip=$(printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect-ip) || die "Неверный код"
+    if [[ $ip == *:* ]]; then
+      hytr_ipv6_source "$ip" >/dev/null || die "Нет пригодного IPv6-маршрута к первому VPS; код не применён"
+      ok "IPv6-маршрут к первому VPS найден (UDP-связность ещё не проверена)"
+    fi
     ok "Код сопряжения принят"
     outer_port=0
   else
@@ -320,7 +393,13 @@ hytr_link_prepare() {
     HYTR_INTRO_SHOWN=1
     section "Параметры межсерверного транспорта"
     choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется HYTR 0.2.6 на обоих VPS"
-    ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"
+    if a=$(hytr_ipv6_source); then
+      choose family "Семейство IP межсерверного транспорта" ipv4 "ipv4|IPv4|Совместимый режим" "ipv6|IPv6|Оба VPS должны поддерживать IPv6"
+    else family=ipv4; note "IPv6 недоступен: межсерверный транспорт IPv4"; fi
+    if [[ $family == ipv6 ]]; then
+      ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
+      hytr_ipv6_routed "$ip" || die "IPv6-адрес или маршрут недоступен"
+    else ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"; fi
     ask outer_port "UDP-порт межсерверного транспорта" 4444 "" "1024-65535, исключая системные и внутренние порты HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))
     ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port

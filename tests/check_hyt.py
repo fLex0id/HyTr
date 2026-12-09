@@ -22,6 +22,10 @@ MODULE.write_text(text.split("cat <<'HYT_PY_EOF'\n",1)[1].split("\nHYT_PY_EOF\n"
 spec = importlib.util.spec_from_file_location("hyt", MODULE)
 tt = importlib.util.module_from_spec(spec); spec.loader.exec_module(tt)
 from check_gateway import ORIGIN, CLIENT_NS, ORIGIN_NS, PORT, ns, setup_network
+V6=os.environ.get("HYTR_TEST_IPV6")=="1"
+INGRESS6="2606:4700:abce::1"
+FAMILY="ip6" if V6 else "ip"
+URI_HOST=f"[{INGRESS6}]" if V6 else "vpn.test"
 
 
 def client_curl(url, port=11080, timeout=8):
@@ -33,7 +37,7 @@ def client_curl(url, port=11080, timeout=8):
 def client_config(directory, settings, pem, port, bad=None, mode="salamander"):
     tls = {"enabled": True, "server_name": "wrong.test" if bad=="tls" else "vpn.test",
            "certificate_path": pem, "insecure": False}
-    hy = {"type":"hysteria2","tag":"hy","server":"198.51.100.1","server_port":18446,
+    hy = {"type":"hysteria2","tag":"hy","server":INGRESS6 if V6 else "198.51.100.1","server_port":18446,
           "password": "x"*64 if bad=="password" else settings["users"]["ci"],
           "obfs":{"type":mode,"password":"x"*64 if bad=="obfs" else settings["obfs"]},
           "tls":tls}
@@ -67,13 +71,14 @@ source <(sed '$d' "$1/dist/hyt.sh")
 HY_CONFIG=$2/config.json
 CFG[HY_PORT]=18446
 CFG[HY_HOP]=$3
+if [[ ${HYTR_TEST_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d),hop)
 
 
 def hop_packets():
-    table=json.loads(subprocess.check_output(["nft","-j","list","table","ip","hyt_hop"],text=True))
+    table=json.loads(subprocess.check_output(["nft","-j","list","table",FAMILY,"hyt_hop"],text=True))
     return sum(e["counter"]["packets"] for o in table["nftables"] if "rule" in o
                for e in o["rule"]["expr"] if "counter" in e)
 
@@ -81,8 +86,9 @@ def hop_packets():
 def hop_test(d, binpath, settings, pem, mode):
     for hop in ("21000-21050","20000-20050"):       # changing the range replaces the rule
         apply_hop(d,hop)
-    listing=subprocess.check_output(["nft","list","table","ip","hyt_hop"],text=True)
-    assert "redirect to :18446" in listing and "20000-20050" in listing and "21000" not in listing, listing
+    listing=subprocess.check_output(["nft","list","table",FAMILY,"hyt_hop"],text=True)
+    expected=f"dnat to [{INGRESS6}]:18446" if V6 else "redirect to :18446"
+    assert expected in listing and "20000-20050" in listing and "21000" not in listing, listing
     tt.write_file(tt.CONF,pathlib.Path(tt.CONF).read_text()+'HY_HOP="20000-20050"\n',0o600)
     import io
     links={}
@@ -90,8 +96,8 @@ def hop_test(d, binpath, settings, pem, mode):
         out=io.StringIO()
         with contextlib.redirect_stdout(out): tt.hy_cmd([action,"ci"])
         links[action]=out.getvalue().strip()
-    assert "@vpn.test:18446/?" in links["uri"] and parse_qs(urlsplit(links["uri"]).query)["mport"]==["20000-20050"]
-    assert "@vpn.test:20000-20050/?" in links["uri-ports"] and "mport" not in links["uri-ports"]
+    assert f"@{URI_HOST}:18446/?" in links["uri"] and parse_qs(urlsplit(links["uri"]).query)["mport"]==["20000-20050"]
+    assert f"@{URI_HOST}:20000-20050/?" in links["uri-ports"] and "mport" not in links["uri-ports"]
     cpath=client_config(d,settings,pem,11087,mode=mode)
     config=json.loads(cpath.read_text())
     config["inbounds"]=config["inbounds"][:1]       # the main client still owns the DNS/UDP test ports
@@ -117,7 +123,7 @@ def hop_test(d, binpath, settings, pem, mode):
     finally:
         run("nft","delete","table","inet","hyt_ci")
     apply_hop(d,"")
-    assert subprocess.run(["nft","list","table","ip","hyt_hop"],capture_output=True).returncode!=0
+    assert subprocess.run(["nft","list","table",FAMILY,"hyt_hop"],capture_output=True).returncode!=0
     print("HYT port hopping",mode,"(redirect, hops, links, disable): OK",flush=True)
 
 
@@ -136,6 +142,7 @@ HY_CONFIG=$2/config.json
 TTC_DIR=$2
 PY=$2/embedded.py
 py_source >"$PY"
+if [[ ${HYTR_TEST_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 gw_guard && hy_guard && hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d))
@@ -150,6 +157,7 @@ gw_guard && hy_guard && hy_guard
     uri=urlsplit(out.getvalue().strip())
     query=parse_qs(uri.query)
     assert uri.username==settings["users"]["ci"] and uri.port==18446 and query["insecure"]==["0"]
+    assert uri.hostname==(INGRESS6 if V6 else "vpn.test") and query["sni"]==["vpn.test"]
     assert (query.get("obfs-password")==[settings["obfs"]])==(mode!="none")
     if mode!="none":
         assert query["obfs"]==[mode] and generated["inbounds"][0]["obfs"]["type"]==mode
@@ -234,6 +242,9 @@ def main(bins, mode):
         for space in (ORIGIN_NS, CLIENT_NS):
             stack.callback(subprocess.run, ["ip", "netns", "del", space], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         setup_network(d, "openvpn")
+        if V6:
+            run("ip","-6","address","add",INGRESS6+"/64","dev","ttc0","nodad")
+            run(*ns(CLIENT_NS,"ip","-6","address","add","2606:4700:abce::2/64","dev","ttc1","nodad"))
         etc = d / "etc"
         etc.mkdir()
         tt.ETC = str(etc)
@@ -284,6 +295,7 @@ def main(bins, mode):
                     "DOH":"custom","DOH_URL":"https://"+ORIGIN+":18444/dns-query",
                     "RU_DNS":"custom","RU_DNS_CUSTOM":ORIGIN,"HY_HOST":"vpn.test","HY_PORT":"18446",
                     "HY_CERT":pem,"HY_KEY":key,"HY_MODE":mode}
+        if V6: settings["HY_LISTEN"]=INGRESS6
         import io
         out=io.StringIO()
         raw_export=subprocess.check_output([endpoint,str(d/"vpn.toml"),str(d/"hosts.toml"),"-c","ci","-a","127.0.0.1:18443","--format","toml"],text=True,timeout=20)
