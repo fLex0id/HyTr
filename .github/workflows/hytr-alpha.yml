@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml']
   workflow_dispatch:
 permissions:
@@ -124,10 +124,10 @@ jobs:
           id hytr-link >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin hytr-link
           python3 hytr/build.py
           cd "$RUNNER_TEMP/tt-bins"
-          curl -q -fsSL --retry 3 --retry-all-errors --max-time 180 -o sb.tgz https://github.com/SagerNet/sing-box/releases/download/v1.14.6/sing-box-1.14.6-linux-amd64.tar.gz
-          echo '273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b  sb.tgz' | sha256sum -c
+          curl -q -fsSL --retry 3 --retry-all-errors --max-time 180 -o sb.tgz https://github.com/SagerNet/sing-box/releases/download/v1.14.8/sing-box-1.14.8-linux-amd64.tar.gz
+          echo '6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7  sb.tgz' | sha256sum -c
           tar -xzf sb.tgz
-          install -m 755 sing-box-1.14.6-linux-amd64/sing-box sing-box
+          install -m 755 sing-box-1.14.8-linux-amd64/sing-box sing-box
       - name: Original application tests (HYTR artifact, actual installed menus)
         if: matrix.mode == 'direct'
         run: |

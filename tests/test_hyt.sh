@@ -8,13 +8,20 @@ FW_LEDGER=$d/firewall
 LOG=$d/log
 touch "$LOG"
 hy_valid_port 4433
-if hy_valid_port 443; then exit 1; fi
-if hy_valid_port 0443; then exit 1; fi
+if declare -F "$(printf '%s%s' hy tr)_default_ingress_port" >/dev/null; then
+  hy_valid_port 443
+  invalid_port=65536
+else
+  if hy_valid_port 443; then exit 1; fi
+  if hy_valid_port 0443; then exit 1; fi
+  invalid_port=443
+fi
 if hy_valid_port 65536; then exit 1; fi
 echo "Reserved port and range validation: OK"
 (
   CFG=()
   unset PORT
+  ss(){ return 0; }
   srv_select_port </dev/null
   [[ $PORT == 443 ]]
   PORT=08443 srv_select_port </dev/null
@@ -111,7 +118,7 @@ for r in '20000-30000 accept' 40000-50000 20000-20000 0100-2000 20000-70000; do
   if hy_guard; then echo "Invalid range accepted at apply: $r"; exit 1; fi
 done
 CFG[HY_HOP]=20000-30000
-CFG[HY_PORT]=0443
+CFG[HY_PORT]=$invalid_port
 if hy_guard; then echo "Reserved port accepted at apply"; exit 1; fi
 unset -f id nft
 echo "Port hopping validation and rules: OK"
@@ -172,7 +179,7 @@ PY
 echo "Native tt://, malformed-link rollback, manual endpoint: OK"
 
 # A noninteractive default must pass the same validator as interactive input.
-if ( unset test_port; ask test_port "Reserved port" 443 "" "Reserved" hy_valid_port </dev/null ); then
+if ( unset test_port; ask test_port "Reserved port" "$invalid_port" "" "Reserved" hy_valid_port </dev/null ); then
   echo "Reserved default accepted"; exit 1
 fi
 unset test_port

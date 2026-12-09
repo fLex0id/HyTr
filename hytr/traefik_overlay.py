@@ -1,0 +1,58 @@
+"""HYTR-only TP gateway support; shared TT/HYT sources remain unchanged."""
+def apply(s):
+    def rep(old, new):
+        nonlocal s
+        if s.count(old) != 1:
+            raise RuntimeError("HYTR Traefik overlay mismatch: "+old[:100])
+        s = s.replace(old, new, 1)
+    rep('SB_PINNED=v1.14.6', 'SB_PINNED=v1.14.8')
+    # UDP/443 is independent of Traefik's TCP/443.
+    rep('v_port "$1" && (( 10#$1 != 443 ))', 'v_port "$1"')
+    rep('if p == 443 or not 1 <= p <= 65535: raise ValueError()', 'if not 1 <= p <= 65535: raise ValueError()')
+    rep('неверный порт Hysteria2 (443 зарезервирован)', 'неверный порт Hysteria2')
+    rep('Порт 443 запрещён', 'Недопустимый UDP-порт Hysteria2')
+    rep('Порт 443 зарезервирован для Teleport. По умолчанию UDP/4433.', 'Hysteria2 работает напрямую по UDP. По умолчанию 443, если свободен.')
+    rep('ask port "UDP-порт (443 зарезервирован)" "$(cf HY_PORT 4433)" "" "Допустимый порт кроме 443" hy_valid_port',
+        'ask port "UDP-порт Hysteria2" "$(cf HY_PORT "$(hytr_default_ingress_port)")" "" "Свободный UDP-порт, TCP/443 не затрагивается" hy_valid_port')
+    rep('ok "Hysteria2 $host:$port/UDP · $mode; 443 не изменялся"', 'ok "Hysteria2 $host:$port/UDP · $mode; TCP/443 не изменялся"')
+    rep('default_port=$(cf PORT 443)', 'default_port=$(cf PORT "$(hytr_default_tt_port)")')
+    rep('TrustTunnel слушает выбранный порт TCP и UDP. По умолчанию 443.', 'TrustTunnel слушает TCP и UDP. По умолчанию 443, при занятом порте — 8443.')
+    # Add an explicit certificate source to the existing rollback-aware certificate flow.
+    rep('local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}', 
+        'local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}\n  local -a traefik_option=()')
+    rep('if [[ -z $(cf HY_CERT_MODE) && -f $source ]]; then default=teleport; fi',
+        '''if [[ -z $(cf HY_CERT_MODE) && -f $source ]]; then default=teleport; fi
+  if hytr_traefik_available; then
+    traefik_option=("traefik|Traefik ACME (TP 2.3.0)|автоматический выпуск через TCP/443 и обновление PEM")
+    [[ -n $(cf HY_CERT_MODE) ]] || default=traefik
+  elif [[ $chosen == traefik || $default == traefik ]]; then
+    err "Traefik недоступен; действующий источник не изменён"; return 1
+  fi''')
+    rep('$chosen != external && $chosen != certbot', '$chosen != external && $chosen != certbot && $chosen != traefik')
+    rep('HY_CERT_MODE: teleport, external или certbot', 'HY_CERT_MODE: traefik, teleport, external или certbot')
+    rep('choose chosen "Источник TLS-сертификата" "$default" \\\n    "teleport|', 'choose chosen "Источник TLS-сертификата" "$default" "${traefik_option[@]}" \\\n    "teleport|')
+    rep('  case $cmode in\n    teleport)', '''  case $cmode in
+    traefik)
+      stage=$(hytr_traefik_cert hytr-ingress "$h") || return 1
+      cert=$stage/fullchain.pem; key=$stage/privkey.pem ;;
+    teleport)''')
+    rep('external|teleport|certbot) printf', 'external|teleport|certbot|traefik) printf')
+    rep('Можно использовать сертификат Teleport без повторного выпуска.', 'Можно использовать Traefik, Teleport или готовые PEM-файлы.')
+    rep('TCP/80 занят — выберите Teleport или готовые PEM-файлы', 'TCP/80 занят — выберите Traefik, Teleport или готовые PEM-файлы')
+    # Server cert metadata and generation logic from install_overlay.py.
+    rep('if conf.get("CERT_CLIENT") in ("teleport", "external"):', 'if conf.get("CERT_CLIENT") in ("teleport", "external", "traefik"):')
+    rep('""|teleport|external|acme|certbot|self)', '""|teleport|external|traefik|acme|certbot|self)')
+    rep('      teleport) kv "Сертификат" "Teleport ACME" ;;', '      teleport) kv "Сертификат" "Teleport ACME" ;;\n      traefik) kv "Сертификат" "Traefik ACME" ;;')
+    rep('elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external ]]; then', 'elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external || $HYTR_SRV_CERT_MODE == traefik ]]; then')
+    rep('conf_set CERT_CLIENT external HYTR_SERVER_CERT_DIR "$HYTR_SRV_STAGE"', 'conf_set CERT_CLIENT "$HYTR_SRV_CERT_MODE" HYTR_SERVER_CERT_DIR "$HYTR_SRV_STAGE"')
+    rep('teleport|external) cmd="$BIN cert renew" ;;', 'teleport|external|traefik) cmd="$BIN cert renew" ;;')
+    # This occurs in renew, force and status. Retain all other certificate sources.
+    old='[[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]'
+    if s.count(old) != 3:
+        raise RuntimeError("HYTR Traefik overlay mismatch: cert renewal branches")
+    s=s.replace(old, '[[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external || $(cf CERT_CLIENT) == traefik ]]')
+    rep('  hytr_server_exports || return 1', '''  if [[ $(cf CERT_CLIENT) == traefik ]]; then
+    hytr_traefik_site "${DECOY_DOMAIN:-$DOMAIN}" || warn "Traefik: отдельный маршрут сайта не создан; сайт TrustTunnel сохранён"
+  fi
+  hytr_server_exports || return 1''')
+    return s
