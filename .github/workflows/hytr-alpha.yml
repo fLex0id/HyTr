@@ -151,7 +151,10 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
-          sudo env GITHUB_ACTIONS=true bash tests/check_hytr_install.sh "$RUNNER_TEMP/tt-bins"
+          mkdir -p "$RUNNER_TEMP/hytr-baseline"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.3.0/hytr.sh -o "$RUNNER_TEMP/hytr-baseline/hytr.sh"
+          echo "57000496c9aed9dae13a8e2a044503cc918db607456a60c6383871577217a0ad  $RUNNER_TEMP/hytr-baseline/hytr.sh" | sha256sum -c
+          sudo env GITHUB_ACTIONS=true BASELINE_SCRIPT="$RUNNER_TEMP/hytr-baseline/hytr.sh" bash tests/check_hytr_install.sh "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
           sudo env GITHUB_ACTIONS=true HYTR_TEST_SERVER_PORT=8443 bash tests/check_hytr_server.sh
       - uses: actions/download-artifact@v4

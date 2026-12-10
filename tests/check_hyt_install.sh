@@ -21,7 +21,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'journalctl -u sing-box -u trusttunnel-client -n 60 --no-pager >&2' ERR
 mkdir -p /etc/tt /etc/sing-box /opt/trusttunnel_client /usr/local/lib/tt
-install -m 755 dist/hyt.sh /usr/local/sbin/hyt
+install -m 755 "${BASELINE_SCRIPT:-dist/hyt.sh}" /usr/local/sbin/hyt
 install -m 755 "$1/sing-box" /usr/local/bin/sing-box
 # The client is already tested as a real binary in isolated network integration.
 # A small stub is used only for the systemd lifecycle; guard reads the real rendered TOML.
@@ -31,7 +31,7 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=hy-ci.test \
   -addext subjectAltName=DNS:hy-ci.test -keyout "$d/key.pem" -out "$d/cert.pem"
 install -m 644 "$d/cert.pem" /usr/local/share/ca-certificates/hyt-ci.crt
 update-ca-certificates >/dev/null
-source <(sed '$d' dist/hyt.sh)
+source <(sed '$d' "${BASELINE_SCRIPT:-dist/hyt.sh}")
 conf_set EDITION hyt ROLE gateway HY_HOST hy-ci.test HY_PORT 4433 HY_MODE salamander HY_CERT "$d/cert.pem" HY_KEY "$d/key.pem" HY_CERT_MODE external PIN_MODE pin DOH quad9 RU_DIRECT 0 UDP_MODE tunnel
 py_install
 python3 tests/check_hyt_menu.py gateway incomplete
@@ -45,6 +45,34 @@ systemctl is-active --quiet sing-box trusttunnel-client
 test -n "$(ss -H -lunp 'sport = :4433')"
 ! ss -H -lunp 'sport = :443' | grep -q sing-box
 systemd-analyze verify sing-box.service trusttunnel-client.service hyt-cert.timer
+if [[ -n ${BASELINE_SCRIPT:-} ]]; then
+  test "$(hyt version)" = "hyt 0.3.0"
+  sha256sum /etc/tt/{tt.conf,hy-users.json,endpoint.json,endpoint.ip} "$d"/{cert,key}.pem > "$d/upgrade.before"
+  candidate="$PWD/dist/hyt.sh"
+  (cd "$(dirname "$candidate")"; sha256sum hyt.sh) > "$d/candidate.sha256"
+  # Only release discovery/download are substituted. Exercise the exact stable updater,
+  # checksum validation, installed binary, inherited lock, real apply and native units.
+  (
+    gh_latest(){ echo v0.3.1; }
+    fetch(){
+      case "$1" in
+        */v0.3.1/hyt.sh) cp "$candidate" "$2" ;;
+        */v0.3.1/hyt.sh.sha256) cp "$d/candidate.sha256" "$2" ;;
+        *) return 1 ;;
+      esac
+    }
+    exec 9>/run/hyt.lock
+    flock -n 9
+    self_update
+  )
+  test "$(hyt version)" = "hyt 0.3.1"
+  sha256sum -c "$d/upgrade.before"
+  systemctl is-active --quiet sing-box trusttunnel-client
+  source <(sed '$d' dist/hyt.sh)
+  conf_load
+  gw_exit_ip(){ echo 192.0.2.2; }
+  echo "PASS stable 0.3.0 -> 0.3.1 updater, native apply, unchanged credentials and TLS material"
+fi
 python3 tests/check_hyt_menu.py gateway
 # A deliberately stopped gateway still presents the complete management menu.
 systemctl stop sing-box trusttunnel-client
