@@ -39,17 +39,28 @@ hytr_ipv6_fw_open() {
 hytr_open_ingress() {
   local addr
   addr=$(cf HY_LISTEN 0.0.0.0)
-  if [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
+  if [[ $addr == :: ]]; then
+    local a
+    a=$(hytr_ipv6_source) || return 1
+    hytr_ipv6_fw_open "$a" "$1" && fw_open "$@"
+  elif [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
 }
 hytr_pick_ingress_address() {
   local selected=$1 family= default=ipv4 a selected6=
+  if [[ $selected == :: ]]; then
+    hytr_ipv6_source >/dev/null || return 1
+    printf '%s\n' ::; return
+  fi
   if [[ $selected != 0.0.0.0 ]]; then
     hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
     printf '%s\n' "$selected"; return
   fi
   # The interactive chooser writes to stderr; stdout contains the address only.
   if a=$(hytr_ipv6_source); then
-    choose family "Семейство IP клиентского входа" "$default" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
+    choose family "Семейство IP клиентского входа" "dual" "dual|Dual Stack|IPv4 и IPv6 одновременно" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
+    if [[ $family == dual ]]; then
+      printf '%s\n' ::; return
+    fi
     if [[ $family == ipv6 ]]; then
       ask selected6 "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed >&2
       hytr_ipv6_routed "$selected6" || return 1
