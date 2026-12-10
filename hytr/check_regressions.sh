@@ -86,3 +86,31 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   [[ $(hytr_default_outer_port) == 4444 ]]
   [[ $(hytr_default_tt_port) == 8443 ]]
 )
+
+# Exercise both NAT families in one transaction and remove stale rules on switch.
+(
+  HY_CONFIG=$d/dual-config.json
+  printf '%s\n' '{"dns":{"servers":[]}}' >"$HY_CONFIG"
+  id() { echo 990; }
+  nft() { cat >"$d/dual-nft"; }
+  ss() { return 0; }
+  hytr_ipv6_assigned() { [[ $1 == 2606:4700:abce::1 ]]; }
+  hy_ephemeral() { echo "32768 60999"; }
+  CFG=([HY_PORT]=443 [HY_HOP]=20000-20050 [HY_LISTEN]=::)
+  hy_guard
+  [[ $(grep -c 'fib daddr type local udp dport 20000-20050 counter redirect to :443' "$d/dual-nft") == 2 ]]
+  grep -Fx 'table ip hytr_hop {' "$d/dual-nft"
+  grep -Fx 'table ip6 hytr_hop {' "$d/dual-nft"
+  CFG[HY_LISTEN]=2606:4700:abce::1
+  hy_guard
+  ! grep -Fxq 'table ip hytr_hop {' "$d/dual-nft"
+  grep -F 'dnat to [2606:4700:abce::1]:443' "$d/dual-nft"
+  CFG[HY_LISTEN]=0.0.0.0
+  hy_guard
+  ! grep -Fxq 'table ip6 hytr_hop {' "$d/dual-nft"
+  grep -Fx 'table ip hytr_hop {' "$d/dual-nft"
+  CFG[HY_HOP]=''
+  hy_guard
+  ! grep -q 'counter redirect\|counter dnat' "$d/dual-nft"
+  echo 'PASS Dual Stack and single-family hopping transactions'
+)

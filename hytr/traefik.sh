@@ -16,7 +16,9 @@ hytr_default_ingress_port() {
   else printf '4433\n'; fi
 }
 hytr_default_outer_port() {
-  if hytr_udp_free 443; then printf '443\n'; else printf '4444\n'; fi
+  # Reverse listener is on VPS-1: reserve UDP/443 for the client ingress.
+  if [[ ${1:-} == reverse-hy2 ]]; then printf '4444\n'
+  elif hytr_udp_free 443; then printf '443\n'; else printf '4444\n'; fi
 }
 hytr_default_tt_port() {
   local busy

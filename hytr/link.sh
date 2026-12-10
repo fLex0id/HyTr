@@ -26,13 +26,14 @@ hytr_ipv6_fw_open() {
     grep -Eq '^IPV6=yes[[:space:]]*$' /etc/default/ufw || { err "UFW не поддерживает IPv6 в текущих настройках; включите вручную"; return 1; }
     status=$(LC_ALL=C ufw status) || return 1
     if grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" <<<"$status"; then return 0; fi
-    if grep -Eq "^$p[[:space:]]+ALLOW" <<<"$status"; then
-      err "UFW: порт уже разрешён только для IPv4. Добавьте разрешение IPv6 вручную"; return 1
+    [[ $p =~ ^[0-9]{1,5}/(tcp|udp)$ ]] || return 1
+    ufw allow in from ::/0 to any port "${p%/*}" proto "${p#*/}" comment "hytr-${p//\//-}" >>"$LOG" 2>&1 || return 1
+    if ! grep -Fxq "ufw - $p" "$FW_LEDGER" 2>/dev/null; then
+      printf 'ufw - %s\n' "$p" >>"$FW_LEDGER" || return 1
     fi
-  fi
-  HYTR_FW_IF="$dev" fw_open "$p" || return 1
-  if [[ $kind == ufw ]]; then
     LC_ALL=C ufw status | grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" || { err "UFW: разрешение IPv6 не подтверждено"; return 1; }
+  else
+    HYTR_FW_IF="$dev" fw_open "$p" || return 1
   fi
   return 0
 }
@@ -42,13 +43,15 @@ hytr_open_ingress() {
   if [[ $addr == :: ]]; then
     local a
     a=$(hytr_ipv6_source) || return 1
+    hytr_ipv4_ready || return 1
     hytr_ipv6_fw_open "$a" "$1" && fw_open "$@"
   elif [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
 }
+hytr_ipv4_ready() { ip -4 route get 1.1.1.1 >/dev/null 2>&1; }
 hytr_pick_ingress_address() {
   local selected=$1 family= default=ipv4 a selected6=
   if [[ $selected == :: ]]; then
-    hytr_ipv6_source >/dev/null || return 1
+    hytr_ipv6_source >/dev/null && hytr_ipv4_ready || return 1
     printf '%s\n' ::; return
   fi
   if [[ $selected != 0.0.0.0 ]]; then
@@ -57,6 +60,7 @@ hytr_pick_ingress_address() {
   fi
   # The interactive chooser writes to stderr; stdout contains the address only.
   if a=$(hytr_ipv6_source); then
+    if ! hytr_ipv4_ready; then printf '%s\n' "$a"; return; fi
     choose family "Семейство IP клиентского входа" "dual" "dual|Dual Stack|IPv4 и IPv6 одновременно" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
     if [[ $family == dual ]]; then
       printf '%s\n' ::; return
@@ -68,6 +72,35 @@ hytr_pick_ingress_address() {
     fi
   fi
   printf '%s\n' 0.0.0.0
+}
+# Change only the client-facing listener; never modify the pairing or credentials.
+hytr_ingress_apply() {
+  hytr_open_ingress "$(cf HY_PORT)/udp" && gw_apply
+}
+hytr_ingress_cmd() {
+  local mode=${1:-status} selected=${2:-} old
+  old=$(cf HY_LISTEN 0.0.0.0)
+  case $mode in
+    status) case $old in 0.0.0.0) echo ipv4;; ::) echo dual;; *) printf 'ipv6 %s\n' "$old";; esac; return ;;
+    ipv4) hytr_ipv4_ready || { err "Нет IPv4-маршрута"; return 1; }; selected=0.0.0.0 ;;
+    dual) hytr_ipv4_ready && hytr_ipv6_source >/dev/null || { err "Для Dual Stack нужны IPv4 и глобальный IPv6"; return 1; }; selected=:: ;;
+    ipv6) [[ -n $selected ]] || selected=$(hytr_ipv6_source) || return 1
+      hytr_ipv6_routed "$selected" || { err "IPv6 адрес или маршрут недоступен"; return 1; }
+      selected=$(python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$selected") || return 1 ;;
+    *) err "ingress status|ipv4|ipv6 [ADDRESS]|dual"; return 1 ;;
+  esac
+  [[ $selected != "$old" ]] || return 0
+  HY_TUNNEL_OPTIONAL=1
+  settings_transaction hytr_ingress_apply HY_LISTEN "$selected" || return 1
+  ok "Семейство входа обновлено; ключи и межсерверная конфигурация сохранены"
+  note "Проверьте A/AAAA и UDP у провайдера; обновите клиентские профили: hytr show ИМЯ"
+}
+hytr_ingress_menu() {
+  local mode= current
+  current=$(hytr_ingress_cmd status)
+  current=${current%% *}
+  choose mode "Семейство IP клиентского входа" "$current" "dual|Dual Stack|" "ipv4|IPv4 only|" "ipv6|IPv6 only|"
+  "$BIN" ingress "$mode"
 }
 hytr_is_link() { [[ $(cf LINK_MODE) == direct-hy2 || $(cf LINK_MODE) == reverse-hy2 ]]; }
 hytr_link_get() { python3 -c 'import json,sys; print(json.load(open("/etc/hytr-link/meta.json"))[sys.argv[1]])' "$1"; }
@@ -411,7 +444,7 @@ hytr_link_prepare() {
       ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
       hytr_ipv6_routed "$ip" || die "IPv6-адрес или маршрут недоступен"
     else ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"; fi
-    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port)" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
+    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port "$mode")" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))
     ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port
     tt_port=$((10#$tt_port))
@@ -453,6 +486,16 @@ main() {
   conf_load
   if [[ $(cf EDITION) == hytr ]]; then
     if hytr_is_link && [[ $(cf LINK_SCHEMA) != 2 ]]; then die "Старая alpha.1 несовместима с новой схемой; требуется чистая установка обоих VPS."; fi
+    if [[ $cmd == ingress ]]; then
+      [[ $EUID == 0 && $(role) == gateway ]] || die "Нужны root и роль шлюза"
+      exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
+      conf_load
+      if [[ ${2:-status} != status ]]; then
+        systemctl is-active --quiet sing-box || die "Сначала hytr enable"
+        py_install || return 1
+      fi
+      hytr_ingress_cmd "${2:-status}" "${3:-}"; return
+    fi
     if [[ $cmd == perf ]]; then
       [[ $EUID == 0 ]] || die "Нужны права root"
       hytr_perf; return
