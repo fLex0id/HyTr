@@ -16,6 +16,13 @@ def main():
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
     rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
     rep('TT_REPO=fLex0id/trusttunnel-gateway\n', '')
+    rep('# Общий для tt-endpoint.sh (ttctl) и tt-gateway.sh (ttgwctl).\n', '')
+    rep('# наследие 3.0.0–3.0.1: ключ IPV6 включался автоматически',
+        '# Перенос сохранённого параметра IPV6 в IPV6_EGRESS.')
+    # HYTR has a standalone, ownership-aware uninstaller.
+    s, removed = re.subn(r"(?ms)^srv_uninstall\(\) \{\n.*?^\}\n\n", "", s)
+    if removed != 1:
+        raise RuntimeError("Shared server uninstaller changed")
     # Scope the sing-box policy positively: kernel sockets can lack a skuid,
     # so a negative UID comparison followed by unconditional rejects is unsafe.
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
