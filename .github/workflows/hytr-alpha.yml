@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml']
   workflow_dispatch:
 permissions:
@@ -29,6 +29,15 @@ jobs:
           sed 's/hyt/hytr/g;s/HYT/HYTR/g' tests/check_hyt_ui.py > tests/check_hytr_ui.py
           python3 tests/check_hytr_ui.py
           bash dist/hytr.sh help
+      - name: Checkout TP 2.3.0 integration baseline
+        uses: actions/checkout@v4
+        with:
+          repository: fLex0id/teleport
+          ref: ab7fa11663008f4d2ee8d30b921d981acf912f10
+          path: tp-ci
+      - name: TP certificate consumer and TCP gateway compatibility
+        run: |
+          sudo python3 tp-ci/tests/gateway-cert-test.py
       - name: Original HYT regression
         run: |
           python3 hyt/build.py
@@ -139,6 +148,8 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" none' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           sudo env GITHUB_ACTIONS=true bash tests/check_hytr_install.sh "$RUNNER_TEMP/tt-bins"
           printf '\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
