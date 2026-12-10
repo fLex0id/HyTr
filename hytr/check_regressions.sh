@@ -78,6 +78,7 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   ss() { return 0; }
   [[ $(hytr_default_ingress_port) == 443 ]]
   [[ $(hytr_default_outer_port) == 443 ]]
+  [[ $(hytr_default_outer_port reverse-hy2) == 4444 ]]
   [[ $(hytr_default_tt_port) == 443 ]]
   hy_valid_port 443
   hytr_outer_port 443
