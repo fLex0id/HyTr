@@ -181,7 +181,7 @@ hytr_link_apply() {
     else hytr_ipv6_source "$outer_ip" >/dev/null || { err "Нет IPv6-маршрута к слушателю"; return 1; }; fi
   fi
   [[ $r == "$(role)" && $tt_port == "$(cf LINK_TT_PORT)" ]] || return 1
-  [[ $port =~ ^[0-9]{4,5}$ ]] || return 1
+  hytr_outer_port "$port" || return 1
   # Refuse to install a guard over an existing unrelated listener.
   if [[ $r == server ]]; then
     local protocol users
@@ -230,6 +230,7 @@ After=network-online.target wg-quick@wg-hytr.service hytr-link-guard.service
 [Service]
 User=hytr-link
 Group=hytr-link
+$(if [[ $listener == True ]] && (( 10#$port < 1024 )); then echo 'AmbientCapabilities=CAP_NET_BIND_SERVICE'; fi)
 Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1
 ExecStartPre=+$BIN tune-udp
 ExecStart=/usr/local/bin/hytr-hysteria $action -c $HYTR_LINK/hysteria.json
