@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HYTR: preserve HYT application services; add an independently managed link."""
+"""Assemble the standalone HYTR installer from the shared gateway sources."""
 from pathlib import Path
 import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
@@ -14,7 +14,8 @@ def main():
         if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
         s=s.replace(old,new,1)
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
-    rep('main() {\n  local cmd=', 'hytr_original_main() {\n  local cmd=')
+    rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
+    rep('TT_REPO=fLex0id/trusttunnel-gateway\n', '')
     # Scope the sing-box policy positively: kernel sockets can lack a skuid,
     # so a negative UID comparison followed by unconditional rejects is unsafe.
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
@@ -36,9 +37,7 @@ def main():
   conf_load
   if hytr_is_link; then link_oif='oifname "wg-hytr" '; fi''')
     rep('  if [[ -n $dns ]]; then\n    a+="meta skuid ttclient', '  if [[ -n $dns ]] && ! hytr_is_link; then\n    a+="meta skuid ttclient')
-    rep('  local key=${TT_KEY:-} address=${TT_HOST:-} user=${TT_USER:-} pass=${TT_PASS:-} proto=${TT_PROTO:-} p=${TT_PORT:-443}', '  local key=${TT_KEY:-} address=${TT_HOST:-} user=${TT_USER:-} pass=${TT_PASS:-} proto=${TT_PROTO:-$(cf LINK_TT_PORT 443)}')
-    # Correctly preserve both variables: proto and port.
-    rep('proto=${TT_PROTO:-$(cf LINK_TT_PORT 443)}','proto=${TT_PROTO:-} p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
+    rep('p=${TT_PORT:-443}', 'p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
     rep('address=; p=443; continue;', 'address=; p=$(cf LINK_TT_PORT 443); continue;')
     rep('address=; user=; pass=; proto=; p=443', 'address=; user=; pass=; proto=; p=$(cf LINK_TT_PORT 443)')
     rep('  srv_select_port\n  srv_preflight_ports','''  if hytr_is_link; then
@@ -200,6 +199,28 @@ User=ttclient''')
     rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
     rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
     s=apply_traefik_overlay(s)
+    rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit)\nExecStartPre=+$BIN tune-tcp\n')
+    rep('  srv_renew_units "$s"\n  cat <<EOF',
+        '  srv_renew_units "$s"\n  hytr_egress_stage "$s" || return 1\n  cat <<EOF')
+    rep('vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel',
+        '''egress.nft|$ETC/egress.nft|600|root:root|restart:trusttunnel
+$([[ ! -f $s/egress-resolv.conf ]] || printf '%s\\n' \
+  "egress-resolv.conf|$ETC/egress-resolv.conf|644|root:root|restart:trusttunnel" \
+  "egress-nsswitch.conf|$ETC/egress-nsswitch.conf|644|root:root|restart:trusttunnel")
+vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
+    rep('  card "Проверьте настройки"\n  kv "Сервер"',
+        '  hytr_egress_select HYTR_EGRESS_IP || die "Не удалось получить список выходных IP"\n  card "Проверьте настройки"\n  kv "Выход пользователей" "${HYTR_EGRESS_IP:-основной IP-адрес}"\n  kv "Сервер"')
+    rep('    IPV6_EGRESS "$(cf IPV6_EGRESS 0)"',
+        '    IPV6_EGRESS "$(cf IPV6_EGRESS 0)" EGRESS_IP "$HYTR_EGRESS_IP" || die "Не удалось сохранить параметры сервера"')
+    rep('    head = [\n        \'listen_address', '    egress_ip = c.get("EGRESS_IP")\n    ipv6_egress = ":" in egress_ip if egress_ip else c.get("IPV6_EGRESS") == "1"\n    head = [\n        \'listen_address')
+    rep('("true" if c.get("IPV6_EGRESS") == "1" else "false")', '("true" if ipv6_egress else "false")')
+    rep('    settings) need_role server; srv_settings_menu ;;',
+        '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
+    rep('  server: add NAME | del NAME | users | key NAME | link NAME',
+        '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
+    rep('# Настройки tt. Меняйте командами hytr', '# Настройки HYTR. Меняйте командами hytr')
+    rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
+        '# Создано HYTR. Сети, недоступные пользователям VPN (Настройки → Запрещённые адреса).')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')

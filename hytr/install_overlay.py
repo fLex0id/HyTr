@@ -52,11 +52,11 @@ def apply(s):
     rep('  srv_preflight_ports\n  srv_questions','  srv_questions\n  srv_preflight_ports')
     rep('srv_install() {\n  steps 7','''srv_install() {
   local HYTR_SRV_CERT_MODE=${HYTR_SERVER_CERT_MODE:-} HYTR_SRV_SOURCE= HYTR_SRV_KEY= HYTR_SRV_STAGE= ACME_CLIENT_OVERRIDE=${ACME_CLIENT:-}
-  local old_client old_dir old_source old_pem old_key
+  local old_client old_dir old_source old_pem old_key old_egress HYTR_EGRESS_IP
   if [[ ${CERT_SELF_SIGNED:-0} == 1 ]]; then HYTR_SRV_CERT_MODE=self; fi
   case $HYTR_SRV_CERT_MODE in ""|teleport|external|acme|certbot|self) ;; *) die "Недопустимый HYTR_SERVER_CERT_MODE" ;; esac
   old_client=$(cf CERT_CLIENT); old_dir=$(cf HYTR_SERVER_CERT_DIR); old_source=$(cf HYTR_SERVER_TP_SOURCE)
-  old_pem=$(cf HYTR_SERVER_PEM_CERT); old_key=$(cf HYTR_SERVER_PEM_KEY)
+  old_pem=$(cf HYTR_SERVER_PEM_CERT); old_key=$(cf HYTR_SERVER_PEM_KEY); old_egress=$(cf EGRESS_IP)
   steps 7''')
     rep('Дополнительные параметры (сайт-заглушка, сертификаты)?','Дополнительные параметры сайта-заглушки?')
     rep('''    if [[ ${CERT_SELF_SIGNED:-0} != 1 ]]; then
@@ -99,6 +99,7 @@ def apply(s):
     # Restore certificate source metadata if the inherited transactional service apply fails.
     rep('  run "Настройка и запуск TrustTunnel" srv_apply || die "Сервер не запустился. Журнал: $LOG"',
         '''  if ! run "Настройка и запуск TrustTunnel" srv_apply; then
+    conf_set EGRESS_IP "$old_egress" || warn "Не удалось вернуть выходной IP"
     if [[ -n $old_client ]]; then
       conf_set CERT_CLIENT "$old_client" HYTR_SERVER_CERT_DIR "$old_dir" HYTR_SERVER_TP_SOURCE "$old_source" HYTR_SERVER_PEM_CERT "$old_pem" HYTR_SERVER_PEM_KEY "$old_key" || warn "Не удалось вернуть параметры TLS"
     fi

@@ -91,7 +91,7 @@ if [[ -f /etc/nginx/nginx.conf ]] && grep -q '^# Создано tt\.' /etc/nginx
   echo "Отсутствует исходная конфигурация nginx. Удаление остановлено до её восстановления." >&2; exit 1
 fi
 echo "HYTR: роль $role, режим $mode. Будут остановлены и удалены компоненты HYTR, сохранена резервная копия."
-echo "Teleport, его сертификаты, порты 80/443, общие пакеты и внешние ACME-хранилища сохраняются."
+echo "Teleport, его сертификаты, TCP/80, TCP/443, общие пакеты и внешние ACME-хранилища сохраняются."
 preview() {
   printf '\n=== План удаления HYTR ===\n'
   printf 'Роль: %s; режим: %s\n' "$role" "$mode"
@@ -101,7 +101,7 @@ preview() {
     echo "Приложение: TrustTunnel, таймер сертификатов, nginx (если настроен HYTR)"
   fi
   if (( link_owned )); then echo "Транспорт: hytr-transport, wg-hytr, hytr-link-guard"; fi
-  echo "Архив: /root/hytr-uninstall-*. Сохраняются Teleport, общие пакеты и порты 80/443."
+  echo "Архив: /root/hytr-uninstall-*. Сохраняются Teleport, общие пакеты, TCP/80 и TCP/443."
   echo "Проверка завершена. Изменений нет."
 }
 if [[ ${1:-} == --check ]]; then preview; exit 0; fi
@@ -167,7 +167,7 @@ if [[ -f /etc/nginx/nginx.conf ]] && grep -q '^# Создано tt\.' /etc/nginx
     echo 'ВНИМАНИЕ: исходной конфигурации nginx нет; текущая сохранена для новой установки.'
   fi
 fi
-# Delete only owned firewall entries. Keep ports 80/443 for Teleport.
+# Delete owned firewall entries, protecting TCP/80 and TCP/443 used by TP.
 fw() {
   local scope=$1 zone=$2 kind=$3 value=$4 rc
   local -a cmd
@@ -202,7 +202,7 @@ for ledger in /etc/tt/hytr-firewall /etc/tt/hyt-firewall; do
   while read -r kind zone p extra; do
     [[ -n $kind ]] || continue
     [[ -z ${extra:-} && $p =~ ^[0-9]{1,5}/(tcp|udp)$ ]] || { echo "Некорректная запись: $ledger" >&2; exit 1; }
-    case $p in 80/tcp|443/tcp|443/udp) echo "Сохраняем $p для Teleport"; continue;; esac
+    case $p in 80/tcp|443/tcp) echo "Сохраняем $p для Teleport"; continue;; esac
     case $kind in
       firewalld-perm) [[ $zone =~ ^[a-zA-Z0-9_-]+$ ]]; fw permanent "$zone" port "$p" ;;
       firewalld-runtime) [[ $zone =~ ^[a-zA-Z0-9_-]+$ ]]; fw runtime "$zone" port "$p" ;;
@@ -228,6 +228,7 @@ if command -v nft >/dev/null; then
   tables=('inet hytr_ping')
   if (( link_owned )); then tables+=('inet hytr_link'); fi
   if [[ $role == gateway ]]; then tables+=('inet hytr_guard' 'inet tt_guard' 'ip hytr_hop' 'ip6 hytr_hop'); fi
+  if [[ $role == server && -e /etc/tt/egress.nft ]]; then tables+=('inet hytr_egress'); fi
   for spec in "${tables[@]}"; do
     read -r family table <<<"$spec"
     if nft list table "$family" "$table" >/dev/null 2>&1; then nft delete table "$family" "$table"; fi
