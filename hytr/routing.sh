@@ -68,7 +68,8 @@ PY
 hytr_egress_addresses() {
   local client client_port admin admin_port
   read -r client client_port admin admin_port <<<"${SSH_CONNECTION:-}"
-  python3 -c "$(hytr_link_python)" egress-addresses "$admin"
+  timeout 45 python3 -c "$(hytr_link_python)" egress-addresses "$admin" \
+    "${DOMAIN:-}" "${DECOY_DOMAIN:-}" "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)"
 }
 
 hytr_egress_select() {
@@ -77,24 +78,31 @@ hytr_egress_select() {
   current=$(cf EGRESS_IP)
   printf -v "$target" '%s' "$current"
   [[ -t 0 ]] || return 0
-  local default=off
+  local default=off eligible
   [[ -z $current ]] || default=dedicated
-  choose mode "Использовать отдельный IP-адрес для выхода пользовательского трафика в интернет?" "$default" \
-    "off|Нет|использовать основной IP-адрес" \
-    "dedicated|Да|выбрать дополнительный IP-адрес"
-  if [[ $mode == off ]]; then printf -v "$target" '%s' ""; return 0; fi
-  selected=$(hytr_egress_addresses) || return 1
-  if [[ -z $selected ]]; then
-    warn "Нет подходящих дополнительных IP на интерфейсах VPS-2. Сохранён текущий режим."
-    return 0
-  fi
-  mapfile -t addresses <<<"$selected"
-  [[ -z $current ]] || note "Текущий выделенный IP: $current"
-  note "Будет доступен пользовательский выход только семейства выбранного адреса."
-  if pick_from selected "Дополнительный выходной IP (пусто — сохранить выбор)" "${addresses[@]}"; then
-    printf -v "$target" '%s' "$selected"
-  fi
-  return 0
+  while :; do
+    mode=
+    choose mode "Использовать отдельный IP-адрес для выхода пользовательского трафика в интернет?" "$default" \
+      "off|Нет|использовать основной IP-адрес" \
+      "dedicated|Да|выбрать дополнительный IP-адрес"
+    if [[ $mode == off ]]; then printf -v "$target" '%s' ""; return 0; fi
+    if ! eligible=$(hytr_egress_addresses); then
+      warn "Не удалось проверить инфраструктурные DNS-имена и маршруты. Выделенный IP не изменён."
+      default=off; continue
+    fi
+    if [[ -z $eligible ]]; then
+      warn "Нет подходящих дополнительных IP: адреса инфраструктуры исключены. Выберите основной режим или настройте отдельный IP."
+      default=off; continue
+    fi
+    mapfile -t addresses <<<"$eligible"
+    [[ -z $current ]] || note "Текущий выделенный IP: $current"
+    note "Выход доступен только в семействе выбранного адреса. A/AAAA инфраструктурных имён исключены."
+    if pick_from selected "Дополнительный выходной IP" "${addresses[@]}"; then
+      printf -v "$target" '%s' "$selected"; return 0
+    fi
+    if [[ -n $current ]] && grep -Fxq -- "$current" <<<"$eligible"; then return 0; fi
+    warn "Выберите допустимый IP либо явно отключите выделенный выход."
+  done
 }
 
 hytr_egress_status() {
@@ -117,11 +125,11 @@ hytr_egress_cmd() {
       ;;
     *) err "hytr egress [status|menu|off|set IP]"; return 1 ;;
   esac
-  [[ $address != "$(cf EGRESS_IP)" ]] || return 0
   if [[ -n $address ]]; then
     eligible=$(hytr_egress_addresses) || return 1
     grep -Fxq -- "$address" <<<"$eligible" || { err "IP не подходит для выделенного выхода. Доступные адреса: ${eligible:-нет}"; return 1; }
   fi
+  [[ $address != "$(cf EGRESS_IP)" ]] || return 0
   srv_set EGRESS_IP "$address" || return 1
   ok "Выход пользователей: ${address:-основной IP-адрес}"
 }

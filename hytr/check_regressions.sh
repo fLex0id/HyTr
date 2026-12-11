@@ -78,14 +78,23 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   ss() { return 0; }
   [[ $(hytr_default_ingress_port) == 443 ]]
   [[ $(hytr_default_outer_port) == 443 ]]
-  [[ $(hytr_default_outer_port reverse-hy2) == 4444 ]]
+  [[ $(hytr_default_outer_port reverse-hy2) == 443 ]]
   [[ $(hytr_default_tt_port) == 443 ]]
   hy_valid_port 443
   hytr_outer_port 443
-  ss() { printf '%s\n' busy; }
+  ss() { if [[ $* == *"sport = :443" ]]; then printf '%s\n' busy; fi; }
   [[ $(hytr_default_ingress_port) == 4433 ]]
   [[ $(hytr_default_outer_port) == 4444 ]]
   [[ $(hytr_default_tt_port) == 8443 ]]
+  if hytr_ingress_port_available 443 || hytr_outer_port_available 443; then exit 1; fi
+  ss() { return 0; }
+  hytr_is_link() { return 0; }
+  hytr_link_get() { case $1 in listener) echo True;; port) echo 443;; esac; }
+  [[ $(hytr_default_ingress_port) == 4433 ]]
+  if hytr_ingress_port_available 443; then exit 1; fi
+  hytr_ingress_port_available 4433
+  [[ $(hytr_site_url example.test 8443 traefik) == https://example.test/ ]]
+  [[ $(hytr_site_url example.test 8443 external) == https://example.test:8443 ]]
 )
 
 # Exercise both NAT families in one transaction and remove stale rules on switch.

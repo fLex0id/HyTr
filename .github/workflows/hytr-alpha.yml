@@ -153,8 +153,9 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
-          # Candidate release is 0.3.2, not the former 0.3.1.
-          sed -i 's/0\.3\.1/0.3.2/g' tests/check_hytr_install.sh
+          # Exercise updater against the actual candidate version.
+          candidate_version=$(cat hytr/VERSION)
+          sed -i "s/0\\.3\\.1/$candidate_version/g" tests/check_hytr_install.sh
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           mkdir -p "$RUNNER_TEMP/hytr-baseline"
           curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.3.0/hytr.sh -o "$RUNNER_TEMP/hytr-baseline/hytr.sh"

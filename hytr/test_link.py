@@ -1,4 +1,5 @@
-import base64, hashlib, unittest
+import base64, hashlib, unittest, pathlib, tempfile, json, socket, io
+from contextlib import redirect_stdout
 from unittest.mock import patch
 import link
 
@@ -76,4 +77,44 @@ class PairingTests(unittest.TestCase):
                 self.assertIn('iifname != { "lo", "wg-hytr" } tcp dport 8443 drop',server_guard)
                 self.assertIn('udp dport 8443 accept',server_guard)
                 self.assertNotIn("19080",server_guard)
+class EgressInfrastructureTests(unittest.TestCase):
+    def test_registered_domains_and_candidates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            managed = root / "managed"
+            managed.write_text("tp.example.test - admin@example.test\n")
+            consumers = root / "consumers.d"
+            consumers.mkdir()
+            (consumers / "another.json").write_text(json.dumps({
+                "domain": "service.example.test", "sans": ["alias.example.test"]}))
+            records = {"vpn.example.test": ["192.0.2.10", "2001:db8::10"],
+                       "tp.example.test": ["192.0.2.20"],
+                       "service.example.test": ["192.0.2.30"],
+                       "alias.example.test": ["192.0.2.31"]}
+            def resolve(host, _, family, __):
+                values = [a for a in records[host] if (":" in a) == (family == socket.AF_INET6)]
+                if not values:
+                    raise socket.gaierror(socket.EAI_NONAME, "no record")
+                return [(family, socket.SOCK_STREAM, 0, "", (a, 0)) for a in values]
+            with patch("link.socket.getaddrinfo", side_effect=resolve):
+                reserved = link.infrastructure_addresses(["vpn.example.test"], managed, consumers)
+            self.assertEqual(reserved, {a for values in records.values() for a in values})
+            route = {"dev": "eth0", "gateway": "192.0.2.1", "prefsrc": "192.0.2.2"}
+            def ip_json(*args):
+                if args[0] == "route":
+                    return [route]
+                return [{"ifname": "eth0", "addr_info": [
+                    {"scope": "global", "local": a} for a in
+                    ("192.0.2.2", "192.0.2.3", "192.0.2.10", "192.0.2.20",
+                     "192.0.2.30", "192.0.2.31", "192.0.2.40")]}]
+            with patch("link.D", root/"missing"), patch("link.ip_json", side_effect=ip_json), \
+                 patch("link.infrastructure_addresses", return_value=reserved):
+                out = io.StringIO()
+                with redirect_stdout(out):
+                    link.egress_addresses("192.0.2.3", ["vpn.example.test"])
+                self.assertEqual(out.getvalue().split(), ["192.0.2.40"])
+            with patch("link.socket.getaddrinfo", side_effect=socket.gaierror(socket.EAI_AGAIN, "DNS failed")):
+                with self.assertRaises(ValueError):
+                    link.infrastructure_addresses(["vpn.example.test"], managed, consumers)
+
 if __name__=="__main__": unittest.main()

@@ -8,17 +8,50 @@ hytr_udp_free() {
   local busy
   busy=$(ss -H -lun "sport = :$1") && [[ -z $busy ]]
 }
+# Reserve the paired listener even when its service is temporarily stopped.
+hytr_ingress_port_available() {
+  hy_valid_port "$1" || return 1
+  local p=$((10#$1))
+  if hytr_is_link && [[ $(hytr_link_get listener) == True && $(hytr_link_get port) == "$p" ]]; then
+    return 1
+  fi
+  hytr_udp_free "$p"
+}
+hytr_outer_port_available() {
+  hytr_outer_port "$1" && hytr_udp_free "$((10#$1))"
+}
 hytr_default_ingress_port() {
-  if hytr_udp_free 443; then
-    if hytr_is_link && [[ $(hytr_link_get listener) == True && $(hytr_link_get port) == 443 ]]; then
-      printf '4433\n'
-    else printf '443\n'; fi
-  else printf '4433\n'; fi
+  local p
+  for p in 443 4433 4443; do
+    if hytr_ingress_port_available "$p"; then printf '%s\n' "$p"; return 0; fi
+  done
+  return 0
+}
+hytr_ingress_port_default() {
+  local p
+  p=$(cf HY_PORT)
+  if [[ -n $p ]] && hytr_ingress_port_available "$p"; then printf '%s\n' "$p"
+  else hytr_default_ingress_port; fi
+}
+hytr_ingress_port_note() {
+  local p
+  if hytr_is_link && [[ $(hytr_link_get listener) == True ]]; then
+    p=$(hytr_link_get port)
+    note "Межсерверный транспорт уже использует UDP/$p. Клиентскому Hysteria2 нужен отдельный свободный UDP-порт."
+  fi
+  if ! hytr_ingress_port_available 443; then
+    note "UDP/443 недоступен для клиентского входа; предлагается UDP/4433, если он свободен."
+  fi
+  if hytr_traefik_available; then
+    note "Traefik обслуживает TCP/443 и не конфликтует с UDP-портами Hysteria2."
+  fi
 }
 hytr_default_outer_port() {
-  # Prefer a separate reverse listener port; UDP/443 remains selectable when free.
-  if [[ ${1:-} == reverse-hy2 ]]; then printf '4444\n'
-  elif hytr_udp_free 443; then printf '443\n'; else printf '4444\n'; fi
+  local p
+  for p in 443 4444 4445; do
+    if hytr_outer_port_available "$p"; then printf '%s\n' "$p"; return 0; fi
+  done
+  return 0
 }
 hytr_default_tt_port() {
   local busy
@@ -93,4 +126,20 @@ hytr_traefik_tt_port_check() {
     esac
   }
   return 0
+}
+
+hytr_site_url() {
+  local host=$1 port=$2 mode=$3
+  if [[ $mode == traefik ]]; then printf 'https://%s/' "$host"
+  else printf 'https://%s%s' "$host" "$(srv_port_suffix "$port")"; fi
+}
+hytr_cert_source_hint() {
+  if hytr_traefik_available; then
+    printf '%s' 'Рекомендуется Traefik ACME: готовый сертификат или выпуск через TCP/443.'
+  else
+    printf '%s' 'Выберите доступный источник сертификата: готовые PEM, ACME или прежний кэш Teleport.'
+  fi
+}
+hytr_tt_port_selectable() {
+  srv_valid_port "$1" && hytr_traefik_tt_port_check "$((10#$1))"
 }

@@ -63,7 +63,7 @@ def main():
     rep('  gw_guard && hy_guard && gw_health','  { ! hytr_is_link || hytr_link_check; } && gw_guard && hy_guard && gw_health')
     rep('  section "3. Сервер TrustTunnel" "Используйте готовый зарубежный сервер, tt или hytr."',
         '  section "3. Сервер TrustTunnel" "Используйте готовый зарубежный сервер, tt или hytr."\n  if hytr_is_link; then note "Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged."; fi')
-    rep('  hy_valid_port "$port" || die "Порт 443 запрещён"','  hy_valid_port "$port" || die "Порт 443 запрещён"\n  if hytr_is_link && [[ $(hytr_link_get listener) == True && $((10#$port)) == "$(hytr_link_get port)" ]]; then die "Ingress UDP port conflicts with interserver link"; fi')
+    rep('  hy_valid_port "$port" || die "Порт 443 запрещён"','  hy_valid_port "$port" || die "Порт 443 запрещён"\n  if hytr_is_link && [[ $(hytr_link_get listener) == True && $((10#$port)) == "$(hytr_link_get port)" ]]; then die "UDP/$port зарезервирован межсерверным транспортом; используйте другой порт"; fi')
     # This assertion intentionally unchanged: the existing busy-port test protects the outer listener from hopping.
     rep('  py_install || die "Не удалось установить Python-модуль"\n  conf_load',
         '''  py_install || die "Не удалось установить Python-модуль"

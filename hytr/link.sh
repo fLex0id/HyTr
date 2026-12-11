@@ -445,7 +445,7 @@ hytr_link_prepare() {
     hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
     HYTR_INTRO_SHOWN=1
     section "Параметры межсерверного транспорта"
-    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется HYTR 0.2.6 на обоих VPS"
+    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется совместимый Hysteria2 на обоих VPS"
     if a=$(hytr_ipv6_source); then
       choose family "Семейство IP межсерверного транспорта" ipv4 "ipv4|IPv4|Совместимый режим" "ipv6|IPv6|Оба VPS должны поддерживать IPv6"
     else family=ipv4; note "IPv6 недоступен: межсерверный транспорт IPv4"; fi
@@ -453,7 +453,7 @@ hytr_link_prepare() {
       ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
       hytr_ipv6_routed "$ip" || die "IPv6-адрес или маршрут недоступен"
     else ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"; fi
-    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port "$mode")" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
+    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port "$mode")" "" "Порт занят или недопустим; выберите свободный UDP/443 либо 1024–65535, кроме внутренних портов HYTR" hytr_outer_port_available
     outer_port=$((10#$outer_port))
     if [[ $outer_port == 443 && -f /var/lib/tp-gateway/managed ]]; then
       note "Traefik: TCP/443; межсерверный транспорт: UDP/443. Пользовательский вход использует другой свободный UDP-порт."

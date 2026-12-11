@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """HYTR v2 pairing and private transport, no application-proxy replacement."""
-import base64, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, struct, subprocess, sys, uuid
+import base64, hashlib, hmac, ipaddress, json, os, pathlib, re, secrets, socket, struct, subprocess, sys, uuid
 D = pathlib.Path("/etc/hytr-link")
 NET = ipaddress.IPv4Network("10.77.0.0/30")
 GW, EXIT = "10.77.0.1", "10.77.0.2"
@@ -56,7 +56,37 @@ def route6_from(value):
     if len(routes)!=1 or routes[0].get("dev")!=dev: raise ValueError("No IPv6 route from selected address")
     return dev
 
-def egress_addresses(admin):
+def infrastructure_addresses(domains, managed=pathlib.Path("/var/lib/tp-gateway/managed"),
+                             consumers=pathlib.Path("/etc/traefik/consumers.d")):
+    # All currently selected and saved service names, including TP's registered
+    # certificate consumers, are infrastructure, not dedicated user egress.
+    names = set(domains)
+    if managed.is_file():
+        host, site, _ = managed.read_text().split()
+        names.update((host, site))
+        for path in consumers.glob("*.json"):
+            cfg = json.loads(path.read_text())
+            names.add(cfg["domain"])
+            names.update(cfg.get("sans", []))
+    reserved = set()
+    for host in sorted(name for name in names if name and name != "-"):
+        found = set()
+        for family in (socket.AF_INET, socket.AF_INET6):
+            try:
+                records = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
+            except socket.gaierror as e:
+                if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
+                    continue
+                raise ValueError(f"Cannot resolve infrastructure domain: {host}") from e
+            for record in records:
+                addr = ipaddress.ip_address(record[4][0])
+                found.add(str(getattr(addr, "ipv4_mapped", None) or addr))
+        if not found:
+            raise ValueError(f"No A/AAAA for infrastructure domain: {host}")
+        reserved.update(found)
+    return reserved
+
+def egress_addresses(admin, domains=()):
     probes = {4: "1.1.1.1", 6: PROBE6}
 
     def route(target, *args):
@@ -67,6 +97,7 @@ def egress_addresses(admin):
 
     defaults = {family: route(probe) for family, probe in probes.items()}
     reserved = {admin, *(r.get("prefsrc") or r.get("src") for r in defaults.values())}
+    reserved.update(infrastructure_addresses(domains))
     if (D / "meta.json").is_file():
         link = json.loads((D / "meta.json").read_text())
         if link["listener"]:
@@ -182,7 +213,7 @@ def main():
     if action=="source6": print(source6(sys.argv[2] if len(sys.argv)>2 else PROBE6));return
     if action=="local6": print(local6(sys.argv[2]));return
     if action=="route6-from": print(route6_from(sys.argv[2]));return
-    if action=="egress-addresses": egress_addresses(sys.argv[2]);return
+    if action=="egress-addresses": egress_addresses(sys.argv[2], sys.argv[3:]);return
     if action=="inspect-ip": print(decode(sys.stdin.read().strip())[2]);return
     if action=="inspect":
         v=decode(sys.stdin.read().strip())
