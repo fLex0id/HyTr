@@ -23,6 +23,9 @@ spec = importlib.util.spec_from_file_location("hyt", MODULE)
 tt = importlib.util.module_from_spec(spec); spec.loader.exec_module(tt)
 from check_gateway import ORIGIN, CLIENT_NS, ORIGIN_NS, PORT, ns, setup_network
 V6=os.environ.get("TEST_OUTER_IPV6")=="1"
+DUAL=os.environ.get("TEST_OUTER_DUAL")=="1"
+CROSS=os.environ.get("TEST_INGRESS_CROSS")=="1"
+assert not (V6 and DUAL)
 INGRESS6="2606:4700:abce::1"
 FAMILY="ip6" if V6 else "ip"
 URI_HOST=f"[{INGRESS6}]" if V6 else "vpn.test"
@@ -71,14 +74,14 @@ source <(sed '$d' "$1/dist/hyt.sh")
 HY_CONFIG=$2/config.json
 CFG[HY_PORT]=18446
 CFG[HY_HOP]=$3
-if [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d),hop)
 
 
-def hop_packets():
-    table=json.loads(subprocess.check_output(["nft","-j","list","table",FAMILY,"hyt_hop"],text=True))
+def hop_packets(family=FAMILY):
+    table=json.loads(subprocess.check_output(["nft","-j","list","table",family,"hyt_hop"],text=True))
     return sum(e["counter"]["packets"] for o in table["nftables"] if "rule" in o
                for e in o["rule"]["expr"] if "counter" in e)
 
@@ -89,6 +92,9 @@ def hop_test(d, binpath, settings, pem, mode):
     listing=subprocess.check_output(["nft","list","table",FAMILY,"hyt_hop"],text=True)
     expected=f"dnat to [{INGRESS6}]:18446" if V6 else "redirect to :18446"
     assert expected in listing and "20000-20050" in listing and "21000" not in listing, listing
+    if DUAL:
+        listing6=subprocess.check_output(["nft","list","table","ip6","hyt_hop"],text=True)
+        assert "redirect to :18446" in listing6 and "20000-20050" in listing6 and "21000" not in listing6, listing6
     tt.write_file(tt.CONF,pathlib.Path(tt.CONF).read_text()+'HY_HOP="20000-20050"\n',0o600)
     import io
     links={}
@@ -110,20 +116,34 @@ def hop_test(d, binpath, settings, pem, mode):
     try:
         run("nft","add","chain","inet","hyt_ci","input","{ type filter hook input priority 0 ; }")
         run("nft","add","rule","inet","hyt_ci","input","udp","dport","20000-20050","drop")
-        with process(ns(CLIENT_NS,str(binpath),"run","-c",str(cpath)),d/"hop-client.log"):
+        with contextlib.ExitStack() as hopping:
+            hopping.enter_context(process(ns(CLIENT_NS,str(binpath),"run","-c",str(cpath)),d/"hop-client.log"))
+            if DUAL:
+                c6=client_config(d,settings,pem,11089,mode=mode)
+                config6=json.loads(c6.read_text())
+                config6["inbounds"]=config6["inbounds"][:1]
+                config6["outbounds"][0].update(hy,server=INGRESS6)
+                del config6["outbounds"][0]["server_port"]
+                c6.write_text(json.dumps(config6))
+                hopping.enter_context(process(ns(CLIENT_NS,str(binpath),"run","-c",str(c6)),d/"hop-client6.log"))
             for _ in range(20):
-                if client_curl("http://"+ORIGIN+":18081/",11087).returncode==0: break
+                if client_curl("http://"+ORIGIN+":18081/",11087).returncode==0 and (not DUAL or client_curl("http://"+ORIGIN+":18081/",11089).returncode==0): break
                 time.sleep(.5)
             deadline=time.time()+17          # at least three hop intervals
             while time.time()<deadline:
                 result=client_curl("http://"+ORIGIN+":18081/",11087)
                 assert result.returncode==0 and result.stdout==MARKER, result.stderr
+                if DUAL:
+                    result6=client_curl("http://"+ORIGIN+":18081/",11089)
+                    assert result6.returncode==0 and result6.stdout==MARKER, result6.stderr
                 time.sleep(1)
         assert hop_packets()>=2, "client did not hop"
+        if DUAL: assert hop_packets("ip6")>=2, "IPv6 client did not hop"
     finally:
         run("nft","delete","table","inet","hyt_ci")
     apply_hop(d,"")
     assert subprocess.run(["nft","list","table",FAMILY,"hyt_hop"],capture_output=True).returncode!=0
+    if DUAL: assert subprocess.run(["nft","list","table","ip6","hyt_hop"],capture_output=True).returncode!=0
     print("HYT port hopping",mode,"(redirect, hops, links, disable): OK",flush=True)
 
 
@@ -142,7 +162,7 @@ HY_CONFIG=$2/config.json
 TTC_DIR=$2
 PY=$2/embedded.py
 py_source >"$PY"
-if [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
 gw_guard && hy_guard && hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d))
@@ -180,6 +200,34 @@ gw_guard && hy_guard && hy_guard
         time.sleep(.5)
     else: raise RuntimeError("HY2 path failed: "+result.stderr.decode(errors="replace"))
     print("HYT",mode,"Hysteria2 -> TrustTunnel: OK",flush=True)
+    if DUAL or V6 or CROSS:
+        other=client_config(d,settings,pem,11088,mode=mode)
+        alt=json.loads(other.read_text())
+        alt["inbounds"]=alt["inbounds"][:1]
+        alt["outbounds"][0]["server"]="198.51.100.1" if V6 else INGRESS6
+        other.write_text(json.dumps(alt))
+        with process(ns(CLIENT_NS,str(binpath),"run","-c",str(other)),d/"hy-other-family.log") as second:
+            time.sleep(.5)
+            result=client_curl("http://"+ORIGIN+":18081/",11088,6)
+            if DUAL:
+                assert result.returncode==0 and result.stdout==MARKER, result.stderr
+                assert client_curl("http://"+ORIGIN+":18081/").stdout==MARKER
+            else:
+                assert result.returncode!=0, "disabled ingress family accepted a client"
+            assert second.poll() is None
+        print("HYT ingress family isolation / concurrent dual-family access: OK",flush=True)
+    if DUAL:
+        from unittest.mock import patch
+        def addresses(host, port, family, socktype):
+            return [(family,socktype,0,"",("1.1.1.1",0) if family==socket.AF_INET else (INGRESS6,0,0,0))]
+        with patch("socket.getaddrinfo",side_effect=addresses):
+            for family,host in (("auto","vpn.test"),("ipv4","1.1.1.1"),("ipv6",INGRESS6)):
+                profile=io.StringIO()
+                with contextlib.redirect_stdout(profile): tt.hy_cmd(["uri","ci",family])
+                u=urlsplit(profile.getvalue().strip())
+                assert u.hostname==host and u.username==settings["users"]["ci"] and u.port==18446
+                assert parse_qs(u.query)["sni"]==["vpn.test"]
+        print("HYT profiles reuse the same credentials and TLS SNI: OK",flush=True)
     check_dns()
     result=client_curl("http://direct.test:18082/marker")
     assert result.returncode==0 and result.stdout==MARKER, result.stderr
@@ -242,8 +290,8 @@ def main(bins, mode):
         for space in (ORIGIN_NS, CLIENT_NS):
             stack.callback(subprocess.run, ["ip", "netns", "del", space], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         setup_network(d, "openvpn")
-        if V6:
-            print("TEST IPv6 client ingress explicitly enabled",flush=True)
+        if V6 or DUAL or CROSS:
+            print("TEST IPv6 client-side interface explicitly enabled",flush=True)
             run("ip","-6","address","add",INGRESS6+"/64","dev","ttc0","nodad")
             run(*ns(CLIENT_NS,"ip","-6","address","add","2606:4700:abce::2/64","dev","ttc1","nodad"))
         etc = d / "etc"
@@ -296,7 +344,8 @@ def main(bins, mode):
                     "DOH":"custom","DOH_URL":"https://"+ORIGIN+":18444/dns-query",
                     "RU_DNS":"custom","RU_DNS_CUSTOM":ORIGIN,"HY_HOST":"vpn.test","HY_PORT":"18446",
                     "HY_CERT":pem,"HY_KEY":key,"HY_MODE":mode}
-        if V6: settings["HY_LISTEN"]=INGRESS6
+        if DUAL: settings["HY_LISTEN"]="::"
+        elif V6: settings["HY_LISTEN"]=INGRESS6
         import io
         out=io.StringIO()
         raw_export=subprocess.check_output([endpoint,str(d/"vpn.toml"),str(d/"hosts.toml"),"-c","ci","-a","127.0.0.1:18443","--format","toml"],text=True,timeout=20)

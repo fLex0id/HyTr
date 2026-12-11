@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""HYTR: preserve HYT application services; add an independently managed link."""
+"""Assemble the standalone HYTR installer from the shared gateway sources."""
 from pathlib import Path
 import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
@@ -14,7 +14,15 @@ def main():
         if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
         s=s.replace(old,new,1)
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
-    rep('main() {\n  local cmd=', 'hytr_original_main() {\n  local cmd=')
+    rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
+    rep('TT_REPO=fLex0id/trusttunnel-gateway\n', '')
+    rep('# Общий для tt-endpoint.sh (ttctl) и tt-gateway.sh (ttgwctl).\n', '')
+    rep('# наследие 3.0.0–3.0.1: ключ IPV6 включался автоматически',
+        '# Перенос сохранённого параметра IPV6 в IPV6_EGRESS.')
+    # HYTR has a standalone, ownership-aware uninstaller.
+    s, removed = re.subn(r"(?ms)^srv_uninstall\(\) \{\n.*?^\}\n\n", "", s)
+    if removed != 1:
+        raise RuntimeError("Shared server uninstaller changed")
     # Scope the sing-box policy positively: kernel sockets can lack a skuid,
     # so a negative UID comparison followed by unconditional rejects is unsafe.
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
@@ -36,9 +44,7 @@ def main():
   conf_load
   if hytr_is_link; then link_oif='oifname "wg-hytr" '; fi''')
     rep('  if [[ -n $dns ]]; then\n    a+="meta skuid ttclient', '  if [[ -n $dns ]] && ! hytr_is_link; then\n    a+="meta skuid ttclient')
-    rep('  local key=${TT_KEY:-} address=${TT_HOST:-} user=${TT_USER:-} pass=${TT_PASS:-} proto=${TT_PROTO:-} p=${TT_PORT:-443}', '  local key=${TT_KEY:-} address=${TT_HOST:-} user=${TT_USER:-} pass=${TT_PASS:-} proto=${TT_PROTO:-$(cf LINK_TT_PORT 443)}')
-    # Correctly preserve both variables: proto and port.
-    rep('proto=${TT_PROTO:-$(cf LINK_TT_PORT 443)}','proto=${TT_PROTO:-} p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
+    rep('p=${TT_PORT:-443}', 'p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
     rep('address=; p=443; continue;', 'address=; p=$(cf LINK_TT_PORT 443); continue;')
     rep('address=; user=; pass=; proto=; p=443', 'address=; user=; pass=; proto=; p=$(cf LINK_TT_PORT 443)')
     rep('  srv_select_port\n  srv_preflight_ports','''  if hytr_is_link; then
@@ -175,21 +181,55 @@ User=ttclient''')
     # gw_apply already validates the generated sing-box configuration and rolls back on failure.
     # Optional outer IPv6 only; the application and all existing IPv4 routes remain unchanged.
     rep("      iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}')", "      iface=${HYTR_FW_IF:-}; if [[ -z $iface ]]; then iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); fi")
-    rep("        port, hop = str(hy_port(c)), hy_hop(c)", "        listen=c.get(\"HY_LISTEN\",\"0.0.0.0\")\n        if listen!=\"0.0.0.0\":\n            a=ipaddress.IPv6Address(listen)\n            if not a.is_global or a not in ipaddress.IPv6Network(\"2000::/3\") or a.scope_id is not None: die(\"некорректный IPv6 шлюза\")\n            host=\"[\"+str(a)+\"]\"\n        port, hop = str(hy_port(c)), hy_hop(c)")
-    rep("\"tag\":\"hy2-in\",\"listen\":\"0.0.0.0\",\"listen_port\":hy_port(c)", "\"tag\":\"hy2-in\",\"listen\":c.get(\"HY_LISTEN\",\"0.0.0.0\"),\"listen_port\":hy_port(c)")
-    rep("  local dns uid hop port table=''", "  local dns uid hop port table='' listen\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if [[ $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned \"$listen\" || { err \"Недоступен IPv6 входа\"; return 1; }; fi")
-    rep("  # Всё применяется одной транзакцией; при выключенном port hopping таблицы hytr_hop не остаётся.", "  if [[ -n $hop && $listen != 0.0.0.0 ]]; then\n    table=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" ip6 daddr $listen udp dport $hop counter dnat to [$listen]:$port\n  }\n}\"\n  fi\n  # Всё применяется одной транзакцией; обе семьи очищаются при переключении.")
-    rep("delete table ip hytr_hop\n$table", "delete table ip hytr_hop\ntable ip6 hytr_hop\ndelete table ip6 hytr_hop\n$table")
-    rep("    nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"Port hopping не включился\"; return 1; }", "    if [[ $(cf HY_LISTEN 0.0.0.0) == 0.0.0.0 ]]; then\n      nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"Port hopping не включился\"; return 1; }\n    else\n      nft list table ip6 hytr_hop | grep -F \"dnat to [$(cf HY_LISTEN)]:$(cf HY_PORT)\" >/dev/null || { err \"IPv6 Port hopping не включился\"; return 1; }\n    fi")
+    rep("def hy_cmd(args):", "def hy_ingress_address(c):\n    value = c.get(\"HY_LISTEN\", \"0.0.0.0\")\n    if value in (\"0.0.0.0\", \"::\"):\n        return value\n    a = ipaddress.IPv6Address(value)\n    if not a.is_global or a.is_multicast or a not in ipaddress.IPv6Network(\"2000::/3\") or a.scope_id is not None:\n        die(\"некорректный IPv6 шлюза\")\n    return str(a)\n\ndef hy_profile_host(c, domain, family):\n    import socket\n    listen = hy_ingress_address(c)\n    if family == \"auto\":\n        return domain if listen in (\"0.0.0.0\", \"::\") else \"[\"+listen+\"]\"\n    if family not in (\"ipv4\", \"ipv6\"):\n        die(\"профиль: auto, ipv4 или ipv6\")\n    if family == \"ipv4\" and listen not in (\"0.0.0.0\", \"::\"):\n        die(\"IPv4 вход отключён\")\n    if family == \"ipv6\" and listen == \"0.0.0.0\":\n        die(\"IPv6 вход отключён\")\n    if family == \"ipv6\" and listen != \"::\":\n        return \"[\"+listen+\"]\"\n    af = socket.AF_INET if family == \"ipv4\" else socket.AF_INET6\n    try:\n        records = socket.getaddrinfo(domain, None, af, socket.SOCK_DGRAM)\n    except OSError:\n        die(\"нет DNS-записи для профиля \"+family)\n    ips = sorted({ipaddress.ip_address(r[4][0]) for r in records})\n    ips = [a for a in ips if a.is_global and not a.is_multicast and (a.version == 4 or (a.scope_id is None and a in ipaddress.IPv6Network(\"2000::/3\")))]\n    if not ips:\n        die(\"нет публичного адреса для профиля \"+family)\n    return str(ips[0]) if family == \"ipv4\" else \"[\"+str(ips[0])+\"]\"\n\ndef hy_cmd(args):")
+    rep("        port, hop = str(hy_port(c)), hy_hop(c)", "        family = args[2].lower() if len(args) > 2 else \"auto\"\n        if len(args) > 3: die(\"лишние параметры профиля\")\n        host = hy_profile_host(c, host, family)\n        port, hop = str(hy_port(c)), hy_hop(c)")
+    rep("quote(name,safe=\"\")))\n        return 0\n    else: die(\"неизвестная команда\")", "quote(name if family==\"auto\" else name+\"-\"+family,safe=\"\")))\n        return 0\n    else: die(\"неизвестная команда\")")
+    rep("\"tag\":\"hy2-in\",\"listen\":\"0.0.0.0\",\"listen_port\":hy_port(c)", "\"tag\":\"hy2-in\",\"listen\":hy_ingress_address(c),\"listen_port\":hy_port(c)")
+    rep("  local dns uid hop port table=''", "  local dns uid hop port table='' table6='' listen\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if [[ $listen != :: && $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned \"$listen\" || { err \"Недоступен IPv6 входа\"; return 1; }; fi")
+    rep("  # Всё применяется одной транзакцией; при выключенном port hopping таблицы hytr_hop не остаётся.", "  if [[ -n $hop && $listen != 0.0.0.0 ]]; then\n    if [[ $listen == :: ]]; then\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" fib daddr type local udp dport $hop counter redirect to :$port\n  }\n}\"\n    else\n      table=''\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" ip6 daddr $listen udp dport $hop counter dnat to [$listen]:$port\n  }\n}\"\n    fi\n  fi\n  # Обе семьи обновляются одной транзакцией; чужие таблицы не затрагиваются.")
+    rep("delete table ip hytr_hop\n$table", "delete table ip hytr_hop\ntable ip6 hytr_hop\ndelete table ip6 hytr_hop\n$table\n$table6")
+    rep("    nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"Port hopping не включился\"; return 1; }", "    local listen\n    listen=$(cf HY_LISTEN 0.0.0.0)\n    if [[ $listen == 0.0.0.0 || $listen == :: ]]; then\n      nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"IPv4 Port hopping не включился\"; return 1; }\n    fi\n    if [[ $listen == :: ]]; then\n      nft list table ip6 hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"IPv6 Port hopping не включился\"; return 1; }\n    elif [[ $listen != 0.0.0.0 ]]; then\n      nft list table ip6 hytr_hop | grep -F \"dnat to [$listen]:$(cf HY_PORT)\" >/dev/null || { err \"IPv6 Port hopping не включился\"; return 1; }\n    fi")
     rep("local host port mode names='' cert key cmode=external hop tp_source='' existing=0", "local host port mode names='' cert key cmode=external hop tp_source='' existing=0 listen")
-    rep("  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"", "  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if (( ! existing )); then\n    listen=$(hytr_pick_ingress_address \"$listen\") || die \"IPv6 входа не готов\"\n  elif [[ $listen != 0.0.0.0 ]]; then\n    hytr_ipv6_routed \"$listen\" || die \"Сохранённый IPv6 входа недоступен\"\n  fi\n  if [[ $listen != 0.0.0.0 ]]; then note \"Вход: IPv6 $listen; TLS SNI остаётся $host\"; fi")
+    rep("  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"", "  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if (( ! existing )); then\n    listen=$(hytr_pick_ingress_address \"$listen\") || die \"IPv6 входа не готов\"\n  elif [[ $listen == :: ]]; then\n    hytr_ipv6_source >/dev/null || die \"IPv6 входа недоступен\"\n  elif [[ $listen != 0.0.0.0 ]]; then\n    hytr_ipv6_routed \"$listen\" || die \"Сохранённый IPv6 входа недоступен\"\n  fi\n  if [[ $listen == :: ]]; then note \"Вход: Dual Stack; TLS SNI $host\"; elif [[ $listen != 0.0.0.0 ]]; then note \"Вход: IPv6 $listen; TLS SNI остаётся $host\"; fi")
     rep("conf_set ROLE gateway HY_HOST \"$host\" HY_PORT \"$port\" HY_MODE \"$mode\"", "conf_set ROLE gateway HY_HOST \"$host\" HY_PORT \"$port\" HY_MODE \"$mode\" HY_LISTEN \"$listen\"")
-    rep("  fw_open \"$port/udp\" || { systemctl stop sing-box; die \"Не удалось открыть UDP/$port\"; }", "  hytr_open_ingress \"$port/udp\" || { systemctl stop sing-box; die \"Не удалось открыть UDP/$port\"; }")
+    rep("  if ! gw_apply; then\n    if [[ -n $install_backup ]]; then", "  if ! hytr_ingress_apply; then\n    if [[ -n $install_backup ]]; then")
+    rep("  fw_open \"$port/udp\" || { systemctl stop sing-box; die \"Не удалось открыть UDP/$port\"; }", "")
     rep("&& gw_apply && fw_open \"$(cf HY_PORT)/udp\" && systemctl enable", "&& gw_apply && hytr_open_ingress \"$(cf HY_PORT)/udp\" && systemctl enable")
     rep("nft delete table ip hytr_hop 2>/dev/null || true; } && fw_close", "nft delete table ip hytr_hop 2>/dev/null || true; nft delete table ip6 hytr_hop 2>/dev/null || true; } && fw_close")
     rep("  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"", "  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"\n  kv \"Адрес входа\" \"$(cf HY_LISTEN 0.0.0.0)\"")
     rep("    install) hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"", "    install) hytr_ipv6_report\n      hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"")
+    rep("hy_links() { # в stdout только ссылки, пояснения — в stderr\n  local uri alt\n  uri=$(py hy uri \"$1\") || return 1\n  printf '%s\\n' \"$uri\"\n  [[ -n $(cf HY_HOP) ]] || return 0\n  alt=$(py hy uri-ports \"$1\") || return 1\n  note \"Выше — ссылка с параметром mport: приложение без его поддержки подключится на основной порт без прыжков.\" >&2\n  note \"Ниже — для официального клиента Hysteria (диапазон на месте порта):\" >&2\n  printf '%s\\n' \"$alt\"\n}", "hy_links() { # в stdout только ссылки, пояснения — в stderr\n  local uri alt family=${2:-auto} f\n  if [[ $family == all ]]; then\n    hy_links \"$1\" auto || return 1\n    for f in ipv4 ipv6; do\n      if ! hy_links \"$1\" \"$f\"; then warn \"Профиль $f недоступен: проверьте DNS\" >&2; fi\n    done\n    return 0\n  fi\n  uri=$(py hy uri \"$1\" \"$family\") || return 1\n  if [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then note \"Профиль: $family\" >&2; fi\n  printf '%s\\n' \"$uri\"\n  [[ -n $(cf HY_HOP) ]] || return 0\n  alt=$(py hy uri-ports \"$1\" \"$family\") || return 1\n  note \"Выше — ссылка с параметром mport; ниже — для официального клиента Hysteria:\" >&2\n  printf '%s\\n' \"$alt\"\n}")
+    rep("  hy_links \"$1\" || return 1", "  if [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then hy_links \"$1\" all || return 1; else hy_links \"$1\" || return 1; fi")
+    rep("    show) need_role gateway; hy_links \"$r\" ;;", "    show) need_role gateway; if [[ -n ${3:-} ]]; then hy_links \"$r\" \"$3\"; elif [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then hy_links \"$r\" all; else hy_links \"$r\"; fi ;;")
+    rep("    qr) need_role gateway; local uri; uri=$(py hy uri \"$r\")", "    qr) need_role gateway; local uri; uri=$(py hy uri \"$r\" \"${3:-auto}\")")
+    rep("           udp auto|tunnel|block | disable | enable | renew", "           udp auto|tunnel|block | disable | enable | renew\n           ingress [status|ipv4|ipv6|dual] [IPv6]\n           show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]")
+    rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
+    rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
     s=apply_traefik_overlay(s)
+    rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit "${1:-}")\nExecStartPre=+$BIN tune-tcp\n')
+    rep('  srv_unit >"$s/trusttunnel.service"',
+        '  hytr_egress_stage "$s" || return 1\n  srv_unit "$s" >"$s/trusttunnel.service"')
+    rep('vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel',
+        '''egress.nft|$ETC/egress.nft|600|root:root|restart:trusttunnel
+$([[ ! -f $s/egress-resolv.conf ]] || printf '%s\\n' \
+  "egress-resolv.conf|$ETC/egress-resolv.conf|644|root:root|restart:trusttunnel" \
+  "egress-nsswitch.conf|$ETC/egress-nsswitch.conf|644|root:root|restart:trusttunnel")
+vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
+    rep('  card "Проверьте настройки"\n  kv "Сервер"',
+        '  hytr_egress_select HYTR_EGRESS_IP || die "Не удалось получить список выходных IP"\n  card "Проверьте настройки"\n  kv "Выход пользователей" "${HYTR_EGRESS_IP:-основной IP-адрес}"\n  kv "Сервер"')
+    rep('    IPV6_EGRESS "$(cf IPV6_EGRESS 0)"',
+        '    IPV6_EGRESS "$(cf IPV6_EGRESS 0)" EGRESS_IP "$HYTR_EGRESS_IP" || die "Не удалось сохранить параметры сервера"')
+    rep('    head = [\n        \'listen_address', '    egress_ip = c.get("EGRESS_IP")\n    ipv6_egress = ":" in egress_ip if egress_ip else c.get("IPV6_EGRESS") == "1"\n    head = [\n        \'listen_address')
+    rep('("true" if c.get("IPV6_EGRESS") == "1" else "false")', '("true" if ipv6_egress else "false")')
+    rep('    settings) need_role server; srv_settings_menu ;;',
+        '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
+    rep('  server: add NAME | del NAME | users | key NAME | link NAME',
+        '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
+    rep('# Настройки tt. Меняйте командами hytr', '# Настройки HYTR. Меняйте командами hytr')
+    rep('    for net in DEFAULT_DENY + read_cidrs(DENY_LIST):', '    for net in DEFAULT_DENY:')
+    rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
+        '# Создано HYTR. Правила входящих подключений TrustTunnel.')
+    rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')

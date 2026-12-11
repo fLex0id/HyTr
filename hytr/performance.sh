@@ -213,7 +213,11 @@ hytr_network_menu() {
     mi 2 "Состояние публичного ping"
     mi 3 "Ограничить публичный ping"
     mi 4 "Снять ограничение публичного ping"
-    if [[ $(role) == server ]]; then mi 5 "BBR (перезапуск TrustTunnel)"; mi 6 "Исходный алгоритм TCP (перезапуск)"; fi
+    if [[ $(role) == server ]]; then
+      mi 5 "BBR (перезапуск TrustTunnel)"
+      mi 6 "Исходный алгоритм TCP (перезапуск)"
+      mi 7 "IP для выхода пользователей" "$(cf EGRESS_IP 'основной IP')"
+    fi
     mi 0 "Назад"; mpick c
     case $c in
       0|q|Q|"") return 0;;
@@ -222,6 +226,7 @@ hytr_network_menu() {
       4) "$BIN" ping on;;
       5) [[ $(role) == server ]] && yesno "Перезапустить TrustTunnel с BBR?" n && "$BIN" tcp bbr;;
       6) [[ $(role) == server ]] && yesno "Вернуть системный алгоритм и перезапустить TrustTunnel?" n && "$BIN" tcp system;;
+      7) [[ $(role) == server ]] && "$BIN" egress menu;;
       *) warn "Неизвестный пункт";;
     esac
     pause

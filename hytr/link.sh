@@ -26,30 +26,45 @@ hytr_ipv6_fw_open() {
     grep -Eq '^IPV6=yes[[:space:]]*$' /etc/default/ufw || { err "UFW не поддерживает IPv6 в текущих настройках; включите вручную"; return 1; }
     status=$(LC_ALL=C ufw status) || return 1
     if grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" <<<"$status"; then return 0; fi
-    if grep -Eq "^$p[[:space:]]+ALLOW" <<<"$status"; then
-      err "UFW: порт уже разрешён только для IPv4. Добавьте разрешение IPv6 вручную"; return 1
+    [[ $p =~ ^[0-9]{1,5}/(tcp|udp)$ ]] || return 1
+    ufw allow in from ::/0 to any port "${p%/*}" proto "${p#*/}" comment "hytr-${p//\//-}" >>"$LOG" 2>&1 || return 1
+    if ! grep -Fxq "ufw - $p" "$FW_LEDGER" 2>/dev/null; then
+      printf 'ufw - %s\n' "$p" >>"$FW_LEDGER" || return 1
     fi
-  fi
-  HYTR_FW_IF="$dev" fw_open "$p" || return 1
-  if [[ $kind == ufw ]]; then
     LC_ALL=C ufw status | grep -Eq "^$p[[:space:]]+\\(v6\\)[[:space:]]+ALLOW" || { err "UFW: разрешение IPv6 не подтверждено"; return 1; }
+  else
+    HYTR_FW_IF="$dev" fw_open "$p" || return 1
   fi
   return 0
 }
 hytr_open_ingress() {
   local addr
   addr=$(cf HY_LISTEN 0.0.0.0)
-  if [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
+  if [[ $addr == :: ]]; then
+    local a
+    a=$(hytr_ipv6_source) || return 1
+    hytr_ipv4_ready || return 1
+    hytr_ipv6_fw_open "$a" "$1" && fw_open "$@"
+  elif [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
 }
+hytr_ipv4_ready() { ip -4 route get 1.1.1.1 >/dev/null 2>&1; }
 hytr_pick_ingress_address() {
   local selected=$1 family= default=ipv4 a selected6=
+  if [[ $selected == :: ]]; then
+    hytr_ipv6_source >/dev/null && hytr_ipv4_ready || return 1
+    printf '%s\n' ::; return
+  fi
   if [[ $selected != 0.0.0.0 ]]; then
     hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
     printf '%s\n' "$selected"; return
   fi
   # The interactive chooser writes to stderr; stdout contains the address only.
   if a=$(hytr_ipv6_source); then
-    choose family "Семейство IP клиентского входа" "$default" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
+    if ! hytr_ipv4_ready; then printf '%s\n' "$a"; return; fi
+    choose family "Семейство IP клиентского входа" "dual" "dual|Dual Stack|IPv4 и IPv6 одновременно" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
+    if [[ $family == dual ]]; then
+      printf '%s\n' ::; return
+    fi
     if [[ $family == ipv6 ]]; then
       ask selected6 "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed >&2
       hytr_ipv6_routed "$selected6" || return 1
@@ -58,8 +73,39 @@ hytr_pick_ingress_address() {
   fi
   printf '%s\n' 0.0.0.0
 }
-hytr_is_link() { [[ $(cf LINK_MODE) == direct-hy2 || $(cf LINK_MODE) == reverse-hy2 ]]; }
-hytr_link_get() { python3 -c 'import json,sys; print(json.load(open("/etc/hytr-link/meta.json"))[sys.argv[1]])' "$1"; }
+# Change only the client-facing listener; never modify the pairing or credentials.
+hytr_ingress_apply() {
+  hytr_open_ingress "$(cf HY_PORT)/udp" && gw_apply
+}
+hytr_ingress_cmd() {
+  local mode=${1:-status} selected=${2:-} old
+  old=$(cf HY_LISTEN 0.0.0.0)
+  case $mode in
+    status) case $old in 0.0.0.0) echo ipv4;; ::) echo dual;; *) printf 'ipv6 %s\n' "$old";; esac; return ;;
+    ipv4) hytr_ipv4_ready || { err "Нет IPv4-маршрута"; return 1; }; selected=0.0.0.0 ;;
+    dual) hytr_ipv4_ready && hytr_ipv6_source >/dev/null || { err "Для Dual Stack нужны IPv4 и глобальный IPv6"; return 1; }; selected=:: ;;
+    ipv6) [[ -n $selected ]] || selected=$(hytr_ipv6_source) || return 1
+      hytr_ipv6_routed "$selected" || { err "IPv6 адрес или маршрут недоступен"; return 1; }
+      selected=$(python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$selected") || return 1 ;;
+    *) err "ingress status|ipv4|ipv6 [ADDRESS]|dual"; return 1 ;;
+  esac
+  [[ $selected != "$old" ]] || return 0
+  HY_TUNNEL_OPTIONAL=1
+  settings_transaction hytr_ingress_apply HY_LISTEN "$selected" || return 1
+  ok "Семейство входа обновлено; ключи и межсерверная конфигурация сохранены"
+  note "Проверьте A/AAAA и UDP у провайдера; обновите клиентские профили: hytr show ИМЯ"
+}
+hytr_ingress_menu() {
+  local mode= current
+  current=$(hytr_ingress_cmd status)
+  current=${current%% *}
+  choose mode "Семейство IP клиентского входа" "$current" "dual|Dual Stack|" "ipv4|IPv4 only|" "ipv6|IPv6 only|"
+  "$BIN" ingress "$mode"
+}
+hytr_is_link() { case ${CFG[LINK_MODE]:-} in direct-hy2|reverse-hy2) return 0;; *) return 1;; esac; }
+hytr_link_get() {
+  python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); print(*(data[key] for key in sys.argv[2:]))' "$HYTR_LINK/meta.json" "$@"
+}
 hytr_link_check() { [[ -s $HYTR_LINK/meta.json ]] && systemctl is-active --quiet wg-quick@wg-hytr && systemctl is-active --quiet hytr-transport && nft list table inet hytr_link >/dev/null; }
 hytr_link_binary() {
   local a url tmp h actual
@@ -126,17 +172,16 @@ hytr_overlay_firewall() {
   esac
 }
 hytr_link_apply() {
-  local listener r port tt_port action nftbin outer_ip
-  [[ $(hytr_link_get schema) == 2 ]] || return 1
-  listener=$(hytr_link_get listener) && r=$(hytr_link_get role) && port=$(hytr_link_get port) && tt_port=$(hytr_link_get tt_port) || return 1
-  [[ $listener == True || $listener == False ]] || return 1
-  outer_ip=$(hytr_link_get ip) || return 1
+  local meta schema listener r port tt_port action nftbin outer_ip
+  meta=$(hytr_link_get schema listener role port tt_port ip) || return 1
+  read -r schema listener r port tt_port outer_ip <<<"$meta"
+  [[ $schema == 2 && ( $listener == True || $listener == False ) ]] || return 1
   if [[ $outer_ip == *:* ]]; then
     if [[ $listener == True ]]; then hytr_ipv6_assigned "$outer_ip" || { err "IPv6 слушателя недоступен"; return 1; }
     else hytr_ipv6_source "$outer_ip" >/dev/null || { err "Нет IPv6-маршрута к слушателю"; return 1; }; fi
   fi
   [[ $r == "$(role)" && $tt_port == "$(cf LINK_TT_PORT)" ]] || return 1
-  [[ $port =~ ^[0-9]{4,5}$ ]] || return 1
+  hytr_outer_port "$port" || return 1
   # Refuse to install a guard over an existing unrelated listener.
   if [[ $r == server ]]; then
     local protocol users
@@ -185,6 +230,7 @@ After=network-online.target wg-quick@wg-hytr.service hytr-link-guard.service
 [Service]
 User=hytr-link
 Group=hytr-link
+$(if [[ $listener == True ]] && (( 10#$port < 1024 )); then echo 'AmbientCapabilities=CAP_NET_BIND_SERVICE'; fi)
 Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1
 ExecStartPre=+$BIN tune-udp
 ExecStart=/usr/local/bin/hytr-hysteria $action -c $HYTR_LINK/hysteria.json
@@ -203,7 +249,12 @@ EOF
     grep -vF 'iifname != { "lo", "wg-hytr" }' "$HYTR_LINK/guard.nft" >"$active_guard" || { rm -f "$active_guard"; return 1; }
   else cp "$HYTR_LINK/guard.nft" "$active_guard" || { rm -f "$active_guard"; return 1; }; fi
   "$nftbin" -c -f "$active_guard" && mv -f "$active_guard" "$HYTR_LINK/guard-active.nft" || { rm -f "$active_guard"; return 1; }
-  systemctl daemon-reload && systemctl enable --now hytr-link-guard.service && systemctl restart hytr-link-guard.service || return 1
+  systemctl daemon-reload && systemctl enable hytr-link-guard.service || return 1
+  if systemctl is-active --quiet hytr-link-guard.service; then
+    "$nftbin" -f "$HYTR_LINK/guard-active.nft" || return 1
+  else
+    systemctl start hytr-link-guard.service || return 1
+  fi
   systemctl enable --now wg-quick@wg-hytr.service || return 1
   if [[ $listener == True ]]; then
     if [[ $outer_ip == *:* ]]; then hytr_ipv6_fw_open "$outer_ip" "$port/udp" || return 1
@@ -225,11 +276,13 @@ hytr_code() {
 hytr_link_status() {
   section "Межсерверный транспорт" "$(cf LINK_MODE direct-tt) · $(role)"
   if ! hytr_is_link; then kv "TrustTunnel" "$(if [[ $(role) == server ]]; then dot_state trusttunnel; else dot_state trusttunnel-client; fi)"; return; fi
-  kv "Обфускация" "$(hytr_link_get obfs)"
+  local meta outer_ip port obfs
+  meta=$(hytr_link_get obfs ip port) || return 1
+  read -r obfs outer_ip port <<<"$meta"
+  kv "Обфускация" "$obfs"
   kv "MTU" "$(cat /sys/class/net/wg-hytr/mtu 2>/dev/null || echo недоступен)"
-  local outer_ip; outer_ip=$(hytr_link_get ip) || return 1
-  if [[ $outer_ip == *:* ]]; then kv "Внешний UDP / IPv6" "[$outer_ip]:$(hytr_link_get port)"
-  else kv "Внешний UDP / IPv4" "$outer_ip:$(hytr_link_get port)"; fi
+  if [[ $outer_ip == *:* ]]; then kv "Внешний UDP / IPv6" "[$outer_ip]:$port"
+  else kv "Внешний UDP / IPv4" "$outer_ip:$port"; fi
   kv "TrustTunnel" "10.77.0.2:$(cf LINK_TT_PORT)"
   if [[ $(role) == server ]]; then kv "Публичный TrustTunnel" "$(onoff "$(cf LINK_PUBLIC_TT 0)")"; fi
   local u
@@ -363,7 +416,7 @@ hytr_client_prepare() {
 }
 
 hytr_link_prepare() {
-  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r family= a HYTR_LINK_PREPARED=0
+  local action=$1 mode= obfs= ip= outer_port= tt_port= code= r family= a meta HYTR_LINK_PREPARED=0
   [[ $EUID == 0 ]] || die "Нужны права root"
   hytr_install_start
   [[ ! -e $CONF && ! -e $HYTR_LINK && ! -e /etc/rp && ! -e /usr/local/sbin/rp && ! -e /usr/local/sbin/hytr && ! -e /usr/local/sbin/hyt && ! -e /usr/local/sbin/tt && ! -e /usr/local/sbin/tt-hy2 && ! -e /usr/local/sbin/tt-ovpn && ! -e /etc/sing-box/config.json && ! -e $TT_DIR && ! -e $TTC_DIR ]] || die "Требуется чистый VPS (Teleport допускается)"
@@ -400,8 +453,11 @@ hytr_link_prepare() {
       ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
       hytr_ipv6_routed "$ip" || die "IPv6-адрес или маршрут недоступен"
     else ask ip "Публичный IPv4 этого VPS" "$(public_ip)" '^[0-9.]+$' "IPv4"; fi
-    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port)" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
+    ask outer_port "UDP-порт межсерверного транспорта" "$(hytr_default_outer_port "$mode")" "" "443 или 1024-65535, кроме внутренних портов HYTR" hytr_outer_port
     outer_port=$((10#$outer_port))
+    if [[ $outer_port == 443 && -f /var/lib/tp-gateway/managed ]]; then
+      note "Traefik: TCP/443; межсерверный транспорт: UDP/443. Пользовательский вход использует другой свободный UDP-порт."
+    fi
     ask tt_port "Порт TrustTunnel на VPS-2 (TCP + UDP)" 8443 "" "Свободный порт, кроме 22/80/443/8008/1987/51820/51821 и порта транспорта" hytr_inner_port
     tt_port=$((10#$tt_port))
   fi
@@ -416,7 +472,8 @@ hytr_link_prepare() {
   else
     python3 -c "$(hytr_link_python)" listen "$mode" "$obfs" "$ip" "$outer_port" "$tt_port" || die "Не удалось создать конфигурацию"
   fi
-  r=$(hytr_link_get role) && mode=$(hytr_link_get mode) && tt_port=$(hytr_link_get tt_port) || die "Метаданные"
+  meta=$(hytr_link_get role mode tt_port) || die "Метаданные"
+  read -r r mode tt_port <<<"$meta"
   if [[ $action == join ]]; then
     hytr_install_intro "$mode" "$(if [[ $r == server ]]; then echo "VPS-2 — второй сервер"; else echo "VPS-1 — второй сервер"; fi)"
     HYTR_INTRO_SHOWN=1
@@ -431,17 +488,31 @@ hytr_link_prepare() {
   if [[ $action != join ]]; then hytr_code; note "На втором VPS выберите пункт 4 или выполните bash hytr.sh join"; fi
   exec 8>&-
   if [[ $r == server || $action == join ]]; then
-    hytr_original_main install "$r"
+    hytr_manage install "$r"
   else
     hytr_install_memo pairing
   fi
 }
 main() {
   local c cmd=${1:-}
-  case $cmd in version|--version|help|--help|-h) hytr_original_main "$@"; return;; esac
+  case $cmd in version|--version|help|--help|-h) hytr_manage "$@"; return;; esac
   conf_load
   if [[ $(cf EDITION) == hytr ]]; then
+    if [[ $cmd == egress-load ]]; then
+      [[ $EUID == 0 && $(role) == server ]] || return 1
+      hytr_egress_load "${2:-}"; return
+    fi
     if hytr_is_link && [[ $(cf LINK_SCHEMA) != 2 ]]; then die "Старая alpha.1 несовместима с новой схемой; требуется чистая установка обоих VPS."; fi
+    if [[ $cmd == ingress ]]; then
+      [[ $EUID == 0 && $(role) == gateway ]] || die "Нужны root и роль шлюза"
+      exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
+      conf_load
+      if [[ ${2:-status} != status ]]; then
+        systemctl is-active --quiet sing-box || die "Сначала hytr enable"
+        py_install || return 1
+      fi
+      hytr_ingress_cmd "${2:-status}" "${3:-}"; return
+    fi
     if [[ $cmd == perf ]]; then
       [[ $EUID == 0 ]] || die "Нужны права root"
       hytr_perf; return
@@ -477,7 +548,7 @@ main() {
       if [[ $(cf HYTR_UDP_TUNE 1) == 0 ]]; then note "Автоматическая настройка UDP отключена"; return 0; fi
       hytr_udp_buffers; return
     fi
-    hytr_original_main "$@"; return
+    hytr_manage "$@"; return
   fi
   if [[ -e $CONF || -e /usr/local/sbin/hyt || -e /etc/rp || -e /usr/local/sbin/rp || -e $HYTR_LINK ]]; then die "Обнаружена существующая установка. HYTR требует отдельный VPS."; fi
   if [[ $cmd == join ]]; then
@@ -490,13 +561,13 @@ main() {
       hytr_initial_menu
       mpick c
       case $c in
-        1|"") hytr_original_main install;;
+        1|"") hytr_manage install;;
         2) hytr_link_prepare reverse-hy2;;
         3) hytr_link_prepare direct-hy2;;
         4) hytr_link_prepare join;;
         0|q|Q) return 0;;
         *) err "Invalid choice"; return 1;;
       esac
-    else hytr_original_main "$@"; fi
-  else hytr_original_main "$@"; fi
+    else hytr_manage "$@"; fi
+  else hytr_manage "$@"; fi
 }

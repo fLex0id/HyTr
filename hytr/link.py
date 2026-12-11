@@ -20,14 +20,14 @@ def socket_address(ip,port):
 # Read-only checks; never turn IPv6 on, change interfaces or install routes.
 PROBE6="2606:4700:4700::1111"
 def ip_json(*args):
-    return json.loads(subprocess.check_output(["ip","-j","-6",*args],stderr=subprocess.DEVNULL,text=True,timeout=4))
+    return json.loads(subprocess.check_output(["ip","-j",*args],stderr=subprocess.DEVNULL,text=True,timeout=4))
 
 def local6(value):
     a=address(value)
     if a.version!=6: raise ValueError("Expected IPv6")
     if pathlib.Path("/proc/sys/net/ipv6/conf/all/disable_ipv6").read_text().strip()!="0":
         raise ValueError("IPv6 disabled")
-    for iface in ip_json("address","show","scope","global"):
+    for iface in ip_json("-6","address","show","scope","global"):
         if "UP" not in iface.get("flags",[]): continue
         for item in iface.get("addr_info",[]):
             if item.get("family")!="inet6" or item.get("scope")!="global": continue
@@ -55,6 +55,48 @@ def route6_from(value):
     routes=ip_json("route","get",PROBE6,"from",str(a))
     if len(routes)!=1 or routes[0].get("dev")!=dev: raise ValueError("No IPv6 route from selected address")
     return dev
+
+def egress_addresses(admin):
+    probes = {4: "1.1.1.1", 6: PROBE6}
+
+    def route(target, *args):
+        try:
+            return ip_json("route", "get", target, *args)[0]
+        except (IndexError, subprocess.CalledProcessError):
+            return {}
+
+    defaults = {family: route(probe) for family, probe in probes.items()}
+    reserved = {admin, *(r.get("prefsrc") or r.get("src") for r in defaults.values())}
+    if (D / "meta.json").is_file():
+        link = json.loads((D / "meta.json").read_text())
+        if link["listener"]:
+            reserved.add(link["ip"])
+        else:
+            peer_route = route(link["ip"])
+            reserved.add(peer_route.get("prefsrc") or peer_route.get("src"))
+
+    for iface in ip_json("address", "show", "up"):
+        if iface["ifname"] in ("lo", "wg-hytr"):
+            continue
+        for item in iface.get("addr_info", []):
+            if item.get("scope") != "global":
+                continue
+            addr = ipaddress.ip_address(item["local"])
+            if str(addr) in reserved or addr.is_multicast or addr.is_unspecified:
+                continue
+            if item.get("preferred_life_time") == 0 or any(
+                item.get(flag) or flag in item.get("flags", [])
+                for flag in ("tentative", "dadfailed", "deprecated", "temporary")
+            ):
+                continue
+            # SNAT occurs after routing. A source-specific uplink needs its own
+            # policy and cannot be selected by this rule.
+            default = defaults[addr.version]
+            specific = route(probes[addr.version], "from", str(addr))
+            if default.get("dev") and all(
+                default.get(key) == specific.get(key) for key in ("dev", "gateway")
+            ):
+                print(addr)
 
 def encode(mode, obfs, ip, port, seed, pin, tt_port=8443):
     if mode not in ("direct-hy2","reverse-hy2") or obfs not in ("none","salamander","gecko"):
@@ -140,6 +182,7 @@ def main():
     if action=="source6": print(source6(sys.argv[2] if len(sys.argv)>2 else PROBE6));return
     if action=="local6": print(local6(sys.argv[2]));return
     if action=="route6-from": print(route6_from(sys.argv[2]));return
+    if action=="egress-addresses": egress_addresses(sys.argv[2]);return
     if action=="inspect-ip": print(decode(sys.stdin.read().strip())[2]);return
     if action=="inspect":
         v=decode(sys.stdin.read().strip())

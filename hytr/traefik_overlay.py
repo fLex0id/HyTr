@@ -6,6 +6,11 @@ def apply(s):
             raise RuntimeError("HYTR Traefik overlay mismatch: "+old[:100])
         s = s.replace(old, new, 1)
     rep('SB_PINNED=v1.14.6', 'SB_PINNED=v1.14.8')
+    rep('  case $v:$a in\n    1.14.6:amd64)',
+        '''  case $v:$a in
+    1.14.8:amd64) digest=6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7 ;;
+    1.14.8:arm64) digest=26f6c5b2d0b5aa6d7397e55dfe594bdcd4cdb2a40e196bbe01c2acacd111fd70 ;;
+    1.14.6:amd64)''')
     # UDP/443 is independent of Traefik's TCP/443.
     rep('v_port "$1" && (( 10#$1 != 443 ))', 'v_port "$1"')
     rep('if p == 443 or not 1 <= p <= 65535: raise ValueError()', 'if not 1 <= p <= 65535: raise ValueError()')
@@ -16,21 +21,24 @@ def apply(s):
         'ask port "UDP-порт Hysteria2" "$(cf HY_PORT "$(hytr_default_ingress_port)")" "" "Свободный UDP-порт, TCP/443 не затрагивается" hy_valid_port')
     rep('ok "Hysteria2 $host:$port/UDP · $mode; 443 не изменялся"', 'ok "Hysteria2 $host:$port/UDP · $mode; TCP/443 не изменялся"')
     rep('default_port=$(cf PORT 443)', 'default_port=$(cf PORT "$(hytr_default_tt_port)")')
+    rep('  srv_questions\n  srv_preflight_ports', '  hytr_traefik_tt_port_check "$PORT" || die "Конфликт с TP"\n  srv_questions\n  srv_preflight_ports')
     rep('TrustTunnel слушает выбранный порт TCP и UDP. По умолчанию 443.', 'TrustTunnel слушает TCP и UDP. По умолчанию 443, при занятом порте — 8443.')
     # Add an explicit certificate source to the existing rollback-aware certificate flow.
     rep('local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}', 
-        'local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}\n  local -a traefik_option=()')
+        'local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}\n  local -a traefik_option=() teleport_option=("teleport|Teleport ACME|использовать сертификат Teleport и автоматически обновлять копию")')
     rep('if [[ -z $(cf HY_CERT_MODE) && -f $source ]]; then default=teleport; fi',
         '''if [[ -z $(cf HY_CERT_MODE) && -f $source ]]; then default=teleport; fi
   if hytr_traefik_available; then
-    traefik_option=("traefik|Traefik ACME (TP 2.3.0)|автоматический выпуск через TCP/443 и обновление PEM")
-    [[ -n $(cf HY_CERT_MODE) ]] || default=traefik
+    traefik_option=("traefik|Traefik ACME|готовый сертификат или выпуск через TCP/443; автоматическое обновление PEM")
+    if [[ -z $chosen && ( -z $(cf HY_CERT_MODE) || $default == teleport ) ]]; then default=traefik; fi
+    if [[ $chosen != teleport ]]; then teleport_option=(); fi
   elif [[ $chosen == traefik || $default == traefik ]]; then
     err "Traefik недоступен; действующий источник не изменён"; return 1
   fi''')
     rep('$chosen != external && $chosen != certbot', '$chosen != external && $chosen != certbot && $chosen != traefik')
     rep('HY_CERT_MODE: teleport, external или certbot', 'HY_CERT_MODE: traefik, teleport, external или certbot')
-    rep('choose chosen "Источник TLS-сертификата" "$default" \\\n    "teleport|', 'choose chosen "Источник TLS-сертификата" "$default" "${traefik_option[@]}" \\\n    "teleport|')
+    rep('choose chosen "Источник TLS-сертификата" "$default" \\\n    "teleport|', 'choose chosen "Источник TLS-сертификата" "$default" "${traefik_option[@]}" "${teleport_option[@]}" \\\n    "teleport|')
+    rep("    \"teleport|Teleport ACME|использовать сертификат Teleport и автоматически обновлять копию\" \\\n", '')
     rep('  case $cmode in\n    teleport)', '''  case $cmode in
     traefik)
       stage=$(hytr_traefik_cert hytr-ingress "$h") || return 1
@@ -52,7 +60,7 @@ def apply(s):
         raise RuntimeError("HYTR Traefik overlay mismatch: cert renewal branches")
     s=s.replace(old, '[[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external || $(cf CERT_CLIENT) == traefik ]]')
     rep('  hytr_server_exports || return 1', '''  if [[ $(cf CERT_CLIENT) == traefik ]]; then
-    hytr_traefik_site "${DECOY_DOMAIN:-$DOMAIN}" || warn "Traefik: отдельный маршрут сайта не создан; сайт TrustTunnel сохранён"
+    hytr_traefik_site "${DECOY_DOMAIN:-$DOMAIN}" || { err "Traefik: не удалось зарегистрировать маршрут сайта"; return 1; }
   fi
   hytr_server_exports || return 1''')
     return s

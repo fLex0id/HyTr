@@ -51,7 +51,8 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False):
+def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False):
+    assert not (ingress6 and dual)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
         for n in (G,E):
@@ -69,7 +70,7 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False):
             go(n,"ip","link","set",iface,"up")
             go(n,"ip","route","add","default","via",peer)
         gw6,exit6="2606:4700:abcd::1","2606:4700:abcd::2"
-        if outer6 or ingress6:
+        if outer6 or ingress6 or dual:
             for n,iface,local,peer in ((G,"hytrg",gw6,exit6),(E,"hytre",exit6,gw6)):
                 go(n,"ip","-6","addr","add",local+"/64","dev",iface,"nodad")
                 go(n,"ip","-6","route","add","default","via",peer)
@@ -89,8 +90,11 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False):
         certificate(link.D/"cert.pem",link.D/"key.pem","hytr.local")
         for f in ("cert.pem","key.pem"):readable(link.D/f,"hytr-link")
         der=subprocess.check_output(["openssl","x509","-in",str(link.D/"cert.pem"),"-outform","DER"])
-        token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",4444,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
+        outer_port=443 if mode=="reverse-hy2" else 4444
+        token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",outer_port,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
         hy=d/"hysteria";shutil.copy2(bins/"hysteria",hy);hy.chmod(0o755)
+        # The installed listener receives this capability from systemd.
+        run("setcap","cap_net_bind_service+ep",str(hy))
         ttclient=d/"trusttunnel_client";shutil.copy2(bins/"trusttunnel_client-hytr",ttclient);ttclient.chmod(0o755)
         sb=d/"sing-box";shutil.copy2(bins/"sing-box",sb);sb.chmod(0o755)
         run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb))
@@ -146,7 +150,8 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False):
         gcert=gw/"cert.pem";gkey=gw/"key.pem";certificate(gcert,gkey,"gw.test")
         tt.ETC=str(gw);tt.CONF=str(gw/"tt.conf");tt.EP_FILE=str(gw/"endpoint.json");tt.PIN_FILE=str(gw/"endpoint.ip");tt.HY_USERS=str(gw/"hy-users.json")
         config=dict(EDITION="hytr",ROLE="gateway",LINK_MODE=mode,LINK_TT_PORT=str(TT_PORT),HY_HOST="gw.test",HY_PORT=str(INGRESS),HY_MODE=ingress,HY_CERT=str(gcert),HY_KEY=str(gkey),RU_DIRECT="0",DOH="quad9",PIN_MODE="pin",UDP_MODE="tunnel")
-        if ingress6: config["HY_LISTEN"]=gw6
+        if dual: config["HY_LISTEN"]="::"
+        elif ingress6: config["HY_LISTEN"]=gw6
         tt.write_file(tt.CONF,"".join('%s="%s"\n'%kv for kv in config.items()),0o600)
         tt.ep_save(ep);tt.ep_cmd(["pin"])
         assert pathlib.Path(tt.PIN_FILE).read_text()=="10.77.0.2:%d\n"%TT_PORT
@@ -196,7 +201,18 @@ gw_guard && hy_guard
         end=stack.enter_context(process(ns(G,sb,"run","-c",cpath),d/"sb-client.log"))
         through=ns(G,"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:11080","-fsS","--connect-timeout","2","--max-time","5","http://"+ORIGIN+":18081/marker")
         retry(through,MARK)
-        print("PASS",mode,obfs,proto,ingress,"outer IPv6" if outer6 else "outer IPv4","ingress IPv6" if ingress6 else "ingress IPv4","real Hysteria2 ingress -> sing-box -> TrustTunnel -> WG/HY2 link -> origin",flush=True)
+        if dual:
+            alt=json.loads(json.dumps(client_cfg))
+            alt["inbounds"]=alt["inbounds"][:1]
+            alt["inbounds"][0]["listen_port"]=11089
+            alt["outbounds"][0]["server"]=gw6
+            other=d/"ingress-client6.json";other.write_text(json.dumps(alt))
+            stack.enter_context(process(ns(G,sb,"run","-c",other),d/"sb-client6.log"))
+            through6=[a.replace(":11080",":11089") if isinstance(a,str) else a for a in through]
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                for future in (pool.submit(retry,through,MARK),pool.submit(retry,through6,MARK)): future.result()
+            print("PASS",mode,proto,"outer IPv6" if outer6 else "outer IPv4","dual ingress with simultaneous authenticated clients",flush=True)
+        print("PASS",mode,obfs,proto,ingress,"outer IPv6" if outer6 else "outer IPv4","ingress Dual Stack" if dual else "ingress IPv6" if ingress6 else "ingress IPv4","real Hysteria2 ingress -> sing-box -> TrustTunnel -> WG/HY2 link -> origin",flush=True)
         expected=hashlib.sha256(payload).digest()
         bulk=ns(G,"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:11080","-fsS","--connect-timeout","3","--max-time","30","http://"+ORIGIN+":18081/bulk")
         def transfer():
@@ -209,7 +225,7 @@ gw_guard && hy_guard
         print("PASS",mode,obfs,proto,"two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s",round(2*len(payload)*8/elapsed/1e6,2),flush=True)
         # A sustained transfer sequence on the reference reverse HTTP/2 link.
         # No WAN bandwidth threshold: CI runner throughput is not production throughput.
-        if not outer6 and not ingress6 and (mode,obfs,proto)==("reverse-hy2","none","http2"):
+        if not outer6 and not ingress6 and not dual and (mode,obfs,proto)==("reverse-hy2","none","http2"):
             start=time.monotonic()
             count=0
             while time.monotonic()-start < 60:
@@ -224,6 +240,7 @@ gw_guard && hy_guard
         assert subprocess.run(through,capture_output=True,timeout=8).returncode!=0,"unexpected direct fallback"
         outer_client=stack.enter_context(process(client_cmd,d/"outer-client-restart.log"))
         retry(through,MARK,30)
+        if dual: retry(through6,MARK,30)
         print("PASS",mode,obfs,proto,"link restart and no direct fallback",flush=True)
 if __name__=="__main__":
     assert os.geteuid()==0
@@ -244,3 +261,5 @@ if __name__=="__main__":
         one(bins,mode,"salamander","http2","gecko",ingress6=True)
         one(bins,mode,"none","http2","salamander",outer6=True)
         one(bins,mode,"salamander","http2","salamander",outer6=True,ingress6=True)
+        for outer6 in (False,True):
+            one(bins,mode,"salamander","http2","salamander",outer6=outer6,dual=True)

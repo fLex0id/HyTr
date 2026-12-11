@@ -79,4 +79,18 @@ jobs:
           printf "HYTR %s. All required CI jobs passed (run %s). Installer and uninstaller packaged from the exact tested source commit %s. Real deployment performance must be measured independently.\n" "$version" "$RUN_ID" "$SOURCE_SHA" > release-notes.md
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt
+          # Verify stored draft bytes against the exact green candidate before exposing it.
+          mkdir -p draft-verify
+          gh release download "$tag" --pattern 'hytr*.sh*' --dir draft-verify
+          (cd draft-verify; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256)
+          for asset in hytr.sh hytr.sh.sha256 hytr-uninstall.sh hytr-uninstall.sh.sha256; do
+            cmp "candidate/$asset" "draft-verify/$asset"
+          done
           gh release edit "$tag" --draft=false --prerelease=false --latest
+          mkdir -p public-verify
+          for asset in hytr.sh hytr.sh.sha256 hytr-uninstall.sh hytr-uninstall.sh.sha256; do
+            curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "public-verify/$asset"
+            cmp "candidate/$asset" "public-verify/$asset"
+          done
+          (cd public-verify; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256)
+          test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
