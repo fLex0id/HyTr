@@ -1,0 +1,217 @@
+{
+  "schema": 1,
+  "note": "Full historical binary package references observed after successful original compilation. These are comparison evidence, not available package archives and not the approved new process graph. Do not silently substitute.",
+  "historical_run": 48800762799,
+  "architectures": {
+    "x86_64": {
+      "job_id": 150037990184,
+      "refs": [
+        {
+          "ref": "ada/2.7.4#e86909dd9cb9714ca39dbc12f7f41053:70564ad2a13f81b800434babacb9347590dd935d#8df72d6bd27fd967594abc424edada9d",
+          "origin": "built"
+        },
+        {
+          "ref": "brotli/1.1.0#3f631ef77008f7b5eb388780116371a3:547ed4b336c5d86a4b6b51250cc621d85d479831#e03730aa42058399626c4fbb45567961",
+          "origin": "built"
+        },
+        {
+          "ref": "cmake/3.31.12#71c3a0c80cc89cde62956db9e69550e0:63fead0844576fc02943e16909f08fcdddd6f44b#06f702c609492bb6b8043df0e26fcc47",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "cxxopts/3.1.1#b358aff6883980b4f0915734a5c8214a:da39a3ee5e6b4b0d3255bfef95601890afd80709#f4dfdc9b149c1875d795ceac4820564f",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "dns-libs/2.11.0-alpha.2@adguard/oss#9466ff1be94fd7253a7a32eec5616d2c:6926e4b4e9840df624c1fab86c8df5f49e3f7b6e#7cd2133e93cb37408b52fb1da69e805f",
+          "origin": "built"
+        },
+        {
+          "ref": "fmt/12.1.0#6baf0fb8351783472b94ee6e36232391:703ef5b60a2dfbcf4619b04d4c4eba907f476568#dfe8f03effea9e8ba51531a066ffc910",
+          "origin": "built"
+        },
+        {
+          "ref": "gtest/1.14.0#f8f0757a574a8dd747d16af62d6eb1b7:c45f4678929ce7c666674e1e5d3eca447d902b4c#6f81badc72a93a7cedae74698040ff92",
+          "origin": "built"
+        },
+        {
+          "ref": "http_parser/2.9.4#98d91690d6fd021e9e624218a85d9d97:ede171c3a60886e685e4b93194d60fc794114151#85089f92f31527b97b8a3e806d9d2574",
+          "origin": "built"
+        },
+        {
+          "ref": "klib/2021-04-06@adguard/oss#d79c40384bfe661c91c75ad1615bff0d:70564ad2a13f81b800434babacb9347590dd935d#30038da9a04d4575dda8f2d2331331f6",
+          "origin": "built"
+        },
+        {
+          "ref": "ldns/2021-03-29@adguard/oss#fd1352e56cca9b0313c7f006f663e053:eaa10d13b8bdcbb4e7be35e9873cf9f925a7c19a#c477cd06feea2f9bd1793f26b413a059",
+          "origin": "built"
+        },
+        {
+          "ref": "libevent/2.1.11@adguard/oss#45439965b7fda35209c2cb2577dc43ae:ce7a01ac760d86d0723767dec17528aa3734b393#58fd442d6cf298124644a58416a238c9",
+          "origin": "built"
+        },
+        {
+          "ref": "libsodium/1.0.18@adguard/oss#812e2406acd49c4ba9a89a454b57315b:70564ad2a13f81b800434babacb9347590dd935d#69e1367fa205081d615ae14ed1c4368d",
+          "origin": "built"
+        },
+        {
+          "ref": "libuv/1.41.0@adguard/oss#1c1c2b1dfe58480a54ddf7a71a3ac806:70564ad2a13f81b800434babacb9347590dd935d#97261a09e7e2c7387907c781da140561",
+          "origin": "built"
+        },
+        {
+          "ref": "llhttp/9.3.0@adguard/oss#ebb550d331653830ecbc968d45d59bbb:ede171c3a60886e685e4b93194d60fc794114151#b13c0db2b8d5baed114e2d722bb509ff",
+          "origin": "built"
+        },
+        {
+          "ref": "magic_enum/0.9.5#c1b6224bc6f038fa6f657243ec31cbf6:da39a3ee5e6b4b0d3255bfef95601890afd80709#f9173d81294187c1cebdfcb1fcd8051c",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "native_libs_common/8.2.1@adguard/oss#918dec258614765223adc6b50e9e09ed:9ad06167deeadb926def9373aa1d00d2dd2230f0#9a4aa4908c124ed98dfd19a294e9001e",
+          "origin": "built"
+        },
+        {
+          "ref": "nghttp2/1.56.0@adguard/oss#599fa87f0fed26ca072befe40974b3a1:70564ad2a13f81b800434babacb9347590dd935d#cc63da8320671504da14c1ffe0d598ae",
+          "origin": "built"
+        },
+        {
+          "ref": "nghttp3/1.0.0@adguard/oss#eebebee4f2e7e2f96ff6604c29ec9232:57e4b3ed2e1d6d96bfcc3d763099bd43c2529ea0#6ffa3940e0986296916fc9c5920b7f59",
+          "origin": "built"
+        },
+        {
+          "ref": "ngtcp2/1.22.1@adguard/oss#198f107a2e694ab16fd51e1033da0f0b:ce7a01ac760d86d0723767dec17528aa3734b393#35e1932f950515c2cc72691f42517c42",
+          "origin": "built"
+        },
+        {
+          "ref": "nlohmann_json/3.12.0#2d634ab0ec8d9f56353e5ccef6d6612c:da39a3ee5e6b4b0d3255bfef95601890afd80709#2ea4b814fc9da53f7cdf5b7d68052688",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "openssl/boring-2026-05-08@adguard/oss#08021d2cc686dcba76939464c867590a:70564ad2a13f81b800434babacb9347590dd935d#576117d780591305d48fd2f2d1d8106d",
+          "origin": "built"
+        },
+        {
+          "ref": "pcre2/10.37@adguard/oss#73864ed3c4d8e34486bc484dc3e133e4:8c8cc5e8bb5f18b05df2ad6dd372fffe7c12423c#872b610380e974de97cbc875b38953c7",
+          "origin": "built"
+        },
+        {
+          "ref": "tldregistry/2022-12-26@adguard/oss#45b0964264aaf68f25514d9fa3f9558a:57e4b3ed2e1d6d96bfcc3d763099bd43c2529ea0#68de107f0e6b2c25d457789530724163",
+          "origin": "built"
+        },
+        {
+          "ref": "tomlplusplus/3.3.0#3109e968b4a517f395e638753c6faa43:da39a3ee5e6b4b0d3255bfef95601890afd80709#27e922b4e373419ae48f1f1e7e5d8a3d",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "zlib/1.3.1#cac0f6daea041b0ccf42934163defb20:ede171c3a60886e685e4b93194d60fc794114151#8e4e6e6f6592dba50209c573c665a572",
+          "origin": "built"
+        }
+      ]
+    },
+    "aarch64": {
+      "job_id": 150037990104,
+      "refs": [
+        {
+          "ref": "ada/2.7.4#e86909dd9cb9714ca39dbc12f7f41053:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#3720e2e6b424090c93ea7f1087f7701d",
+          "origin": "built"
+        },
+        {
+          "ref": "brotli/1.1.0#3f631ef77008f7b5eb388780116371a3:a47f89988d1736cf3d0a16a2b555ac9d8493e9da#2c8cd78a6c899e82d8c24afd60f8f708",
+          "origin": "built"
+        },
+        {
+          "ref": "cmake/3.31.12#71c3a0c80cc89cde62956db9e69550e0:c93719558cf197f1df5a7f1d071093e26f0e44a0#daa6ba4ac5a9f67450c60340edb454ef",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "cxxopts/3.1.1#b358aff6883980b4f0915734a5c8214a:da39a3ee5e6b4b0d3255bfef95601890afd80709#f4dfdc9b149c1875d795ceac4820564f",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "dns-libs/2.11.0-alpha.2@adguard/oss#9466ff1be94fd7253a7a32eec5616d2c:3dca1e8f052fa0f29177236dca4699dad002d404#7295611279ca4645cbe60ce715e988a3",
+          "origin": "built"
+        },
+        {
+          "ref": "fmt/12.1.0#6baf0fb8351783472b94ee6e36232391:e3d3354d5848f5b9c5a42ba5da91d8ac9b002baf#5a5b06aefd19f0a69e9b49d0f94d7fa6",
+          "origin": "built"
+        },
+        {
+          "ref": "gtest/1.14.0#f8f0757a574a8dd747d16af62d6eb1b7:4dc2260fbdc1151d08f79cb75b48ef9b6fcf3ad0#eb2ef7d87cebd51d4cf4c77e00f51751",
+          "origin": "built"
+        },
+        {
+          "ref": "http_parser/2.9.4#98d91690d6fd021e9e624218a85d9d97:420a317b503d8e85884106b5054ce431482c9217#dca807d3df30ca3d5765393047545586",
+          "origin": "built"
+        },
+        {
+          "ref": "klib/2021-04-06@adguard/oss#d79c40384bfe661c91c75ad1615bff0d:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#ac5bbabd37b83176ac7a030d5a703802",
+          "origin": "built"
+        },
+        {
+          "ref": "ldns/2021-03-29@adguard/oss#fd1352e56cca9b0313c7f006f663e053:83bf03527f3daf5e40943a89adccaf11d4134055#78b2916f145415b22f2260ea5062c66f",
+          "origin": "built"
+        },
+        {
+          "ref": "libevent/2.1.11@adguard/oss#45439965b7fda35209c2cb2577dc43ae:873fbeeea49a58a391e84cbd38d3ae4713998fe5#67e45b719f26536491867db9b7859d61",
+          "origin": "built"
+        },
+        {
+          "ref": "libsodium/1.0.18@adguard/oss#812e2406acd49c4ba9a89a454b57315b:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#6d73455c6b63d8d2e547d6cdc3372773",
+          "origin": "built"
+        },
+        {
+          "ref": "libuv/1.41.0@adguard/oss#1c1c2b1dfe58480a54ddf7a71a3ac806:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#b5b0fac9d52e1fe5c983ee92fa3ba70a",
+          "origin": "built"
+        },
+        {
+          "ref": "llhttp/9.3.0@adguard/oss#ebb550d331653830ecbc968d45d59bbb:420a317b503d8e85884106b5054ce431482c9217#8c0ae3e2687f3ad32209e9b5b40fa5fd",
+          "origin": "built"
+        },
+        {
+          "ref": "magic_enum/0.9.5#c1b6224bc6f038fa6f657243ec31cbf6:da39a3ee5e6b4b0d3255bfef95601890afd80709#f9173d81294187c1cebdfcb1fcd8051c",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "native_libs_common/8.2.1@adguard/oss#918dec258614765223adc6b50e9e09ed:0cc58ae2f420c02da11c6448aa52a99790f556a5#00c4f014f6afad8de821187cdbb87d3f",
+          "origin": "built"
+        },
+        {
+          "ref": "nghttp2/1.56.0@adguard/oss#599fa87f0fed26ca072befe40974b3a1:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#c700dcfe6291c2a8789dc974af05dea7",
+          "origin": "built"
+        },
+        {
+          "ref": "nghttp3/1.0.0@adguard/oss#eebebee4f2e7e2f96ff6604c29ec9232:a03e2b58b594202eaeb4e0a533f96e8bc7604ca3#95d13ab400ad68cb62fce17d24e7e3c9",
+          "origin": "built"
+        },
+        {
+          "ref": "ngtcp2/1.22.1@adguard/oss#198f107a2e694ab16fd51e1033da0f0b:873fbeeea49a58a391e84cbd38d3ae4713998fe5#284a557787e61758f9ecae74c8eca828",
+          "origin": "built"
+        },
+        {
+          "ref": "nlohmann_json/3.12.0#2d634ab0ec8d9f56353e5ccef6d6612c:da39a3ee5e6b4b0d3255bfef95601890afd80709#2ea4b814fc9da53f7cdf5b7d68052688",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "openssl/boring-2026-05-08@adguard/oss#08021d2cc686dcba76939464c867590a:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#86b08750adbaabea2554a6ccbf42d651",
+          "origin": "built"
+        },
+        {
+          "ref": "pcre2/10.37@adguard/oss#73864ed3c4d8e34486bc484dc3e133e4:ec7a699eb50667d53e5e23bef5d69262c4ad40ac#df346ec766e448b3944ff8cdbdfb4291",
+          "origin": "built"
+        },
+        {
+          "ref": "tldregistry/2022-12-26@adguard/oss#45b0964264aaf68f25514d9fa3f9558a:a03e2b58b594202eaeb4e0a533f96e8bc7604ca3#272a28aadd8971a39f91d750a19a05d6",
+          "origin": "built"
+        },
+        {
+          "ref": "tomlplusplus/3.3.0#3109e968b4a517f395e638753c6faa43:da39a3ee5e6b4b0d3255bfef95601890afd80709#27e922b4e373419ae48f1f1e7e5d8a3d",
+          "origin": "downloaded"
+        },
+        {
+          "ref": "zlib/1.3.1#cac0f6daea041b0ccf42934163defb20:420a317b503d8e85884106b5054ce431482c9217#629d31dd07df70283e8a707892ca8b0b",
+          "origin": "built"
+        }
+      ]
+    }
+  }
+}

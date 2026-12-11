@@ -12,7 +12,10 @@ dns=$(realpath -- "$4")
 out=$(realpath -- "$5")
 [[ -d $out/venv && -f $out/python-wheels.lock ]] || { echo "Run prepare-toolchain first" >&2; exit 1; }
 export PATH="$out/venv/bin:/usr/lib/llvm-21/bin:$PATH"
-export CONAN_HOME="$out/conan-home"
+# NativeLibsCommon 8.2.1 disables its nested CMake dependency provider only
+# when CMAKE_INSTALL_PREFIX contains "conan2". Preserve that upstream
+# contract while keeping the cache isolated from the user cache.
+export CONAN_HOME="$out/conan2"
 [[ ! -e $CONAN_HOME ]] || { echo "Refusing pre-existing Conan cache" >&2; exit 1; }
 # The three input repositories are immutable clean checkouts.
 for item in "$client:232f151ea9864849a422666f1ce73ddc1bb4de3a" "$native:9d05accbe1f22764350fd5dcd6726244be0b2b96" "$dns:58b8c047a651679906cf58c384450e0c5787a628"; do

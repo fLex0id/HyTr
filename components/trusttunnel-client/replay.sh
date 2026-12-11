@@ -12,7 +12,10 @@ test "$(uname -m)" = "$arch"
 # Only loopback may be present. Reject an ordinary network namespace.
 ip -j link show | python3 -c 'import json,sys; assert [x["ifname"] for x in json.load(sys.stdin)] == ["lo"]'
 export PATH="$out/venv/bin:/usr/lib/llvm-21/bin:$PATH"
-export CONAN_HOME="$out/conan-home"
+# NativeLibsCommon 8.2.1 disables its nested CMake dependency provider only
+# when CMAKE_INSTALL_PREFIX contains "conan2". Preserve that upstream
+# contract while keeping the cache isolated from the user cache.
+export CONAN_HOME="$out/conan2"
 name=trusttunnel_client-hytr-1.3.0-r2-$arch
 (cd "$out"; sha256sum -c SHA256SUMS; sha256sum -c conan-cache.sha256)
 # Verify exact original reconstruction environment and all bound inputs.
