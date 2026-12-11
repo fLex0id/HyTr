@@ -1,0 +1,88 @@
+# HYTR 0.4.0 — передача разработки между сессиями
+
+Контроль состояния: 12 декабря 2026 г. Причина передачи: исчерпана длина предыдущего обсуждения, а не техническая остановка проекта. Это руководство по возобновлению, не новый план и не новый этап разработки. Источники истины: фактическая вершина feature/hytr-0.4.0, инженерный план в этой ветке, отчёты и фактические CI. При изменении ветки после этой записи использовать более свежие проверенные данные. Не сбрасывать её до приведённого SHA.
+
+## 1. Роль и задача
+
+ChatGPT — самостоятельный разработчик и инженер проекта, отвечает за код, архитектуру, сборку, тесты, диагностику и устранение ошибок. Codex — независимый испытатель (отдельная сессия и отдельный стенд), не заменяет разработчика и не изменяет продукт при независимой приёмке. Владелец уже утвердил план и последовательность, включая разделение B1/B2, переход C → D и D1–D3. Не запрашивать повторное согласование обычных инженерных решений. Продолжать реальную работу доступными GitHub-инструментами, не выдавать планы за исполнение. Если цикл исполнения заканчивается, сохранить проверенный SHA, журнал, ссылки, фактические статусы и один точный следующий шаг. Не обещать фонового исполнения в чате.
+
+## 2. Ссылки, которые обязательно прочитать
+
+- [Актуальный инженерный план и журнал](../../HYTR-0.4.0-MODERNIZATION.md) — **из feature, не main**. main содержит раннюю редакцию плана, не отражающую все утверждённые решения.
+- [D1-GATE.md](D1-GATE.md) — текущие проверенные результаты и критерии принятия.
+- [D2-DESIGN.md](D2-DESIGN.md) — согласованный проект транзакций, непосредственная следующая работа.
+- [D-INVENTORY.md](D-INVENTORY.md) — существующие функции и их замена.
+- [C-ARCHITECTURE.md](C-ARCHITECTURE.md), [C-GATE.md](C-GATE.md) — новая каноническая структура, доказательства полного C PASS.
+- [B1-GATE.md](B1-GATE.md), [B-PROGRESS.md](B-PROGRESS.md), [B-R2-RECONSTRUCTION.md](B-R2-RECONSTRUCTION.md) — реестр и исходная история B2.
+- [Независимый эталон QA](https://github.com/fLex0id/HyTr/blob/77924975f02eea5e88a47463d306371e52462062/docs/validation/0.4.0/QA-BASELINE-0.3.6.md) — исходный независимый контур.
+- [A-GATE.md](A-GATE.md), [A-INVENTORY.md](A-INVENTORY.md), [A-MENU-CHARACTERIZATION.md](A-MENU-CHARACTERIZATION.md) — эталон и ограничения.
+- [B2-HANDOFF.md](https://github.com/fLex0id/HyTr/blob/a5785d68d1877790c58e64ae4f176837e2ea73e9/docs/validation/0.4.0/B2-HANDOFF.md) — отдельная инженерная задача до E.
+
+## 3. Проверенные refs и контрольные суммы
+
+| Назначение | Ref |
+|---|---|
+| Репозиторий | fLex0id/HyTr |
+| Рабочая ветка до документа передачи | feature/hytr-0.4.0, d0ec3556afa9768e4c2a717fe1087cdff311d625 |
+| main (не изменять до разрешённой публикации) | e19754db6668e836804e85883c326455c02c0b97 |
+| QA, неизменяемый эталон | qa/hytr-0.3.6-baseline, 77924975f02eea5e88a47463d306371e52462062 |
+| Независимая инженерная ветка B2 | engineering/hytr-r2-b2, a5785d68d1877790c58e64ae4f176837e2ea73e9 |
+| latest stable | v0.3.6, 62901ee7575712962ccbccc76ca224033038db9c |
+| Эталонный hytr.sh SHA256 | 6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff |
+| Эталонный hytr-uninstall.sh SHA256 | 13860f1a902281c883b65d712fa2cfb1026bd7c175897c8c316488da83a391c5 |
+| Утверждённый lock SHA256 | 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53 |
+| D1 candidate hytr.sh SHA256 | e486482aaceaa652bdc8fcade86862f359e8ff45ee286e8669d746053079d05a |
+
+Пять замороженных компонентов: sing-box 1.14.8, TrustTunnel Server 1.3.1, штатный TrustTunnelClient 1.3.0, HYTR TrustTunnelClient 1.3.0-r2, Hysteria2 2.14.0-q2048-r1, для x86_64/aarch64. TP 2.3.3/Traefik 3.8.1 — интеграционная контрольная база. Версии и хеши брать из существующего lock, не искать latest и не компилировать их на VPS.
+
+## 4. Что завершено и что не завершено
+
+- A PASS: инвентаризация, независимый эталон Codex и тесты. CI 48844387525 8/8, PTY 48846586656 1/1. Контрольный отчёт eb0b381.
+- B1 PASS: единый components.toml и детерминированный components.lock.json, строгий resolver, подписи GPG и SHA256, безопасное извлечение и кэш, независимый CI, проверка выбора только затронутых компонентов. Ворота cd2f523; 48860562828 11/11, 10 unit tests, интеграция 48850607412 8/8. Исторический q2048 независимо пересобран побайтово на обеих архитектурах в 48852517513. Сборка не зависит от истекающего A/B-архива.
+- B2 OPEN/FAIL, не блокирует C/D, обязателен до окончательной приёмки E. CI 48858153232: обе архитектуры скомпилированы, по 33 конфигурационных теста на первом и offline repeat прогоне PASS, но оба исторических и оба новых repeat byte cmp FAIL. Не считать B2 завершённым и не заменять approved r2. Исходники/рецепты/графы и диагностические отчёты в отдельной ветке. Архивы 16561518718 (x86_64, SHA256 9201499aa4ac08221b8927334cfb256bbcc882845128b5f56e7c27ce5fc85074), 16561144749 (aarch64, SHA256 deb7258f04eb5a0a9dc6c750b86fa85fb30126a219983ebce47c170aeb01befa), retention 2027-03-11. По отчёту предыдущей сессии обе проверенные копии также сохранены в [библиотеке HYTR/B2](https://chatgpt.com/library/d/6b1c5578e2f88191bd52bcf11a9df7ef). При необходимости E проверить наличие и хеши. Не возвращаться к B2 во время C/D; на E выявить причину недетерминированности и обеспечить практически достаточную закреплённую сборку; историческая идентичность отдельно, не требовать невозможного без доказательств, не ослаблять авторизацию артефактов.
+- C PASS: C1–C7 завершены, глобальный отчёт 11111f9cf80721ef47dc0a06fc5a47544812e901, точный runtime e9960e10215880f34e407f1f3854a787ad6bd60d. CI 48872232464 8/8 и 48872232489 PASS; 11 CLI, 51 контракт, 66 PTY; Direct/Link, реальный TCP/UDP, IPv4/IPv6/Dual Stack, рестарт, обе mixed-version очередности Hysteria2. Независимая сборка без исходников TT/HYT выдаёт точный опубликованный hytr.sh 0.3.6. Это уже выполнено, не повторять рефакторинг C. Архив кандидата 16569333921, SHA256 87d80de3e49fc539cb017196ef754b317ab6bcef022954aaaf7a4b90d8f9b128.
+- D1 реализован, **OPEN** до итогового CI. Продуктовый коммит c925a7b5566e489f07c5dcabbe15cfe28cfea08e; исправление нового теста df13837742b438f45fcfd0c7fc962955e3e8c4b0; focused workflow path fix 10c994f8b85b46c0cb8a21932a7064875f2599c7. D1 встроил точный lock + digest + доверенный AdGuard key и read-only status/check/verify [NAME]. Раздельная идентификация archive SHA, installed executable, реально запущенного /proc/PID/exe. Official offline status unknown до получения аутентифицированного reference; VERSION не доказывает идентичность. Не исполнять непроверенный installed binary для версии. Старый no-argument components update пока оставлен, не выдавать D1 за полностью approved-only manager. Python runtime 3.9 compatible, TOML только build time.
+- D2 — проект подготовлен, продуктовый код ещё не реализован.
+- D3, E, F, G — не начаты.
+
+## 5. Первый шаг новой сессии
+
+1. Получить актуальный HEAD feature, main, QA, B2 и latest через GitHub. Не создавать новую ветку разработки, не rebase/reset/force-push, не возвращаться к старым кодам. Этот handoff — docs-only.
+2. Проверить [основной D1 CI 48876765994](https://github.com/fLex0id/HyTr/actions/runs/48876765994) для df13837. На момент проверки preflight, r2 x86/arm, q2048, ARM smoke и Direct PASS (6/8); Link job 150307874876 in_progress, candidate ещё не начат. [Компонентный CI 48876624449](https://github.com/fLex0id/HyTr/actions/runs/48876624449) PASS 11/11, [focused 48876869066](https://github.com/fLex0id/HyTr/actions/runs/48876869066) PASS, 9 новых unit tests, 11 Link, 11 CLI/51/66 сравнений, 5 native artifact checks, unchanged lock и reproducible assembly. Первый D1 run отменён/неуспешен по причине нового теста lexical order; повторный preflight прошёл. Не считать отменённые запуски зелёными.
+3. При успешном завершении Link/package проверить точные tested installer/lock manifests и отсутствие runtime diff между протестированным и текущим SHA; записать D1 PASS и durable digests/links в D1-GATE и журнал. При FAIL анализировать фактический лог, исправить первопричину и повторить тесты. При ещё работающем CI выполнять только независимые подготовительные действия, не менять D2 runtime до ворот. Не запускать повторный CI только из-за новой сессии.
+4. После D1 PASS сразу реализовать D2 по D2-DESIGN, без нового общего планирования, затем D3. Не считать завершение одного цикла исполнения выполнением всего задания. Продолжать по E/F/G с обязательной независимой приёмкой и разрешением на стабильный выпуск.
+
+## 6. Карта актуального исходного кода
+
+- Каноническая сборка: hytr/build.py, hytr/python_payload.py, hytr/shell_payload.py, hytr/config_templates.py.
+- Shell: src/hytr/sh/{core.sh.in,gateway.sh.in,main.sh.in,server.sh,ui.sh,menu.sh,certificates.sh}, hytr/link.sh.in и существующие специализированные hytr/*.sh. Не возвращать TT/HYT overlay-подстановки.
+- Python: src/hytr/py/{common.py,cli.py,gateway.py,render.py,server.py,wireguard.py}, hytr/ingress.py, hytr/link.py.
+- Шаблоны config/ (22 файла на C7).
+- Компоненты: components.toml, components.lock.json, build/component_registry.py (build time), build/component_common.py (shared verification/preparation), hytr/component_runtime.py и hytr/component_inspect.sh (D1). Доверенный ключ src/keys/adguard-trusttunnel.asc.
+- Tests: tests/baseline/0.3.6/{cli.json,contracts.json}, tests/baseline/{compare_cli.py,contracts.py,check_comparator.py}, .github/scripts/hytr-menu-transitions.py, tests/test_component_registry.py, tests/test_component_runtime.py, hytr/test_link.py и hytr/check_*.
+- CI: .github/workflows/hytr-alpha.yml (полный candidate), hytr-menu-characterization.yml (focused), hytr-components.yml, hytr-component-sources.yml, hytr-hysteria-rebuild.yml, hytr-r2-rebuild.yml (только B2), hytr-publish.yml (main only; E обязателен аудит/разделение prerelease/stable).
+
+Команды базовой проверки в Linux checkout (сначала прочитать текущие workflow, использовать точные проверенные inputs):
+```bash
+python3 build/component_registry.py check
+python3 hytr/build.py
+bash -n dist/hytr.sh
+python3 -m unittest discover -s hytr -p test_link.py -v
+python3 -m unittest discover -s tests -p test_component_runtime.py -v
+python3 -m unittest discover -s tests -p test_component_registry.py -v
+sha256sum dist/hytr.sh components.lock.json
+```
+Не считать локальные unit тесты эквивалентом реальных Direct/Link. При недоступности прямого GitHub clone/DNS использовать GitHub API и одноразовые CI runners; не скрывать ограничение. Для коммитов получить свежую вершину, создавать коммит на ней, update_ref expected_sha без force; не конфликтовать с другими исполнителями.
+
+## 7. D2/D3: обязательные инварианты
+
+Существующий глобальный lock, одна транзакционная модель, подготовить и аутентифицировать все совместимые артефакты до записи. Снимок прежних файлов (включая отсутствие), права, владельцы, SELinux, systemd active/enabled, точная запись journal с fsync до первой мутации, атомарный rename на целевой FS, fsync каталогов, проверка целостности и role health, рестарт только затронутых активных служб, commit или проверенный rollback. Прерывание SIGKILL и power-loss: устойчивый журнал и восстановление при следующей явной мутации, без демона/watchdog. При ошибке восстановления блокировать дальнейшие мутации, не удалять доказательства. Защита journal paths, unsafe links, hash/ownership, проверка ёмкости. Не менять ключи, TLS, пользователей, pairing, WG, firewall и маршруты ради обновления компонента. Failure rollback восстанавливает прежнее рабочее состояние, а не утверждает legacy binary; явный rollback требует совместимости/авторизации. No silent downgrade, latest, official/patched fallback. Тестировать отказ подписи/хеша, prepare failure, multi-component interruption, health failure, rollback failure, no-op, сохранение inactive/disabled unit, старых данных. Различать fixture fault injection, real systemd/network и фактическое испытание отключения питания. D3 — единый путь всех прежних install/update/apply/menu/CLI, миграция 0.3.5/0.3.6 обеих ролей, явное update/rollback, совместимость двух очередностей, сохранение интерфейса.
+
+## 8. Неизменные правила и остаточная приёмка
+
+- Цель: самостоятельный модульный HYTR, удобное независимое сопровождение компонентов. Один автономный hytr.sh и команда hytr, короткая установка в VNC, без компиляции на VPS и новых фоновых служб. Не добавлять новых транспортов, новых режимов, ненужных оптимизаций; сохранять все существующие режимы, механизмы безопасности, настройки и TP совместимость.
+- Byte identity всей сборки была обязательной при механическом C переносе. D закономерно меняет installer SHA: теперь сравнивать функциональные контракты, фиксировать новый SHA и воспроизводимость его собственной сборки. Не изменять frozen эталон и approved hashes ради зелёного CI. Допустимые расширения интерфейса описывать отдельно; адаптеры тестов могут измениться, проверяемые контракты — нет. Версия 0.3.6 в промежуточных кандидатах служит сравнению, не публиковать и не устанавливать на production; номер 0.4.0 и prerelease policy в D3/E.
+- Сохранить регрессии меню и известные дефекты baseline (TERM=dumb не даёт полноценный ASCII, четыре narrow UTF-8 случая). Исправлять отдельно после эквивалентности, с регрессиями; не путать с новой ошибкой. Остались непокрытые интерактивные переходы.
+- Final F/G: физическая VNC, полноценные Teleport session/public ACME renewal, VPS reboot, реальные IP-A/IP-B, Rocky 10/SELinux, Debian/Ubuntu, полный arm64 scope, производительность на сопоставимом стенде, полная миграция 0.3.5/0.3.6 → 0.4.0 и rollback обеих ролей. CI fixtures и local CA не заменяют эти проверки. Codex получает точный кандидат и отдельную программу тестов, код не меняет.
+- E: B2 остаётся обязательной открытой задачей, независимые component workflows, проверка новых build identities, candidate exact bytes + lock, prerelease без автоматического production update, проверка публикации. F: независимая приёмка. G: документация, final suite, только после разрешения merge/release. main/latest/stable/QA/рабочие VPS не трогать до разрешённого этапа. Не публиковать частичный результат.
+- После каждого завершённого подэтапа — точный SHA tested source (не путать с docs-only checkpoint), installer/lock hashes, CI links, доказательства PASS/FAIL/BLOCKED/NOT RUN, различия, ограничения, следующий шаг в docs/validation/0.4.0 и журнале плана. Не повторять уже принятые блоки без технической причины; новые проверки должны иметь конкретную цель. Если после окончания очередного цикла нужен новый чат, обновить этот handoff (или новый отчёт со ссылкой) без изменения эталона и начать с первого незавершённого шага.
