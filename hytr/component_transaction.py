@@ -69,7 +69,7 @@ class DurableComponentTransaction:
     """
 
     def __init__(self, journal, manifest, units, services, health, scope, lock_sha,
-                 root=Path("/"), owner=0, fault=None):
+                 root=Path("/"), owner=0, fault=None, state_validator=None, new_attrs=None):
         self.journal = Path(journal)
         self.root = Path(root)
         self.owner = owner
@@ -80,6 +80,8 @@ class DurableComponentTransaction:
         self.scope = scope
         self.lock_sha = lock_sha
         self.fault = fault or (lambda phase, key=None: None)
+        self.state_validator = state_validator
+        self.new_attrs = new_attrs or (lambda path: None)
         tx_require(self.root.is_absolute() and self.journal.is_absolute(), "invalid journal root")
         tx_require(tx_sha(lock_sha) and isinstance(scope, str) and 0 < len(scope) < 128,
                    "invalid transaction identity")
@@ -268,8 +270,11 @@ class DurableComponentTransaction:
         for state in units.values():
             tx_require(isinstance(state, dict) and set(state) == {"active", "enabled"}
                        and all(type(v) is bool for v in state.values()), "ambiguous service state")
-        tx_require(len({state["active"] for state in units.values()}) <= 1,
-                   "partial role service state; refusing component mutation")
+        if self.state_validator is not None:
+            self.state_validator(units)
+        else:
+            tx_require(len({state["active"] for state in units.values()}) <= 1,
+                       "partial role service state; refusing component mutation")
 
     @staticmethod
     def _matches(actual, expected, timestamp=True):
@@ -443,7 +448,7 @@ class DurableComponentTransaction:
             self._dir(path.parent)
             old = self._metadata(path, missing=True)
             new = {**prepared, "mode": mode, "uid": uid, "gid": gid,
-                   "xattrs": old["xattrs"] if old is not None else None}
+                   "xattrs": old["xattrs"] if old is not None else self.new_attrs(path)}
             if self._matches(old, new, timestamp=False):
                 continue
             entries.append({"key": key, "old": old, "new": new})
@@ -455,6 +460,9 @@ class DurableComponentTransaction:
             return False
         self._capacity(entries)
         self._ensure_index(index)
+        # Never discard unclassified or failed recovery evidence to make space.
+        tx_require(sum(p.name.startswith("g-") for p in self.journal.iterdir()) < 8,
+                   "retained generation limit reached; inspect journal before mutation")
         generation = "g-" + secrets.token_hex(16)
         directory = self.journal / generation
         directory.mkdir(mode=0o700)
@@ -501,4 +509,20 @@ class DurableComponentTransaction:
         # success or guess which index will survive a subsequent power loss.
         self._write_json(self.journal / "index.json",
                          {"schema": 1, "pending": None, "accepted": generation})
+        # The previous accepted transaction is no longer the rollback source.
+        # Remove only this known superseded, already validated generation.
+        # Interrupted/failed/unclassified generations are never pruned here.
+        previous = index["accepted"]
+        if previous is not None:
+            try:
+                directory, old_record = self._record(previous)
+                allowed = {"manifest.json"} | {
+                    "old-" + entry["key"] for entry in old_record["entries"] if entry["old"] is not None}
+                tx_require({p.name for p in directory.iterdir()} == allowed,
+                           "unexpected superseded generation contents")
+                tx_require(shutil.rmtree.avoids_symlink_attacks, "unsafe generation pruning implementation")
+                shutil.rmtree(directory)
+                tx_sync_dir(self.journal)
+            except (OSError, ComponentTransactionError):
+                print("HYTR: superseded generation not pruned; evidence retained", file=__import__("sys").stderr)
         return True

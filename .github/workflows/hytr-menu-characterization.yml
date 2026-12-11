@@ -12,6 +12,7 @@ on:
       - 'tests/baseline/**'
       - 'tests/test_component_runtime.py'
       - 'tests/test_component_transaction.py'
+      - 'tests/test_component_adapter.py'
       - 'config/**'
       - 'components/**'
       - 'components.toml'
@@ -50,6 +51,7 @@ jobs:
           python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
           python3 -m unittest discover -s tests -p test_component_runtime.py -v
           python3 -m unittest discover -s tests -p test_component_transaction.py -v
+          python3 -m unittest discover -s tests -p test_component_adapter.py -v
       - name: Prove canonical HYTR build independence from legacy TT/HYT sources
         run: |
           set -euo pipefail

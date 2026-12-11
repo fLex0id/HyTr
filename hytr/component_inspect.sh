@@ -7,3 +7,12 @@ hytr_components_inspect() {
   [[ -z $component ]] || args+=("$component")
   python3 -I - "${args[@]}" <<<"$(hytr_component_python)"
 }
+
+# D2b internal bridge. D3 will route the existing public lifecycle commands
+# through this adapter. Caller must hold the inherited global lock.
+hytr_components_update() {
+  local name=${1:-}
+  local -a args=("_transaction-update" "$(role)" "$(cf LINK_MODE direct-tt)")
+  [[ -z $name ]] || args+=("$name")
+  python3 -I - "${args[@]}" <<<"$(hytr_component_python)"
+}

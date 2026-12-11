@@ -1,0 +1,121 @@
+"""D2b production adapter contracts, using exact embedded code."""
+import base64
+import hashlib
+from pathlib import Path
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+from test_component_runtime import payload
+
+
+class AdapterTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = types.ModuleType("hytr_adapter_test")
+        cls.m.__file__ = __file__
+        exec(compile(payload(), __file__, "exec"), cls.m.__dict__)
+        cls.lock = cls.m.approved_lock(base64.b64decode(cls.m.EMBEDDED_LOCK), cls.m.EMBEDDED_LOCK_SHA256)
+
+    def test_fixed_role_manifests(self):
+        m = self.m
+        for arch in ("amd64", "arm64"):
+            files, units = m.component_role_manifest(self.lock, "server", "direct-tt", arch)
+            self.assertEqual(set(files), {"trusttunnel-server", "trusttunnel-server-sig", "trusttunnel-server-version"})
+            self.assertEqual(tuple(units), ("trusttunnel.service",))
+            self.assertEqual(files["trusttunnel-server"][0], Path("/opt/trusttunnel/trusttunnel_endpoint"))
+            files, units = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", arch)
+            self.assertEqual(set(files), {"hytr-client", "sing-box", "hysteria2"})
+            self.assertEqual(tuple(units), ("hytr-transport.service", "trusttunnel-client.service", "sing-box.service"))
+            self.assertEqual(files["hytr-client"][0], Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2"))
+
+    def test_disabled_gateway_with_active_link(self):
+        m = self.m
+        active = {"active": True, "enabled": True}
+        stopped = {"active": False, "enabled": False}
+        states = {"hytr-transport.service": active, "trusttunnel-client.service": stopped, "sing-box.service": stopped}
+        m.component_lifecycle(states)
+        with self.assertRaises(m.ComponentTransactionError):
+            m.component_lifecycle({**states, "sing-box.service": active})
+        with self.assertRaises(m.ComponentTransactionError):
+            m.component_lifecycle({**states, "hytr-transport.service": stopped,
+                                    "trusttunnel-client.service": active, "sing-box.service": active})
+
+    def test_service_state_and_restart_order(self):
+        m = self.m
+        unit = "trusttunnel.service"
+        path = Path("/opt/trusttunnel/trusttunnel_endpoint")
+        backend = m.SystemdComponentServices({unit: path})
+        info = ("LoadState=loaded\nActiveState=active\nUnitFileState=enabled\nMainPID=23\n"
+                "FragmentPath=/etc/systemd/system/trusttunnel.service\n"
+                "ExecStart={ path=" + str(path) + " ; argv[]=ignored ; }\n")
+        with patch.object(m, "component_systemctl", return_value=info) as ctl:
+            states = backend.capture((unit,))
+            self.assertEqual(states[unit], {"active": True, "enabled": True})
+            backend.activate((unit,), states)
+            ctl.assert_called_with("restart", unit)
+            ctl.reset_mock()
+            backend.activate((unit,), {unit: {"active": False, "enabled": False}})
+            ctl.assert_not_called()
+            ctl.return_value = info.replace(str(path), "/bin/false")
+            with self.assertRaisesRegex(m.ComponentTransactionError, "unexpected ExecStart"):
+                backend.capture((unit,))
+
+    def test_auth_failure_does_not_execute_transaction(self):
+        m = self.m
+        from unittest.mock import Mock
+        manager = Mock()
+        manager.manifest, _ = m.component_role_manifest(self.lock, "server", "direct-tt", "amd64")
+        with tempfile.TemporaryDirectory() as d, patch.object(m, "prepare", side_effect=m.RegistryError("bad signature")):
+            with self.assertRaises(m.RegistryError):
+                m.component_prepare_update(self.lock, "server", "direct-tt", "amd64", None, Path(d), manager)
+            manager.recover.assert_called_once()
+            manager.execute.assert_not_called()
+
+    def test_no_unknown_prior_binary_execution(self):
+        m = self.m
+        from unittest.mock import Mock
+        manager = Mock()
+        manager.manifest, _ = m.component_role_manifest(self.lock, "server", "direct-tt", "amd64")
+        manager._metadata.return_value = {"sha256": "0"*64}
+        with tempfile.TemporaryDirectory() as d:
+            binary = Path(d) / "prepared"
+            binary.write_bytes(b"approved fixture")
+            with patch.object(m, "prepare", return_value=binary):
+                with self.assertRaisesRegex(m.ComponentTransactionError, "unknown installed identity"):
+                    m.component_prepare_update(self.lock, "server", "direct-tt", "amd64", None, Path(d), manager)
+        manager.execute.assert_not_called()
+
+    def test_all_dependencies_prepared_before_selection_applied(self):
+        m = self.m
+        from unittest.mock import Mock
+        manager = Mock()
+        manager.manifest, _ = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", "amd64")
+        data = b"fixture-approved"
+        manager._metadata.return_value = {"sha256": hashlib.sha256(data).hexdigest(),
+                                          "mode": 0o755, "uid": 0, "gid": 0}
+        with tempfile.TemporaryDirectory() as d:
+            def prepared(lock, name, arch, output, **kwargs):
+                output.mkdir()
+                p = output / name
+                p.write_bytes(data)
+                return p
+            with patch.object(m, "prepare", side_effect=prepared) as prep, patch.object(m.subprocess, "run") as run:
+                result = m.component_prepare_update(self.lock, "gateway", "reverse-hy2", "amd64",
+                                                    "hytr-client", Path(d), manager)
+                self.assertEqual(set(result), {"hytr-client"})
+                self.assertEqual([x.args[1] for x in prep.call_args_list], ["hysteria2", "hytr-client", "sing-box"])
+                run.assert_called_once()
+
+    def test_running_mismatch_refused(self):
+        m = self.m
+        backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})
+        with patch.object(backend, "state", return_value=({"active":True,"enabled":True}, "active")), \
+                patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}), \
+                patch.object(m, "running_identity", return_value={"state":"running","sha256":"b"*64}):
+            self.assertFalse(backend.verify_running())
+
+
+if __name__ == "__main__":
+    unittest.main()

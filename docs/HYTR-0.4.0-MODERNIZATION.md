@@ -241,3 +241,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2a — verified kernel | 94d2d07, preflight 48881321411 PASS 13/13, reuse/ARM/Direct PASS, focused 48881321449 PASS 11 CLI/51 contracts/66 PTY/13 transaction tests, canonical-only exact installer de377d03…, unchanged lock. Link/package not yet accepted. D2 OPEN, next D2b fixed manifest, approved preparation, systemd lifecycle and real role health. |
 
 | 2026-12-12 | D2a — final PASS | 94d2d07, 48881321411 8/8, Link and candidate PASS, both manifest pairs verified. Installer de377d032523b57f29891b7537d5ad7a6da56870b40247454a47464af12da90a, lock unchanged; candidate 16574660305 sha256:e4f153fd4b120f2be415d139ebc9a2984dbdd1869645fda8c797f2adbf249400. Owner acceptance recorded. D2b authorized; D2 OPEN. |
+
+| 2026-12-12 | D2b — initial production adapter | Fixed compatible manifest, authenticated full preparation, systemd state/running digest and existing role health, bounded accepted snapshot retention, internal shell bridge; seven adapter tests and real Direct server restart/rollback test in CI. D2 OPEN, Link/gateway adapter acceptance and D3 migration remain pending. |

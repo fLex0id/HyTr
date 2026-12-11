@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Real installed Direct server, disposable CI only; no production test hooks.
+(
+set -euo pipefail
+[[ $EUID == 0 && ${GITHUB_ACTIONS:-} == true ]]
+source <(sed '$d' dist/hytr.sh)
+conf_load
+[[ $(role) == server && $(srv_domain) == hy-server.test ]]
+exec 9>/run/hytr.lock
+flock -w 120 9
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+umask 077
+# All original credential/config/TLS files must remain unchanged.
+find /etc/tt /opt/trusttunnel -type f ! -name trusttunnel_endpoint ! -name trusttunnel_endpoint.sig ! -name VERSION -print0 | sort -z | xargs -0 sha256sum >"$fixture/before"
+pid=$(systemctl show -p MainPID --value trusttunnel.service)
+hytr_components_update trusttunnel-server
+[[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
+# Force a real atomic executable replacement without introducing unapproved bytes.
+chmod 700 /opt/trusttunnel/trusttunnel_endpoint
+hytr_components_update trusttunnel-server
+[[ $(stat -c %a /opt/trusttunnel/trusttunnel_endpoint) == 755 ]]
+[[ $(systemctl show -p MainPID --value trusttunnel.service) != "$pid" ]]
+srv_health
+sha256sum -c "$fixture/before" >/dev/null
+# Run real backend and existing health through the actual embedded manager.
+# Inject post-activation failure from the test, not a production command option.
+hytr_component_python >"$fixture/manager.py"
+python3 -I - "$fixture/manager.py" <<'PY'
+import base64, importlib.util, os, pathlib, sys
+p=sys.argv[1]
+spec=importlib.util.spec_from_file_location("hytr_ci_components",p)
+m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+lock=m.approved_lock(base64.b64decode(m.EMBEDDED_LOCK),m.EMBEDDED_LOCK_SHA256)
+files,units=m.component_role_manifest(lock,"server","direct-tt",m.platform.machine())
+svc=m.SystemdComponentServices(units)
+path=files["trusttunnel-server"][0]
+path.chmod(0o700)
+before=path.stat().st_mtime_ns
+calls=[0]
+def health():
+    calls[0]+=1
+    ok=m.component_role_health("server","direct-tt",svc)
+    return ok and calls[0]!=2
+try:
+    m.component_update(lock,"server","direct-tt",m.platform.machine(),"trusttunnel-server",services=svc,health=health)
+    raise AssertionError("post-activation failure did not roll back")
+except m.ComponentTransactionError as e:
+    assert "previous state restored" in str(e), str(e)
+assert calls[0]==3
+assert path.stat().st_mode & 0o777==0o700 and path.stat().st_mtime_ns==before
+assert svc.verify_running()
+assert m.component_role_health("server","direct-tt",svc)
+print("PASS D2b real systemd restart and verified rollback")
+PY
+hytr_components_update trusttunnel-server
+sha256sum -c "$fixture/before" >/dev/null
+srv_health
+echo "PASS D2b actual installed server update/no-op/rollback with TLS and user data unchanged"
+)

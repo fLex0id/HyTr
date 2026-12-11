@@ -1,0 +1,270 @@
+"""D2b approved live component adapter. The canonical shell holds /run/hytr.lock.
+
+No public mutation CLI until D3. Production destinations, units and role health
+are fixed; tests may inject service/health implementations into Python only.
+"""
+import fcntl
+import platform
+import sys
+import time
+
+COMPONENT_JOURNAL = Path("/var/lib/tt/component-transactions")
+COMPONENT_INSTALLER = Path("/usr/local/sbin/hytr")
+COMPONENT_CONF = Path("/etc/tt/tt.conf")
+COMPONENT_LOCK = Path("/run/hytr.lock")
+# Historical upstream 2.14.0, already exercised in both upgrade orders by CI.
+# This is a prior-state authorization, NEVER an install source or rollback target.
+LEGACY_HY_MANIFEST_URL = "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0/hashes.txt"
+LEGACY_HY_MANIFEST_SHA = "ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627"
+
+
+def component_role_manifest(lock, role, mode, arch):
+    names = selected_components(lock, role, mode, arch)
+    files, executables = {}, {}
+    for name in names:
+        component, _ = resolve(lock, name, arch)
+        path, unit = component_path(name, component), service_for(name)
+        files[name] = (path, 0o755, 0, 0, unit)
+        executables[unit] = path
+        if component["verification"] == "sha256+gpg":
+            files[name + "-sig"] = (path.with_name(path.name + ".sig"), 0o644, 0, 0, None)
+            files[name + "-version"] = (path.parent / "VERSION", 0o644, 0, 0, None)
+    order = ("hytr-transport.service", "trusttunnel.service", "trusttunnel-client.service", "sing-box.service")
+    return files, {unit: executables[unit] for unit in order if unit in executables}
+
+
+def component_lifecycle(states):
+    active = {unit: state["active"] for unit, state in states.items()}
+    primary = [value for unit, value in active.items() if unit != "hytr-transport.service"]
+    tx_require(len(set(primary)) <= 1, "partial primary role service state")
+    tx_require(not any(primary) or active.get("hytr-transport.service", True),
+               "active primary role requires active interserver transport")
+
+
+def component_systemctl(*args, capture=False, timeout=90):
+    return subprocess.run(["systemctl", *args], check=True, timeout=timeout,
+                          text=True, stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
+                          stderr=subprocess.PIPE).stdout
+
+
+class SystemdComponentServices:
+    """Only existing managed units. Never creates units or changes their commands."""
+    def __init__(self, executables):
+        self.executables = dict(executables)
+
+    def state(self, unit, recovery=False):
+        tx_require(unit in self.executables, "unmanaged unit")
+        properties = ("LoadState", "ActiveState", "UnitFileState", "MainPID", "FragmentPath", "ExecStart")
+        raw = component_systemctl("show", unit, *("--property=" + p for p in properties),
+                                  capture=True, timeout=15)
+        value = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
+        tx_require(set(properties) <= set(value) and value["LoadState"] == "loaded",
+                   "unit not loaded: " + unit)
+        tx_require(value["FragmentPath"] == "/etc/systemd/system/" + unit,
+                   "unit outside managed systemd directory: " + unit)
+        paths = re.findall(r"(?:\{|;)\s*path=([^;]+?)\s*;", value["ExecStart"])
+        tx_require(paths == [str(self.executables[unit])], "unexpected ExecStart: " + unit)
+        tx_require(value["UnitFileState"] in ("enabled", "disabled"), "ambiguous unit enable state: " + unit)
+        active = value["ActiveState"]
+        pid = int(value["MainPID"])
+        tx_require(active in (("active", "inactive", "failed") if recovery else ("active", "inactive")),
+                   "ambiguous unit activity: " + unit)
+        tx_require((active == "active" and pid > 0) or (active != "active" and pid == 0),
+                   "inconsistent unit PID: " + unit)
+        return {"active": active == "active", "enabled": value["UnitFileState"] == "enabled"}, active
+
+    def capture(self, units):
+        return {unit: self.state(unit)[0] for unit in units}
+
+    def activate(self, changed, saved):
+        for unit in changed:
+            if saved[unit]["active"]:
+                component_systemctl("restart", unit)
+
+    def restore(self, changed, saved):
+        # Validate all units before changing any lifecycle state. A failed
+        # component restart may leave a failed unit; this is recoverable.
+        current = {unit: self.state(unit, recovery=True) for unit in saved}
+        for unit in reversed(tuple(saved)):
+            state, activity = current[unit]
+            if not saved[unit]["active"] and activity != "inactive":
+                component_systemctl("stop", unit)
+                if self.state(unit, recovery=True)[1] == "failed":
+                    component_systemctl("reset-failed", unit)
+        for unit in saved:
+            state, _ = current[unit]
+            if state["enabled"] != saved[unit]["enabled"]:
+                component_systemctl("enable" if saved[unit]["enabled"] else "disable", unit)
+        for unit in saved:
+            if saved[unit]["active"] and (unit in changed or not current[unit][0]["active"]):
+                component_systemctl("restart", unit)
+
+    def verify_running(self):
+        for unit, path in self.executables.items():
+            state, _ = self.state(unit)
+            disk = disk_identity(path)
+            if disk["state"] != "present":
+                return False
+            if state["active"]:
+                running = running_identity(unit)
+                if running["state"] != "running" or running["sha256"] != disk["sha256"]:
+                    return False
+        return True
+
+
+def component_new_attrs(path):
+    # Existing labels are preserved exactly by the kernel. A missing sidecar
+    # requires the target pathname's policy, not the staging directory label.
+    if not Path("/sys/fs/selinux/enforce").exists():
+        return None
+    context = subprocess.check_output(["matchpathcon", "-n", str(path)], text=True, timeout=10).strip()
+    tx_require(context.count(":") >= 2 and "\n" not in context, "no SELinux context for new file")
+    return {"security.selinux": base64.b64encode(context.encode() + b"\0").decode()}
+
+
+def component_require_lock():
+    tx_require(os.geteuid() == 0, "root required")
+    fd = os.fstat(9)
+    path = COMPONENT_LOCK.lstat()
+    tx_require(stat.S_ISREG(path.st_mode) and path.st_uid == 0 and path.st_nlink == 1
+               and not path.st_mode & 0o022 and (fd.st_dev, fd.st_ino) == (path.st_dev, path.st_ino),
+               "expected existing global HYTR lock on fd 9")
+    fcntl.flock(9, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def component_installed_scope(role, mode):
+    tx_require(disk_identity(COMPONENT_INSTALLER)["state"] == "present", "unsafe installed HYTR manager")
+    fd = os.open(COMPONENT_CONF, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as stream:
+        st = os.fstat(stream.fileno())
+        tx_require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_nlink == 1
+                   and not st.st_mode & 0o022 and st.st_size <= 1024 * 1024, "unsafe HYTR config")
+        text = stream.read(1024 * 1024 + 1).decode("utf-8")
+    values = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep and key in ("EDITION", "ROLE", "LINK_MODE"):
+            tx_require(key not in values, "duplicate HYTR role config")
+            values[key] = value.strip('"')
+    tx_require(values.get("EDITION") == "hytr" and values.get("ROLE") == role
+               and values.get("LINK_MODE", "direct-tt") == mode, "installed role/mode mismatch")
+
+
+def component_role_health(role, mode, services):
+    if not services.verify_running():
+        return False
+    # Use the existing role/link checks, never substitute a version smoke for
+    # network health. An intentionally disabled primary with an active link
+    # gets the link check only, not a forced startup or a gateway exit probe.
+    code = r'''
+set -uo pipefail
+source <(sed '$d' /usr/local/sbin/hytr)
+conf_load
+[[ $(role) == "$1" && $(cf LINK_MODE direct-tt) == "$2" ]] || exit 1
+if hytr_is_link && systemctl is-active --quiet hytr-transport; then
+  hytr_link_check || exit 1
+fi
+if [[ $1 == server ]]; then
+  if systemctl is-active --quiet trusttunnel; then srv_health || exit 1; fi
+else
+  HY_TUNNEL_OPTIONAL=0
+  if systemctl is-active --quiet sing-box; then gw_health || exit 1; fi
+fi
+exit 0
+'''
+    result = subprocess.run(["bash", "-c", code, "hytr-component-health", role, mode],
+                            timeout=125, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return result.returncode == 0 and services.verify_running()
+
+
+def component_legacy_hysteria(arch, work, checksum):
+    asset = work / "legacy-hysteria-hashes.txt"
+    acquire(LEGACY_HY_MANIFEST_URL, LEGACY_HY_MANIFEST_SHA, asset)
+    filename = "hysteria-linux-" + ("amd64" if platform_of(arch) == "linux-x86_64" else "arm64")
+    hashes = []
+    for line in asset.read_text(encoding="utf-8").splitlines():
+        pieces = line.split()
+        if len(pieces) == 2 and pieces[1].lstrip("*").rsplit("/", 1)[-1] == filename:
+            hashes.append(pieces[0].lower())
+    return len(hashes) == 1 and tx_sha(hashes[0]) and checksum == hashes[0]
+
+
+def component_prepare_update(lock, role, mode, arch, name, work, manager):
+    """Authenticate all dependencies, but mutate only the explicit selection.
+
+    No arbitrary installed executable is run. Unsupported legacy identities
+    are refused; D3 extends authorized migration using exact historical evidence.
+    """
+    names = selected_components(lock, role, mode, arch)
+    requested = set(selected_components(lock, role, mode, arch, name))
+    replacements = {}
+    # Recover before network access. A pending rollback never needs a download.
+    manager.recover()
+    key = work / ADGUARD_KEY
+    key.parent.mkdir(parents=True)
+    key.write_bytes(base64.b64decode(EMBEDDED_GPG_KEY, validate=True))
+    key.chmod(0o600)
+    for item in names:
+        component, asset = resolve(lock, item, arch)
+        binary = prepare(lock, item, arch, work / item, native=True, root=work)
+        expected = digest(binary)
+        path = manager.manifest[item][0]
+        manager._dir(path.parent)
+        old = manager._metadata(path, missing=True)
+        tx_require(old is not None, "missing installed component; use installation/migration: " + item)
+        if old["sha256"] != expected:
+            tx_require(item in requested, "unapproved dependency; update complete compatible set: " + item)
+            tx_require(item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]),
+                       "unknown installed identity; authorized migration required: " + item)
+        if item == "sing-box":
+            subprocess.run([str(binary), "-D", "/var/lib/sing-box", "check", "-c", "/etc/sing-box/config.json"],
+                           check=True, capture_output=True, timeout=60)
+        if item not in requested:
+            tx_require(old["mode"] == 0o755 and old["uid"] == 0 and old["gid"] == 0,
+                       "unsafe unselected dependency metadata: " + item)
+            continue
+        replacements[item] = (binary, expected)
+        if component["verification"] == "sha256+gpg":
+            signature = binary.with_name(binary.name + ".sig")
+            version = binary.parent / "VERSION"
+            version.write_text(component["tag"] + "\n", encoding="utf-8")
+            replacements[item + "-sig"] = (signature, digest(signature))
+            replacements[item + "-version"] = (version, digest(version))
+    return replacements
+
+
+def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None):
+    files, executables = component_role_manifest(lock, role, mode, arch)
+    services = services or SystemdComponentServices(executables)
+    manager = DurableComponentTransaction(
+        COMPONENT_JOURNAL, files, tuple(executables), services,
+        health or (lambda: component_role_health(role, mode, services)),
+        role + ":" + mode + ":" + platform_of(arch), EMBEDDED_LOCK_SHA256,
+        state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
+    manager.recover()
+    with tempfile.TemporaryDirectory(prefix="hytr-update-") as directory:
+        work = Path(directory)
+        replacements = component_prepare_update(lock, role, mode, arch, name, work, manager)
+        changed = manager.execute(replacements)
+    return changed
+
+
+def component_transaction_main(argv):
+    import argparse
+    parser = argparse.ArgumentParser(description="HYTR internal approved transaction adapter")
+    parser.add_argument("role", choices=("server", "gateway"))
+    parser.add_argument("mode", choices=MODES)
+    parser.add_argument("name", nargs="?")
+    args = parser.parse_args(argv)
+    try:
+        component_require_lock()
+        component_installed_scope(args.role, args.mode)
+        lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
+        changed = component_update(lock, args.role, args.mode, platform.machine(), args.name)
+        print("HYTR: component transaction accepted" if changed else "HYTR: approved components unchanged")
+        return 0
+    except ComponentTransactionError as exc:
+        print("HYTR: " + str(exc), file=sys.stderr)
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError, tarfile.TarError):
+        print("HYTR: component preparation or transaction unavailable; inspect protected journal", file=sys.stderr)
+    return 1
