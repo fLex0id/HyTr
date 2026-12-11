@@ -114,7 +114,9 @@ class DurableComponentTransaction:
                 current = current / part
             st = current.lstat()
             tx_require(stat.S_ISDIR(st.st_mode) and st.st_uid == self.owner
-                       and not st.st_mode & 0o022, "unsafe directory in transaction path")
+                       and not st.st_mode & 0o022,
+                       "unsafe directory in transaction path: %s (uid=%d mode=%04o)" %
+                       (current, st.st_uid, stat.S_IMODE(st.st_mode)))
         if private:
             tx_require(stat.S_IMODE(st.st_mode) == 0o700, "journal directory must be private")
 

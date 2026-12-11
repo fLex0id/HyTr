@@ -245,3 +245,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — initial production adapter | Fixed compatible manifest, authenticated full preparation, systemd state/running digest and existing role health, bounded accepted snapshot retention, internal shell bridge; seven adapter tests and real Direct server restart/rollback test in CI. D2 OPEN, Link/gateway adapter acceptance and D3 migration remain pending. |
 
 | 2026-12-12 | D2b — extended actual service/network acceptance | Initial 05607a2 preflight and focused PASS. Added real fixed-path systemd paired fixture for both update sides, health rollback and SIGKILL recovery, plus retention/transient-state tests. No frozen matrix change. D2 OPEN pending full CI. |
+
+| 2026-12-12 | D2b — initial Direct FAIL | 48885787569 job 150339382546, new transaction refused unsafe directory after native prepare, before mutation; inherited Direct tests passed. Added exact path/uid/mode diagnostics and disposable-runner ancestor hardening without loosening production checks. Full new paired systemd tests included; D2 remains OPEN. |

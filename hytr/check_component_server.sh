@@ -6,6 +6,8 @@ set -euo pipefail
 source <(sed '$d' dist/hytr.sh)
 conf_load
 [[ $(role) == server && $(srv_domain) == hy-server.test ]]
+bash hytr/ci_secure_component_paths.sh
+stat -c 'D2b managed directory %n uid=%u gid=%g mode=%a' /opt/trusttunnel /var/lib/tt
 exec 9>/run/hytr.lock
 flock -w 120 9
 fixture=$(mktemp -d)

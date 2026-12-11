@@ -258,6 +258,7 @@ jobs:
           # This additional fixture creates network namespaces on the disposable
           # runner so PID 1 can attach real units to them. All IPs/routes/nft
           # rules remain inside those namespaces. The previous matrix is unchanged.
+          sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
           sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --component-transaction
       - uses: actions/upload-artifact@v4
         with:
