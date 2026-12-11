@@ -1,0 +1,85 @@
+name: HYTR isolated r2 reconstruction audit
+on:
+  push:
+    branches: [feature/hytr-0.4.0]
+    paths:
+      - 'components/trusttunnel-client/**'
+      - '.github/workflows/hytr-r2-rebuild.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          bash -n components/trusttunnel-client/prepare-toolchain.sh
+          bash -n components/trusttunnel-client/rebuild.sh
+          python3 -m unittest discover -s components/trusttunnel-client -p test_audit_graph.py -v
+  rebuild:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: TrustTunnel/TrustTunnelClient
+          ref: 232f151ea9864849a422666f1ce73ddc1bb4de3a
+          path: upstream
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: AdguardTeam/NativeLibsCommon
+          ref: 9d05accbe1f22764350fd5dcd6726244be0b2b96
+          path: upstream-native
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: AdguardTeam/DnsLibs
+          ref: 58b8c047a651679906cf58c384450e0c5787a628
+          path: upstream-dns
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.13.18'
+      - name: Acquire and record pinned reconstruction toolchain
+        run: bash components/trusttunnel-client/prepare-toolchain.sh "$RUNNER_TEMP/r2"
+      - name: Enforce Conan graph and build/test unapproved candidate
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: bash components/trusttunnel-client/rebuild.sh "$ARCH" upstream upstream-native upstream-dns "$RUNNER_TEMP/r2"
+      - name: Upload diagnostics and candidate (never production)
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: r2-reconstruction-${{ matrix.arch }}-not-for-production
+          path: |
+            ${{ runner.temp }}/r2/*.json
+            ${{ runner.temp }}/r2/*.lock
+            ${{ runner.temp }}/r2/*.txt
+            ${{ runner.temp }}/r2/*.tsv
+            ${{ runner.temp }}/r2/*.sha256
+            ${{ runner.temp }}/r2/SHA256SUMS
+            ${{ runner.temp }}/r2/LICENSE
+            ${{ runner.temp }}/r2/conanfiles.tar.gz
+            ${{ runner.temp }}/r2/trusttunnel_client-hytr-*
+            ${{ runner.temp }}/r2/wheels/
+          if-no-files-found: warn
+          retention-days: 90

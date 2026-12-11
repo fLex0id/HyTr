@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "classification": "reconstructed-inputs-not-historical-byte-approval",
+  "sources": {
+    "client": {
+      "repository": "TrustTunnel/TrustTunnelClient",
+      "commit": "232f151ea9864849a422666f1ce73ddc1bb4de3a"
+    },
+    "native": {
+      "repository": "AdguardTeam/NativeLibsCommon",
+      "commit": "9d05accbe1f22764350fd5dcd6726244be0b2b96"
+    },
+    "dns": {
+      "repository": "AdguardTeam/DnsLibs",
+      "commit": "58b8c047a651679906cf58c384450e0c5787a628"
+    }
+  },
+  "provider": {
+    "url": "https://github.com/AdguardTeam/NativeLibsCommon/releases/download/v8.2.3/conanfiles.tar.gz",
+    "sha256": "b0c9d803c92432316416d5281c098014947869c5fd43db0909bb9be2a7c52c27",
+    "historical_bytes_proven": false
+  },
+  "toolchain": {
+    "python": "3.13.18",
+    "conan": "2.35.0",
+    "clang": "21.1.8",
+    "llvm_deb": "1:21.1.8~++20251221032922+2078da43e25a-1~exp1~20251221153059.70",
+    "ninja_deb": "1.11.1-2",
+    "gcc_major": "13",
+    "cmake_observed": "3.31.6",
+    "llvm_key_fingerprint": "6084F3CF814B57C1CF12EFD515CF4D18AF4F7421"
+  },
+  "patches": [
+    "patches/socks-bound-if.patch",
+    "patches/native-libs-conan.patch",
+    "patches/native-libs-network-monitor.patch"
+  ],
+  "historical_run": 48800762799,
+  "limitations": [
+    "Historical runner image, full wheel and apt digests, locally built package revisions, provider archive bytes and full source-cache contents were not captured.",
+    "Recipe revisions and downloaded package revisions are enforced; newly built dependency package revisions must be captured before a replay can be certified.",
+    "A successful historical byte comparison and a reproducible new locked build are distinct acceptance criteria. No candidate promotion."
+  ]
+}
