@@ -144,3 +144,7 @@ Product 6db3ce030a0e98aed7bdf87251cc390080b4aebe, candidate head a7a131e96d74060
 ## 22. Exact ACL and deadline correction checkpoint
 
 Product 9f86035c250210041557d97c2faa544d76490b03, candidate head 66258a8b174ecc2892c64cfa0e1119c262516a13. Installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98, unchanged lock. Targeted 48894130345 actual Direct PASS 150368103718, paired 150368104090 pending; focused 48894130358 pending; full 48894130791 queued. Prior 6db3ce0 gateway actual 86.93/87.87/87.85s PASS; later metadata mismatch, server not reached. Mode/ACL reconciliation and deadline checks implemented. Prior full 48892794656 preflight 150367563444 actual TP PASS, prior bind conflict owner unknown; no TP changes. D3 safe historical VERSION migration required but no D3/E before exact gate. See D2-GATE. Protected refs and F unchanged.
+
+## 23. Current focused gate passed
+
+48894130358 job 150368102281 full PASS, 23+15, 11/51/66, installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98 and transcript artifact 16579514859. Targeted actual Direct PASS; exact paired/full still pending. D2 not closed. No further source change without actual test evidence. D3 historical VERSION migration remains required after D2.

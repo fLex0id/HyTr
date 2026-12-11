@@ -271,3 +271,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — gateway network convergence proved, ACL-mode defect | 48892794653 Direct PASS; gateway SIGKILL PASS, activation 86.93s / rollback 87.87s / upgrade 87.85s, multi-component metadata FAIL with rollback PASS. Real local ACL mismatch reproduced; mode/ACL reconciliation and deadline propagation added. Server role pending, D2 OPEN. |
 
 | 2026-12-12 | D2b — ACL/deadline correction exact checkpoint | 9f86035 runtime, 66258a8 candidate, exact installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98; targeted Direct PASS, Link pending; 6db3ce0 full preflight including real TP integration PASS, earlier port-owner unknown. Full current 48894130791, focused 48894130358, targeted 48894130345. D2 OPEN. |
+
+| 2026-12-12 | D2b — current focused PASS | 48894130358: 23 kernel/15 adapter/11 CLI/51 contracts/66 PTY, exact installer 867c3938…, artifact 16579514859; real ACL and deadline tests PASS. Targeted Direct PASS, paired/full pending. D2 OPEN. |
