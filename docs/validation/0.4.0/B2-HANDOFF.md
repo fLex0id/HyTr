@@ -351,3 +351,14 @@ B2 deferred, not passed. Before E acceptance, retrieve these archives (before ex
 2026-12-11T19:39:29.5937622Z Artifact r2-reconstruction-aarch64-not-for-production.zip successfully finalized. Artifact ID 16561144749
 2026-12-11T19:39:29.5939254Z Artifact r2-reconstruction-aarch64-not-for-production has been successfully uploaded! Final size is 322110840 bytes. Artifact ID is 16561144749
 ```
+
+## Independently downloaded final archives
+
+Both complete ZIPs were downloaded and their SHA256 matched the CI digests. Each of the two binary members and the Conan cache archive was streamed through SHA256 locally; the internal checksums matched. Build and replay identity JSON are byte-identical and resolved-refs.json/replay-refs.json are byte-identical on each architecture. This isolates remaining reproducibility work without claiming its cause.
+
+| Architecture | Initial candidate SHA256 | Replay SHA256 | Conan cache SHA256 | Build identity |
+|---|---|---|---|---|
+| x86_64 | 7920bce20bef3f38e40603e0f60359ead2ef49f49bdbdcf82ad5f6211adcb35e | f4a52ed8fdfd3fb7d3bc00d568cbe537f56502d05317887191b99ea06369dcb8 | e382ea6153748ac812884937d3f60483f7383691ff5dcfe747580b6f6a5759dc | 5201d62c8664762bf9153e5031a777fbad84869ea989eecdf2f2d0acd8b38cab |
+| aarch64 | 10f8d42103257ee093b43133b2ce69eb0e4dec45929418cb7513719eb85c84eb | 260ecc7ee87f94c1d20784b98f577f2659676bc4010501afe4b3b203dec6bcb4 | 35f251e539a50d199950e113874f63f88f9e4f9bdf6a40c27964327a6ca7f50c | 52fd5392792c43ef8ec21881d8d85f4959bb2b4da0c24fc5743c09597c9e8520 |
+
+These are diagnostic-only, not new approved digests. B2 remains OPEN/FAIL. The 322 MB ZIPs remain available as CI artifacts with retention noted above; verified downloaded copies can be archived outside Git. No further B2 investigation is required for C/D.
