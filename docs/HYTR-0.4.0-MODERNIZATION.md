@@ -207,3 +207,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C5 — canonical gateway helpers | Перенесён полный inherited gateway helper region (453 строки, exact blob a93b0ba); устранены 5 замен и динамический block, sing-box version + 2 архитектурных SHA из lock через явные токены. Существующий update/guard/routing сохранён без изменений, D отдельно. [C5-GATE.md](validation/0.4.0/C5-GATE.md), gate OPEN. |
 
 | 2026-12-11 | C5 — CI environment fix | 48867351423 focused PASS, main 48867351593 Link FAIL до сетевых тестов (Microsoft APT HTTP 403, exit 100). Исправлены только CI steps: signed Ubuntu .sources, retry, fail-closed update. Повторный запуск обязателен; C5 OPEN, C6 не начат. |
+
+| 2026-12-11 | C5 PASS | 48867351423 exact installer/lock, 11 CLI/51 contracts/66 PTY and comparator negative PASS; CI-only fix 519b7dd, повтор 48868117923 preflight, approved reuse/smoke и оба Native sing-box/network tools PASS. Первичный APT FAIL сохранён; сетевой повтор ещё выполняется. C4 дополнительный CI cancelled, не PASS. C5 source-only gate passed; C6 разрешён. |
