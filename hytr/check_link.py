@@ -51,7 +51,7 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None):
+def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None):
     assert not (ingress6 and dual)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
@@ -117,8 +117,23 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         # Match the shipped systemd service environment in the isolated lab.
         server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==listener else hy,"server","-c",configs[listener])
         client_cmd=ns(connector,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==connector else hy,"client","-c",configs[connector])
-        outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
-        outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
+        managed=None
+        if transaction_role is not None:
+            from component_link_fixture import LinkTransactionFixture
+            assert old_role==transaction_role and transaction_role in (G,E) and dual
+            managed=LinkTransactionFixture(ROOT,bins,mode,"gateway" if transaction_role==G else "server")
+            stack.callback(managed.cleanup)
+            managed.setup()
+        if transaction_role==listener:
+            managed.start("hytr-transport.service",listener,oldhy,["server","-c",configs[listener]],"hytr-link")
+            outer_server=None
+        else:
+            outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
+        if transaction_role==connector:
+            managed.start("hytr-transport.service",connector,oldhy,["client","-c",configs[connector]],"hytr-link")
+            outer_client=None
+        else:
+            outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
         # Render the actual preserved application server and gateway, using only lab-specific paths.
         embedded=d/"embedded.py"
         text=(ROOT/"dist/hytr.sh").read_text()
@@ -151,7 +166,11 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         exported=subprocess.check_output([endpoint,str(vpn),str(sec/"hosts.toml"),"-c","ci","-a",exit_ip+":"+str(TT_PORT),"--format","toml"],text=True,timeout=20)
         ep=tt.endpoint_from_toml(exported);ep["upstream_protocol"]=proto
         assert ep["hostname"]=="vpn.test" and ep.get("certificate") and not ep.get("skip_verification",False)
-        ttserver=stack.enter_context(process(ns(E,endpoint,fixture,sec/"hosts.toml"),d/"tt-server.log"))
+        if transaction_role==E:
+            managed.start("trusttunnel.service",E,pathlib.Path(endpoint),[fixture,sec/"hosts.toml"])
+            ttserver=None
+        else:
+            ttserver=stack.enter_context(process(ns(E,endpoint,fixture,sec/"hosts.toml"),d/"tt-server.log"))
         gw=d/"gateway";gw.mkdir(mode=0o755)
         gcert=gw/"cert.pem";gkey=gw/"key.pem";certificate(gcert,gkey,"gw.test")
         tt.ETC=str(gw);tt.CONF=str(gw/"tt.conf");tt.EP_FILE=str(gw/"endpoint.json");tt.PIN_FILE=str(gw/"endpoint.ip");tt.HY_USERS=str(gw/"hy-users.json")
@@ -193,10 +212,19 @@ gw_guard && hy_guard
         assert subprocess.run(wrong,capture_output=True,timeout=7).returncode!=0
         public=ns(G,*base,"--resolve","vpn.test:%d:%s"%(TT_PORT,exit_ip),url)
         assert subprocess.run(public,capture_output=True,timeout=7).returncode!=0
-        cli=stack.enter_context(process(ns(G,"runuser","-u","ttclient","--",ttclient,"--config",gw/"trusttunnel_client.toml"),d/"tt-client.log"))
+        if transaction_role==G:
+            managed.start("trusttunnel-client.service",G,ttclient,["--config",gw/"trusttunnel_client.toml"],"ttclient")
+            cli=None
+        else:
+            cli=stack.enter_context(process(ns(G,"runuser","-u","ttclient","--",ttclient,"--config",gw/"trusttunnel_client.toml"),d/"tt-client.log"))
         # Test actual ingress and authenticated egress, not only WG state.
         go(G,sb,"check","-c",sbcfg)
-        gateway=stack.enter_context(process(ns(G,"runuser","-u","sing-box","--",sb,"run","-c",sbcfg),d/"sb-gateway.log"))
+        if transaction_role==G:
+            config_path=managed.gateway_config(sbcfg)
+            managed.start("sing-box.service",G,sb,["run","-c",config_path],"sing-box")
+            gateway=None
+        else:
+            gateway=stack.enter_context(process(ns(G,"runuser","-u","sing-box","--",sb,"run","-c",sbcfg),d/"sb-gateway.log"))
         users=tt.hy_load()
         client_cfg={"log":{"level":"warn"},"inbounds":[{"type":"mixed","tag":"local","listen":"127.0.0.1","listen_port":11080}],
                     "outbounds":[{"type":"hysteria2","tag":"hy","server":gw6 if ingress6 else "127.0.0.1","server_port":INGRESS,"password":users["users"]["ci"],
@@ -269,6 +297,13 @@ gw_guard && hy_guard
         send="import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(8); s.sendto(b'udp-ci',('127.0.0.1',1054)); assert s.recv(64)==b'udp-ci'"
         go(G,sys.executable,"-c",send)
         print("PASS",mode,obfs,proto,"UDP echo over full chain",flush=True)
+        if managed is not None:
+            # This extra scenario uses actual host systemd with isolated network
+            # namespaces; no test-only path or fault injection CLI in the product.
+            protected=[*sec.glob("*.toml"),*etc.rglob("*"),*gw.rglob("*"),
+                       *[p for n in (G,E) for p in (d/n).glob("*")]]
+            managed.exercise(through,through6,ns(G,sys.executable,"-c",send),retry,MARK,protected)
+            return
         stop(outer_client)
         assert subprocess.run(through,capture_output=True,timeout=8).returncode!=0,"unexpected direct fallback"
         outer_client=stack.enter_context(process(client_cmd,d/"outer-client-restart.log"))
@@ -278,6 +313,13 @@ gw_guard && hy_guard
 if __name__=="__main__":
     assert os.geteuid()==0
     bins=pathlib.Path(sys.argv[1]).resolve()
+    if sys.argv[2:]==["--component-transaction"]:
+        assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
+        for target in (G,E):
+            one(bins,"reverse-hy2","gecko","http2","gecko",outer6=True,dual=True,
+                old_role=target,transaction_role=target)
+        sys.exit(0)
+    assert len(sys.argv)==2
     for mode in ("reverse-hy2", "direct-hy2"):
         for obfs in ("none", "salamander"):
             for proto in ("http2", "http3"):

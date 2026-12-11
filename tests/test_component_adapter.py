@@ -108,6 +108,19 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual([x.args[1] for x in prep.call_args_list], ["hysteria2", "hytr-client", "sing-box"])
                 run.assert_called_once()
 
+    def test_recovery_allows_transient_failed_activation(self):
+        m = self.m
+        unit = "trusttunnel.service"
+        path = Path("/opt/trusttunnel/trusttunnel_endpoint")
+        backend = m.SystemdComponentServices({unit: path})
+        info = ("LoadState=loaded\nActiveState=activating\nUnitFileState=enabled\nMainPID=0\n"
+                "FragmentPath=/etc/systemd/system/trusttunnel.service\n"
+                "ExecStart={ path=" + str(path) + " ; argv[]=ignored ; }\n")
+        with patch.object(m, "component_systemctl", return_value=info):
+            with self.assertRaises(m.ComponentTransactionError):
+                backend.capture((unit,))
+            self.assertEqual(backend.state(unit, recovery=True)[1], "activating")
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

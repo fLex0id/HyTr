@@ -1,0 +1,191 @@
+"""D2b actual systemd + paired network test; disposable runner only.
+
+Systemd sees real host-mounted network namespaces, each target's actual fixed
+component paths, and real native binaries. The peer and origin use the existing
+isolated check_link fixture. No production service/config or user is touched.
+"""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import types
+
+from check_trusttunnel import run
+
+
+class LinkTransactionFixture:
+    def __init__(self, root, bins, mode, role):
+        assert os.geteuid() == 0 and os.environ.get("GITHUB_ACTIONS") == "true"
+        self.role, self.mode, self.bins = role, mode, bins
+        self.m = types.ModuleType("hytr_component_link_test")
+        installer = root / "dist/hytr.sh"
+        self.m.__file__ = str(installer)
+        script = installer.read_text()
+        payload = script.split("cat <<'HYTR_COMPONENT_PY_EOF'\n", 1)[1].split("\nHYTR_COMPONENT_PY_EOF\n", 1)[0]
+        exec(compile(payload, str(installer), "exec"), self.m.__dict__)
+        self.lock = self.m.approved_lock(base64.b64decode(self.m.EMBEDDED_LOCK), self.m.EMBEDDED_LOCK_SHA256)
+        self.arch = self.m.platform.machine()
+        self.files, self.executables = self.m.component_role_manifest(self.lock, role, mode, self.arch)
+        self.services = self.m.SystemdComponentServices(self.executables)
+        self.directories = [Path("/var/lib/tt"),
+                            Path("/opt/trusttunnel") if role == "server" else Path("/opt/trusttunnel_client")]
+        if role == "gateway":
+            self.directories += [Path("/etc/sing-box"), Path("/var/lib/sing-box")]
+        self.binaries = [Path("/usr/local/bin/hytr-hysteria")]
+        if role == "gateway":
+            self.binaries += [Path("/usr/local/bin/sing-box")]
+        self.unit_files = [Path("/etc/systemd/system") / unit for unit in self.executables]
+        self.created_dirs, self.created_binaries, self.created_units = [], [], []
+
+    def setup(self):
+        for path in self.directories + self.binaries + self.unit_files:
+            assert not os.path.lexists(path), "refusing to overwrite runner path " + str(path)
+        # Ensure no unrelated installed unit is shadowed even by a new file.
+        for unit in self.executables:
+            raw = subprocess.check_output(["systemctl", "show", unit, "-p", "LoadState", "--value"], text=True).strip()
+            assert raw == "not-found", "refusing to shadow installed unit " + unit
+        for path in self.directories:
+            path.mkdir(mode=0o755)
+            self.created_dirs.append(path)
+
+    def gateway_config(self, source):
+        path = Path("/etc/sing-box/config.json")
+        shutil.copy2(source, path)
+        st = source.stat()
+        os.chown(path, st.st_uid, st.st_gid)
+        return path
+
+    def start(self, unit, namespace, source, args, user=None):
+        target = self.executables[unit]
+        if target in self.binaries:
+            self.created_binaries.append(target)
+        assert not os.path.lexists(target)
+        shutil.copy2(source, target)
+        target.chmod(0o755)
+        if unit == "trusttunnel.service":
+            _, _ = self.m.resolve(self.lock, "trusttunnel-server", self.arch)
+            signature = self.bins.parent / "tt-server" / "trusttunnel_endpoint.sig"
+            shutil.copyfile(signature, target.with_name(target.name + ".sig"))
+            target.with_name(target.name + ".sig").chmod(0o644)
+            version = target.parent / "VERSION"
+            version.write_text(self.lock["components"]["trusttunnel-server"]["tag"] + "\n")
+            version.chmod(0o644)
+        values = [str(target), *map(str, args)]
+        assert all(not any(c.isspace() or c in '"\\' for c in value) for value in values)
+        unit_path = Path("/etc/systemd/system") / unit
+        self.created_units.append(unit)
+        content = "[Unit]\nDescription=Disposable HYTR D2b CI fixture\n[Service]\n"
+        content += "Type=exec\nNetworkNamespacePath=/run/netns/" + namespace + "\n"
+        if user:
+            content += "User=" + user + "\n"
+        content += "Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1\n"
+        content += "ExecStart=" + " ".join(values) + "\nRestart=on-failure\nRestartSec=1\n"
+        content += "[Install]\nWantedBy=multi-user.target\n"
+        unit_path.write_text(content)
+        unit_path.chmod(0o644)
+        run("systemctl", "daemon-reload")
+        run("systemctl", "start", unit)
+        if unit == "hytr-transport.service":
+            run("systemctl", "enable", unit)
+
+    def cleanup(self):
+        for unit in reversed(self.created_units):
+            subprocess.run(["systemctl", "disable", "--now", unit], capture_output=True, timeout=30)
+            (Path("/etc/systemd/system") / unit).unlink(missing_ok=True)
+        if self.created_units:
+            subprocess.run(["systemctl", "daemon-reload"], check=True, timeout=30)
+        for path in self.created_binaries:
+            path.unlink(missing_ok=True)
+        for path in reversed(self.created_dirs):
+            shutil.rmtree(path)
+
+    @staticmethod
+    def hashes(paths):
+        return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
+
+    def exercise(self, through, through6, udp, retry, marker, protected):
+        m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
+        unit = "hytr-transport.service"
+        binary = self.files["hysteria2"][0]
+        old_digest = m.digest(binary)
+        new_digest = m.resolve(lock, "hysteria2", arch)[1]["sha256"]
+        assert old_digest != new_digest
+        old_meta = (binary.stat().st_mode, binary.stat().st_uid, binary.stat().st_gid,
+                    {n: os.getxattr(binary, n) for n in os.listxattr(binary)})
+        protected = list(protected)
+        if role == "gateway":
+            protected.append(Path("/etc/sing-box/config.json"))
+        baseline = self.hashes(protected)
+        initial = svc.capture(tuple(self.executables))
+        assert initial[unit] == {"active": True, "enabled": True}
+        assert all(s["active"] for s in initial.values())
+        assert all(not s["enabled"] for u, s in initial.items() if u != unit)
+        other_pids = {u: m.service_snapshot(u)[1] for u in initial if u != unit}
+
+        def health():
+            if not svc.verify_running():
+                return False
+            retry(through, marker, 30)
+            retry(through6, marker, 30)
+            run(*udp)
+            return True
+
+        def update(**kw):
+            return m.component_update(lock, role, mode, arch, "hysteria2", services=svc,
+                                      health=kw.pop("health", health), **kw)
+
+        assert health()
+        # Real interruption after the durable on-disk replacement, before
+        # service activation. Recovery must not require network downloads.
+        if role == "gateway":
+            def fault(phase, key=None):
+                if phase == "after-replace" and key == "hysteria2":
+                    os.kill(os.getpid(), signal.SIGKILL)
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    update(fault=fault)
+                finally:
+                    os._exit(10)
+            _, status = os.waitpid(pid, 0)
+            assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
+            assert m.digest(binary) == new_digest
+            manager = m.component_manager(lock, role, mode, arch, services=svc, health=health)
+            assert manager.recover()
+            assert m.digest(binary) == old_digest and health()
+            assert manager._index()["pending"] is None
+            print("PASS D2b real service interrupted after replace; offline recovery and full network", flush=True)
+
+        calls = 0
+        def fail_post_activation():
+            nonlocal calls
+            calls += 1
+            ok = health()
+            return ok and calls != 2
+        try:
+            update(health=fail_post_activation)
+            raise AssertionError("post-activation failure unexpectedly accepted")
+        except m.ComponentTransactionError as exc:
+            assert "previous state restored" in str(exc), str(exc)
+        assert calls == 3 and m.digest(binary) == old_digest
+        assert svc.capture(tuple(self.executables)) == initial and health()
+        assert self.hashes(protected) == baseline
+        assert old_meta == (binary.stat().st_mode, binary.stat().st_uid, binary.stat().st_gid,
+                            {n: os.getxattr(binary,n) for n in os.listxattr(binary)})
+        print("PASS D2b real systemd " + role + " health-rejection rollback; TCP/UDP IPv4/IPv6", flush=True)
+        pid = m.service_snapshot(unit)[1]
+        assert update()
+        assert m.digest(binary) == new_digest and m.service_snapshot(unit)[1] != pid and health()
+        assert svc.capture(tuple(self.executables)) == initial
+        assert {u: m.service_snapshot(u)[1] for u in other_pids} == other_pids
+        assert self.hashes(protected) == baseline
+        assert old_meta == (binary.stat().st_mode, binary.stat().st_uid, binary.stat().st_gid,
+                            {n: os.getxattr(binary,n) for n in os.listxattr(binary)})
+        pid = m.service_snapshot(unit)[1]
+        assert not update() and m.service_snapshot(unit)[1] == pid
+        assert health()
+        print("PASS D2b real systemd " + role + " official prior -> approved binary, no-op, untouched credentials/certs/config/pairing", flush=True)

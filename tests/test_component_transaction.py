@@ -223,6 +223,16 @@ class DurableTests(unittest.TestCase):
         self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
         self.assertEqual(self.index()["pending"], generation)
 
+    def test_superseded_accepted_pruned_but_failed_evidence_retained(self):
+        self.assertTrue(self.transaction().execute(self.replacements()))
+        first = self.index()["accepted"]
+        orphan = self.journal / ("g-" + "f"*32)
+        orphan.mkdir(mode=0o700)
+        self.assertTrue(self.transaction().execute({"a": self.prepared("a", b"next-a")}))
+        self.assertFalse((self.journal / first).exists())
+        self.assertTrue(orphan.exists())
+        self.assertTrue((self.journal / self.index()["accepted"] / "old-a").exists())
+
     def test_accepted_snapshot_is_not_implicit_rollback(self):
         self.assertTrue(self.transaction().execute(self.replacements()))
         self.assertFalse(self.transaction().recover())

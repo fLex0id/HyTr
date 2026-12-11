@@ -252,6 +252,13 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           bash hytr/check_transport_upgrade.sh "$RUNNER_TEMP/tt-bins/hysteria-old" "$RUNNER_TEMP/tt-bins/hysteria"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 hytr/check_link.py "$1"' check "$RUNNER_TEMP/tt-bins"
+      - name: D2b real systemd transaction with paired network and both update sides
+        if: matrix.mode == 'link'
+        run: |
+          # This additional fixture creates network namespaces on the disposable
+          # runner so PID 1 can attach real units to them. All IPs/routes/nft
+          # rules remain inside those namespaces. The previous matrix is unchanged.
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --component-transaction
       - uses: actions/upload-artifact@v4
         with:
           name: tested-installer-${{ matrix.mode }}

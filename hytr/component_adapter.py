@@ -67,10 +67,11 @@ class SystemdComponentServices:
         tx_require(value["UnitFileState"] in ("enabled", "disabled"), "ambiguous unit enable state: " + unit)
         active = value["ActiveState"]
         pid = int(value["MainPID"])
-        tx_require(active in (("active", "inactive", "failed") if recovery else ("active", "inactive")),
-                   "ambiguous unit activity: " + unit)
-        tx_require((active == "active" and pid > 0) or (active != "active" and pid == 0),
-                   "inconsistent unit PID: " + unit)
+        tx_require(active in (("active", "inactive", "failed", "activating", "deactivating")
+                              if recovery else ("active", "inactive")), "ambiguous unit activity: " + unit)
+        tx_require(pid >= 0 and ((active == "active" and pid > 0)
+                   or (active in ("inactive", "failed") and pid == 0)
+                   or (recovery and active in ("activating", "deactivating"))), "inconsistent unit PID: " + unit)
         return {"active": active == "active", "enabled": value["UnitFileState"] == "enabled"}, active
 
     def capture(self, units):
@@ -97,6 +98,10 @@ class SystemdComponentServices:
                 component_systemctl("enable" if saved[unit]["enabled"] else "disable", unit)
         for unit in saved:
             if saved[unit]["active"] and (unit in changed or not current[unit][0]["active"]):
+                if current[unit][1] in ("failed", "activating", "deactivating"):
+                    component_systemctl("stop", unit)
+                    if self.state(unit, recovery=True)[1] == "failed":
+                        component_systemctl("reset-failed", unit)
                 component_systemctl("restart", unit)
 
     def verify_running(self):
@@ -151,8 +156,6 @@ def component_installed_scope(role, mode):
 
 
 def component_role_health(role, mode, services):
-    if not services.verify_running():
-        return False
     # Use the existing role/link checks, never substitute a version smoke for
     # network health. An intentionally disabled primary with an active link
     # gets the link check only, not a forced startup or a gateway exit probe.
@@ -219,28 +222,39 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager):
         if item == "sing-box":
             subprocess.run([str(binary), "-D", "/var/lib/sing-box", "check", "-c", "/etc/sing-box/config.json"],
                            check=True, capture_output=True, timeout=60)
-        if item not in requested:
-            tx_require(old["mode"] == 0o755 and old["uid"] == 0 and old["gid"] == 0,
-                       "unsafe unselected dependency metadata: " + item)
-            continue
-        replacements[item] = (binary, expected)
+        staged = {item: (binary, expected)}
         if component["verification"] == "sha256+gpg":
             signature = binary.with_name(binary.name + ".sig")
             version = binary.parent / "VERSION"
             version.write_text(component["tag"] + "\n", encoding="utf-8")
-            replacements[item + "-sig"] = (signature, digest(signature))
-            replacements[item + "-version"] = (version, digest(version))
+            staged[item + "-sig"] = (signature, digest(signature))
+            staged[item + "-version"] = (version, digest(version))
+        if item not in requested:
+            for field, (_, checksum) in staged.items():
+                target, filemode, uid, gid, _ = manager.manifest[field]
+                current = manager._metadata(target, missing=True)
+                tx_require(current is not None and current["sha256"] == checksum
+                           and (current["mode"], current["uid"], current["gid"]) == (filemode, uid, gid),
+                           "unapproved unselected dependency metadata: " + field)
+            continue
+        replacements.update(staged)
     return replacements
 
 
-def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None):
+def component_manager(lock, role, mode, arch, *, services=None, health=None, fault=None):
     files, executables = component_role_manifest(lock, role, mode, arch)
     services = services or SystemdComponentServices(executables)
-    manager = DurableComponentTransaction(
+    return DurableComponentTransaction(
         COMPONENT_JOURNAL, files, tuple(executables), services,
         health or (lambda: component_role_health(role, mode, services)),
         role + ":" + mode + ":" + platform_of(arch), EMBEDDED_LOCK_SHA256,
         state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
+
+
+def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None):
+    # Reject invalid explicit selection before any pending recovery or network I/O.
+    selected_components(lock, role, mode, arch, name)
+    manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault)
     manager.recover()
     with tempfile.TemporaryDirectory(prefix="hytr-update-") as directory:
         work = Path(directory)
