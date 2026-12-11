@@ -249,3 +249,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — initial Direct FAIL | 48885787569 job 150339382546, new transaction refused unsafe directory after native prepare, before mutation; inherited Direct tests passed. Added exact path/uid/mode diagnostics and disposable-runner ancestor hardening without loosening production checks. Full new paired systemd tests included; D2 remains OPEN. |
 
 | 2026-12-12 | D2b — staging and explicit rollback contract | Retry b3297a6 preflight PASS 15+8. Added protected staging cleanup after pending recovery and explicit retained-generation authorization via same transaction, no unapproved downgrade. Three new kernel tests. D2 OPEN, actual service/network acceptance required. |
+
+| 2026-12-12 | D2b — final expanded tests | b3297a6 focused 48887037823 PASS; new fixture checks rejected explicit legacy rollback, no staging residue and real multi-component primary update with unchanged transport PID. D2 still OPEN; exact new CI mandatory. |

@@ -202,7 +202,36 @@ class LinkTransactionFixture:
         assert health()
         print("PASS D2b real systemd " + role + " official prior -> approved binary, no-op, untouched credentials/certs/config/pairing", flush=True)
 
+        # The emergency snapshot of upstream Hysteria is not a permitted
+        # explicit rollback target under the frozen approved lock.
+        manager = m.component_manager(lock, role, mode, arch, services=svc, health=health)
+        accepted = manager._index()
+        try:
+            m.component_explicit_rollback(lock, role, mode, arch, services=svc, health=health)
+            raise AssertionError("unapproved historical rollback unexpectedly accepted")
+        except m.ComponentTransactionError as exc:
+            assert "not authorized" in str(exc), str(exc)
+        assert manager._index() == accepted and m.digest(binary) == new_digest
+        assert m.service_snapshot(unit)[1] == pid and health()
+        assert list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir()) == []
+        print("PASS D2b explicit rollback rejects non-approved emergency snapshot", flush=True)
+
         if role == "gateway":
+            # Exercise multi-component commit through the same manager. Both
+            # primary binaries keep their approved content but need a real
+            # atomic mode correction and restart; the transport must not restart.
+            pids = {u: m.service_snapshot(u)[1] for u in self.executables}
+            for name in ("hytr-client", "sing-box"):
+                self.files[name][0].chmod(0o700)
+            assert m.component_update(lock, role, mode, arch, services=svc, health=health)
+            assert m.service_snapshot(unit)[1] == pids[unit]
+            for u in ("trusttunnel-client.service", "sing-box.service"):
+                assert m.service_snapshot(u)[1] != pids[u]
+            assert all(self.files[n][0].stat().st_mode & 0o777 == 0o755
+                       for n in ("hytr-client", "sing-box"))
+            assert svc.capture(tuple(self.executables)) == initial and health()
+            assert self.hashes(protected) == baseline
+            print("PASS D2b real multi-component gateway commit; only affected primary units restarted", flush=True)
             # The shipped disable leaves the interserver transport running.
             # Test this legitimate mixed lifecycle with a real private TLS
             # request through the remaining link, not an external exit probe.
