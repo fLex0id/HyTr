@@ -189,3 +189,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C1 — canonical ingress | Начат перенос полного HYTR Python ingress в `hytr/ingress.py`: восемь замен build.py и две из traefik_overlay.py устранены; временно сохраняется один точный стык целого модуля с наследуемым сборщиком. Blob и SHA256 модуля побайтово совпали с извлечением из утверждённого 0.3.6. [C1-GATE.md](validation/0.4.0/C1-GATE.md), полный сравнительный CI обязателен. |
 
 | 2026-12-11 | C1 — проверка | `e01972b`: preflight PASS, точный SHA256 установщика 0.3.6, PTY 48861409674 PASS, повторное использование approved components и ARM smoke PASS. Полный CI 48861409643: 5/7 завершённых PASS, gate OPEN; см. C1-GATE. Архивы B2 скачаны и проверены отдельно, контрольные суммы записаны в engineering/hytr-r2-b2 a5785d6. |
+
+| 2026-12-11 | C1 PASS | CI 48861409643 8/8, PTY 48861409674 66/66, Direct 11 CLI / 51 contracts, Link real IPv4/IPv6/Dual Stack TCP/UDP and rollback/restart, candidate 16563008475. Установщик и lock неизменны. [C1-GATE.md](validation/0.4.0/C1-GATE.md). B2 archives rehashed and backed up to owner's persistent library, engineering branch unchanged. C2 разрешён. |
