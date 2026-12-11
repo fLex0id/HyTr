@@ -1,0 +1,97 @@
+name: HYTR pinned source patch equivalence
+on:
+  push:
+    branches: [feature/hytr-0.4.0]
+    paths:
+      - 'components/**'
+      - '.github/workflows/hytr-component-sources.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trusttunnel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: TrustTunnel/TrustTunnelClient
+          ref: 232f151ea9864849a422666f1ce73ddc1bb4de3a
+          path: upstream-client
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: AdguardTeam/NativeLibsCommon
+          ref: 9d05accbe1f22764350fd5dcd6726244be0b2b96
+          path: upstream-native
+          persist-credentials: false
+      - name: Compare ordinary patches to historical source transformations
+        run: |
+          set -euo pipefail
+          patches="$GITHUB_WORKSPACE/components/trusttunnel-client/patches"
+          for entry in "upstream-client:socks-bound-if:ttclient_patch" "upstream-native:native-libs-conan:network_monitor_patch"; do
+            IFS=: read -r dir patch legacy <<< "$entry"
+            git -C "$dir" worktree add --detach "$RUNNER_TEMP/$dir-legacy" HEAD
+            git -C "$dir" apply --check "$patches/$patch.patch"
+            git -C "$dir" apply "$patches/$patch.patch"
+            python3 "hytr/$legacy.py" "$RUNNER_TEMP/$dir-legacy"
+            git -C "$dir" diff --check
+            git -C "$dir" diff --binary > "$RUNNER_TEMP/$patch-new.diff"
+            git -C "$RUNNER_TEMP/$dir-legacy" diff --binary > "$RUNNER_TEMP/$patch-old.diff"
+            cmp "$RUNNER_TEMP/$patch-new.diff" "$RUNNER_TEMP/$patch-old.diff"
+          done
+          git -C upstream-native apply --check "$patches/native-libs-network-monitor.patch"
+          git -C upstream-native apply "$patches/native-libs-network-monitor.patch"
+          python3 - <<'PY'
+          import ast
+          import os
+          from pathlib import Path
+          code = ast.parse(Path("hytr/network_monitor_patch.py").read_text())
+          values = {n.targets[0].id: ast.literal_eval(n.value) for n in code.body
+                    if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+                    and n.targets[0].id in ("OLD", "NEW")}
+          before = Path(os.environ["RUNNER_TEMP"]) / "upstream-native-legacy/common/network_monitor.cpp"
+          old = before.read_text()
+          assert old.count(values["OLD"]) == 1
+          assert Path("upstream-native/common/network_monitor.cpp").read_text() == old.replace(values["OLD"], values["NEW"], 1)
+          print("PASS exact Conan recipe and monitor source equivalence")
+          PY
+  hysteria:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Compare ordinary queue patch with historical experiment
+        run: |
+          set -euo pipefail
+          export GOTOOLCHAIN=local GOWORK=off GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
+          go mod download -json github.com/apernet/quic-go@v0.65.1-0.20261109005002-2895f039137a > "$RUNNER_TEMP/module.json"
+          module=$(python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "module.json").read_text())
+          assert data["Sum"] == "h1:uCIlOCbXUtBkFk47HxIkQieCkV+zKv5VCDawLtj3Pkc="
+          assert data["GoModSum"] == "h1:J7UZVOMF2M1LiE3iiUZWPuy8YCPAcLJOwVURrfJCvc0="
+          if "Origin" in data:
+              assert data["Origin"]["Hash"] == "2895f039137a405a34cffbcb27510ad31717d89a"
+          print(data["Dir"])
+          PY
+          )
+          cp -a "$module" "$RUNNER_TEMP/quic-new"
+          cp -a "$module" "$RUNNER_TEMP/quic-legacy"
+          chmod -R u+w "$RUNNER_TEMP/quic-new" "$RUNNER_TEMP/quic-legacy"
+          patch="$GITHUB_WORKSPACE/components/hysteria2/patches/quic-queues.patch"
+          git -C "$RUNNER_TEMP/quic-new" apply --check "$patch"
+          git -C "$RUNNER_TEMP/quic-new" apply "$patch"
+          python3 experiments/patch_quic_queues.py "$RUNNER_TEMP/quic-legacy"
+          diff -r "$RUNNER_TEMP/quic-new" "$RUNNER_TEMP/quic-legacy"
+          echo "PASS exact two-limit patch equivalence"

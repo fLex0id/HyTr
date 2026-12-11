@@ -1,0 +1,79 @@
+diff --git a/trusttunnel/include/vpn/trusttunnel/config.h b/trusttunnel/include/vpn/trusttunnel/config.h
+--- a/trusttunnel/include/vpn/trusttunnel/config.h
++++ b/trusttunnel/include/vpn/trusttunnel/config.h
+@@ -40,6 +40,7 @@
+         std::string username;
+         std::string password;
+         std::string address;
++        std::string bound_if;
+     };
+ 
+     struct TunListener {
+diff --git a/trusttunnel/src/config.cpp b/trusttunnel/src/config.cpp
+--- a/trusttunnel/src/config.cpp
++++ b/trusttunnel/src/config.cpp
+@@ -350,6 +350,7 @@
+             .username = (*socks_config)["username"].value_or<std::string>({}),
+             .password = (*socks_config)["password"].value_or<std::string>({}),
+             .address = std::move(*address),
++            .bound_if = (*socks_config)["bound_if"].value_or<std::string>({}),
+     };
+ }
+ 
+diff --git a/trusttunnel/src/trusttunnel_client.cpp b/trusttunnel/src/trusttunnel_client.cpp
+--- a/trusttunnel/src/trusttunnel_client.cpp
++++ b/trusttunnel/src/trusttunnel_client.cpp
+@@ -267,6 +267,8 @@
+     std::string bound_if;
+     if (const auto *tun = std::get_if<TrustTunnelConfig::TunListener>(&config.listener)) {
+         bound_if = tun->bound_if;
++    } else if (const auto *socks = std::get_if<TrustTunnelConfig::SocksListener>(&config.listener)) {
++        bound_if = socks->bound_if;
+     }
+ 
+     auto client = std::make_shared<TrustTunnelClient>(std::move(config), std::move(callbacks));
+diff --git a/trusttunnel/test/test_trusttunnel_config.cpp b/trusttunnel/test/test_trusttunnel_config.cpp
+--- a/trusttunnel/test/test_trusttunnel_config.cpp
++++ b/trusttunnel/test/test_trusttunnel_config.cpp
+@@ -393,7 +393,8 @@
+ 
+ /// Build a configuration that `build_config` accepts: it needs a VPN mode, an endpoint and a listener.
+ /// `endpoint_extra` is appended to the `[endpoint]` table.
+-static std::optional<TrustTunnelConfig> build_full_config(std::string_view endpoint_extra) {
++static std::optional<TrustTunnelConfig> build_full_config(std::string_view endpoint_extra,
++        std::string_view socks_extra = {}) {
+     std::string config = std::string(R"(
+ vpn_mode = "general"
+ 
+@@ -407,7 +408,7 @@
+     config.append(endpoint_extra).append(R"(
+ [listener.socks]
+ address = "127.0.0.1:1080"
+-)");
++)").append(socks_extra);
+ 
+     toml::parse_result parsed = toml::parse(config);
+     EXPECT_TRUE(parsed) << "the test configuration must be valid TOML";
+@@ -417,6 +418,22 @@
+     return TrustTunnelConfig::build_config(parsed.table());
+ }
+ 
++TEST(TrustTunnelConfigParseTest, SocksBoundInterfaceDefaultsToAuto) {
++    auto config = build_full_config("");
++    ASSERT_TRUE(config.has_value());
++    const auto *socks = std::get_if<TrustTunnelConfig::SocksListener>(&config->listener);
++    ASSERT_NE(socks, nullptr);
++    EXPECT_TRUE(socks->bound_if.empty());
++}
++
++TEST(TrustTunnelConfigParseTest, SocksBoundInterfaceIsPreserved) {
++    auto config = build_full_config("", "bound_if = \"wg-hytr\"\n");
++    ASSERT_TRUE(config.has_value());
++    const auto *socks = std::get_if<TrustTunnelConfig::SocksListener>(&config->listener);
++    ASSERT_NE(socks, nullptr);
++    EXPECT_EQ(socks->bound_if, "wg-hytr");
++}
++
+ TEST(TrustTunnelConfigParseTest, TlsProfileDefaultsToChrome) {
+     std::optional config = build_full_config("");
+     ASSERT_TRUE(config.has_value());

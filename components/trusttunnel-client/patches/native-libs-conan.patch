@@ -1,0 +1,21 @@
+diff --git a/conanfile.py b/conanfile.py
+--- a/conanfile.py
++++ b/conanfile.py
+@@ -73,7 +73,16 @@
+         ref = described.group(1) if described else "v%s" % version
+         git = Git(self)
+         git.clone(url=self.vcs_url, target=".")
+-        git.checkout(ref)
++        git.checkout('9d05accbe1f22764350fd5dcd6726244be0b2b96')
++        from pathlib import Path
++        path = Path(self.source_folder) / 'common/network_monitor.cpp'
++        text = path.read_text(encoding='utf-8')
++        old = '    init_routing_table();\n\n    m_monitor_event.reset(event_new('
++        new = '    init_routing_table();\n    m_if_name = get_default_interface();\n\n    m_monitor_event.reset(event_new('
++        if text.count(old) != 1:
++            raise RuntimeError('HYTR Linux network monitor patch context mismatch')
++        path.write_text(text.replace(old, new, 1), encoding='utf-8')
++        self.output.info('HYTR r2: initialized Linux network snapshot before watcher')
+ 
+     def generate(self):
+         tc = CMakeToolchain(self)

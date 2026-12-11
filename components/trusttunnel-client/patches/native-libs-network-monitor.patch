@@ -1,0 +1,11 @@
+diff --git a/common/network_monitor.cpp b/common/network_monitor.cpp
+--- a/common/network_monitor.cpp
++++ b/common/network_monitor.cpp
+@@ -105,6 +105,7 @@
+     }
+ 
+     init_routing_table();
++    m_if_name = get_default_interface();
+ 
+     m_monitor_event.reset(event_new(
+             ev_base, m_monitor_sock_fd, EV_READ | EV_PERSIST,

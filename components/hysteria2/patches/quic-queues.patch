@@ -1,0 +1,24 @@
+diff --git a/datagram_queue.go b/datagram_queue.go
+--- a/datagram_queue.go
++++ b/datagram_queue.go
+@@ -13,7 +13,7 @@
+ 
+ const (
+ 	maxDatagramSendQueueLen = 32
+-	maxDatagramRcvQueueLen  = 128
++	maxDatagramRcvQueueLen  = 2048
+ )
+ 
+ type datagramQueue struct {
+diff --git a/internal/protocol/params.go b/internal/protocol/params.go
+--- a/internal/protocol/params.go
++++ b/internal/protocol/params.go
+@@ -40,7 +40,7 @@
+ const MaxServerUnprocessedPackets = 1024
+ 
+ // MaxConnUnprocessedPackets is the max number of packets stored in each connection that are not yet processed.
+-const MaxConnUnprocessedPackets = 256
++const MaxConnUnprocessedPackets = 2048
+ 
+ // MaxAcceptQueueSize is the maximum number of connections that the server queues for accepting.
+ // If the queue is full, new connection attempts will be rejected.
