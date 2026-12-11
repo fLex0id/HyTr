@@ -1,0 +1,55 @@
+name: HYTR independent component validation
+on:
+  push:
+    branches: [feature/hytr-0.4.0]
+    paths:
+      - 'components.toml'
+      - 'components.lock.json'
+      - 'build/component_registry.py'
+      - 'tests/test_component_registry.py'
+      - '.github/workflows/hytr-components.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 build/component_registry.py check
+          python3 -m unittest discover -s tests -p test_component_registry.py -v
+          sha256sum components.lock.json
+          python3 build/component_registry.py generate
+          git diff --exit-code -- components.lock.json
+  native:
+    needs: registry
+    strategy:
+      fail-fast: false
+      matrix:
+        component: [sing-box, trusttunnel-server, trusttunnel-client, hytr-client, hysteria2]
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+        arch: [x86_64, aarch64]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch exact approved bytes, authenticate, native smoke and verified reuse
+        env:
+          COMPONENT: ${{ matrix.component }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          python3 build/component_registry.py identity "$COMPONENT" "$ARCH"
+          python3 build/component_registry.py prepare "$COMPONENT" "$ARCH" "$RUNNER_TEMP/first" --cache "$RUNNER_TEMP/component-cache" --native --support
+          python3 build/component_registry.py prepare "$COMPONENT" "$ARCH" "$RUNNER_TEMP/second" --cache "$RUNNER_TEMP/component-cache" --native --support
+          diff -r "$RUNNER_TEMP/first" "$RUNNER_TEMP/second"
+          echo "PASS: native version and byte-identical verified reuse"
