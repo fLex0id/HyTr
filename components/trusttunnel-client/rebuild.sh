@@ -71,18 +71,25 @@ cat > "$out/wrapper/conan" <<'WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ ${1:-} == install ]]; then
-  for a in "$@"; do case "$a" in --update|-u|--lockfile*|-l|--format*|-f) echo "Unexpected graph override: $a" >&2; exit 1;; esac; done
   test ! -e "$HYTR_R2_OUT/graph.json"
-  # Graph resolution first, before compilation of the dependency packages.
+  # The pinned CMake provider already requests JSON and consumes stdout.
+  # Preserve that contract, stripping its duplicate format flag.
   shift
+  install_args=()
   graph_args=()
   for a in "$@"; do
+    case "$a" in
+      --format=json) continue;;
+      --update|-u|--lockfile*|-l|--format*|-f) echo "Unexpected graph override: $a" >&2; exit 1;;
+    esac
+    install_args+=("$a")
     case "$a" in -of=*|--output-folder=*) ;; *) graph_args+=("$a");; esac
   done
   "$HYTR_R2_REAL_CONAN" graph info "${graph_args[@]}" --lockfile="$HYTR_R2_LOCK" --format=json > "$HYTR_R2_OUT/prebuild-graph.json"
-  "$HYTR_R2_OUT/venv/bin/python" "$HYTR_R2_HERE/audit_graph.py" "$HYTR_R2_ARCH" verify "$HYTR_R2_OUT/prebuild-graph.json" "$HYTR_R2_OUT/prebuild-refs.json" --prebuild
-  "$HYTR_R2_REAL_CONAN" install "$@" --lockfile="$HYTR_R2_LOCK" --lockfile-out="$HYTR_R2_OUT/resolved-conan.lock" --lockfile-packages --format=json > "$HYTR_R2_OUT/graph.json"
-  "$HYTR_R2_OUT/venv/bin/python" "$HYTR_R2_HERE/audit_graph.py" "$HYTR_R2_ARCH" verify "$HYTR_R2_OUT/graph.json" "$HYTR_R2_OUT/resolved-refs.json"
+  "$HYTR_R2_OUT/venv/bin/python" "$HYTR_R2_HERE/audit_graph.py" "$HYTR_R2_ARCH" verify "$HYTR_R2_OUT/prebuild-graph.json" "$HYTR_R2_OUT/prebuild-refs.json" --prebuild >&2
+  "$HYTR_R2_REAL_CONAN" install "${install_args[@]}" --lockfile="$HYTR_R2_LOCK" --lockfile-out="$HYTR_R2_OUT/resolved-conan.lock" --lockfile-packages --format=json > "$HYTR_R2_OUT/graph.json"
+  "$HYTR_R2_OUT/venv/bin/python" "$HYTR_R2_HERE/audit_graph.py" "$HYTR_R2_ARCH" verify "$HYTR_R2_OUT/graph.json" "$HYTR_R2_OUT/resolved-refs.json" >&2
+  cat "$HYTR_R2_OUT/graph.json"
 else
   exec "$HYTR_R2_REAL_CONAN" "$@"
 fi

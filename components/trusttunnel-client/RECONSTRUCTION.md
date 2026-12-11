@@ -24,3 +24,7 @@ retained immutable build environment and source/package cache; until that
 replay succeeds, do not claim new-process reproducibility. The current workflow
 is a strict reconstruction audit, not a release or certification.
 Compare historical SHA separately; never rewrite approved r2 digests.
+
+## Captured environment lock (first reconstruction)
+
+[Run 48854843401](https://github.com/fLex0id/HyTr/actions/runs/48854843401) completed acquisition on both architectures. Artifacts 16559882566 and 16558819202 were downloaded and their ZIP and provider SHA256 verified locally. The actual CMake is 3.31.6, Ninja 1.13.2 (the runner's /usr/local/bin/ninja shadows the installed APT 1.11.1). Captured exact 19-wheel locks, complete dpkg inventory hashes, tool binary hashes, image identifiers and tool version output hashes are now enforced, not regenerated. These are new captured inputs, not evidence that the historical wheel bytes were identical. The initial compilation stopped before graph resolution: the provider passes --format=json, which the first strict wrapper incorrectly rejected. The corrected wrapper preserves validated graph JSON on stdout and audit diagnostics on stderr. Future environment drift fails closed; the hosted runner labels are not durable immutable images, so a separate offline/portable replay remains required.

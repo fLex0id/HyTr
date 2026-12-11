@@ -67,7 +67,8 @@ def file_sha(path):
 
 def build_identity(arch, extra_paths):
     paths = [HERE / "locks/r2-inputs.json", HERE / "locks/python-requirements.txt",
-             HERE / f"locks/conan-{arch}.lock", HERE / "observed-r2-toolchain.json",
+             HERE / f"locks/conan-{arch}.lock", HERE / f"locks/python-wheels-{arch}.lock",
+             HERE / "locks/environment.json", HERE / "observed-r2-toolchain.json",
              HERE / "audit_graph.py", HERE / "rebuild.sh", HERE / "prepare-toolchain.sh"]
     paths += sorted((HERE / "patches").glob("*.patch"))
     files = {str(p.relative_to(HERE)): file_sha(p) for p in paths}

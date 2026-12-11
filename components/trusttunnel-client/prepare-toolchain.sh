@@ -23,29 +23,12 @@ grep -F 'clang version 21.1.8' "$out/clang-version.txt"
 test "$(gcc -dumpversion | cut -d. -f1)" = 13
 cmake --version | tee "$out/cmake-version.txt"
 ninja --version | tee "$out/ninja-version.txt"
-# First capture exact Python wheels at exact versions, then install from the
-# checked local set with --require-hashes. PyPI is only an acquisition source.
-# The resulting wheel lock is a NEW input, not a reconstruction of historical wheel bytes.
-python -m pip download --only-binary=:all: --no-deps -r "$here/locks/python-requirements.txt" -d "$out/wheels"
-python - "$here/locks/python-requirements.txt" "$out" <<'PY'
-import hashlib, re, sys, zipfile
-from email.parser import BytesParser
-from pathlib import Path
-out = Path(sys.argv[2])
-def norm(s): return re.sub(r"[-_.]+", "-", s).lower()
-wanted = dict((norm(n), v) for n,v in (x.split("==") for x in Path(sys.argv[1]).read_text().splitlines() if x))
-found = {}
-for path in sorted((out/"wheels").glob("*.whl")):
-    with zipfile.ZipFile(path) as wheel:
-        names = [n for n in wheel.namelist() if n.endswith(".dist-info/METADATA")]
-        assert len(names) == 1
-        meta = BytesParser().parsebytes(wheel.read(names[0]))
-    name, version = norm(meta["Name"]), meta["Version"]
-    assert wanted.get(name) == version and name not in found, (name, version)
-    found[name] = f"{name}=={version} --hash=sha256:{hashlib.sha256(path.read_bytes()).hexdigest()}"
-assert set(found) == set(wanted)
-(out/"python-wheels.lock").write_text("\n".join(found[n] for n in sorted(found))+"\n")
-PY
+# Freeze the exact captured wheel bytes, not merely package versions.
+arch=$(uname -m)
+case "$arch" in x86_64|aarch64) ;; *) exit 1;; esac
+cp "$here/locks/python-wheels-$arch.lock" "$out/python-wheels.lock"
+python -m pip download --only-binary=:all: --no-deps --require-hashes \
+ -r "$out/python-wheels.lock" -d "$out/wheels"
 python -m venv "$out/venv"
 "$out/venv/bin/python" -m pip install --no-index --no-deps --require-hashes --find-links "$out/wheels" -r "$out/python-wheels.lock"
 "$out/venv/bin/python" -m pip check
@@ -65,3 +48,16 @@ dpkg-query -W -f='${binary:Package}\t${Version}\n' | LC_ALL=C sort > "$out/dpkg-
   done
 } > "$out/tool-binaries.sha256"
 printf '%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" > "$out/runner-image.txt"
+# Enforce the captured environment. A changed hosted image or package
+# inventory is a failure, not automatic acceptance of a new toolchain.
+python - "$here/locks/environment.json" "$out" "$arch" <<'PY'
+import hashlib, json, sys
+from pathlib import Path
+lock = json.loads(Path(sys.argv[1]).read_text())
+out = Path(sys.argv[2])
+for name, expected in lock["architectures"][sys.argv[3]]["files"].items():
+    actual = hashlib.sha256((out / name).read_bytes()).hexdigest()
+    if actual != expected:
+        raise SystemExit(f"environment drift: {name}: {actual} != {expected}")
+print("PASS exact reconstructed environment inventory and tool binary digests")
+PY
