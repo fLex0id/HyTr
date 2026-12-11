@@ -197,3 +197,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C2 PASS | 48865186824: exact installer/lock, 11 CLI, 51 frozen contracts, comparator negative check, 66 PTY PASS. 48865186841 preflight + approved native reuse PASS; full rerun Direct/Link ещё выполняется, не отмечен PASS. Эталонные байты идентичны C1 8/8; ворота source-only C2 пройдены, C3 разрешён; полный C suite обязателен. |
 
 | 2026-12-11 | C3 — canonical shell UI/core | Перенесены точные UI и core с исходной транзакцией/rollback; удалено 16 преобразований, теги TT/TTC/SB подставляются из lock через 3 явных токена. Git blob hashes подтверждены сравнением с эталонным установщиком. [C3-GATE.md](validation/0.4.0/C3-GATE.md), gate OPEN. |
+
+| 2026-12-11 | C3 PASS | 48865948096 exact installer/lock, 11 CLI/51 contracts/66 PTY and comparator negative PASS; 48865948047 preflight and approved reuse/smoke PASS. C2 additional main CI cancelled by existing concurrency, not marked PASS. C3 source-only gate passed; C4 authorized; final C full integration mandatory. |
