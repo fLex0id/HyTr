@@ -219,3 +219,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C7 — source-only PASS, C OPEN | 48872232489 exact installer/lock, canonical-only clean build with 22 templates, 11 CLI/51 contracts/66 PTY and comparator negative PASS. Final 48872232464 preflight/reuse/ARM smoke PASS, Direct/Link ongoing. C6 additional Direct PASS; Link/package cancelled, not PASS. D blocked until full final C suite and candidate packaging PASS. |
 
 | 2026-12-11 | C — архитектурный контракт | [C-ARCHITECTURE.md](validation/0.4.0/C-ARCHITECTURE.md): зафиксированы фактические границы сборки, минимальный lifecycle contract и владение ресурсами. Существующая общая runtime namespace и явные WG/nginx adapters сохранены намеренно ради точных байтов; не объявляется универсальный plugin framework. Документация без изменения runtime, C остаётся OPEN до полного CI. |
+
+| 2026-12-11 | D — предварительная инвентаризация (не реализация) | [D-INVENTORY.md](validation/0.4.0/D-INVENTORY.md): существующие update/rollback paths, archive vs installed hashes, единый lifecycle contract и D1–D3 последовательность. Только анализ во время C CI; runtime D не начат, ворота C обязательны. |
