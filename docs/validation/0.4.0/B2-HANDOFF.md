@@ -283,3 +283,71 @@ Full historical refs and previous diagnostic evidence remain in Git. Next work: 
 2026-12-11T19:37:02.7680880Z Artifact r2-reconstruction-x86_64-not-for-production.zip successfully finalized. Artifact ID 16561518718
 2026-12-11T19:37:02.7681878Z Artifact r2-reconstruction-x86_64-not-for-production has been successfully uploaded! Final size is 322903907 bytes. Artifact ID is 16561518718
 ```
+
+## Final CI result (supersedes earlier in-progress observation)
+
+Both architectures: first build PASS, 33/33 config tests; offline replay compiled and passed 33/33 tests; both historic and new repeat byte comparisons FAIL. Overall run FAIL. No approved binary changed.
+
+| Diagnostic ZIP | SHA256 | Retention |
+|---|---|---|
+| [x86_64 16561518718](https://github.com/fLex0id/HyTr/actions/runs/48858153232/artifacts/16561518718) | 9201499aa4ac08221b8927334cfb256bbcc882845128b5f56e7c27ce5fc85074 | 2027-03-11T19:26:13Z |
+| [aarch64 16561144749](https://github.com/fLex0id/HyTr/actions/runs/48858153232/artifacts/16561144749) | deb7258f04eb5a0a9dc6c750b86fa85fb30126a219983ebce47c170aeb01befa | 2027-03-11T19:26:13Z |
+
+B2 deferred, not passed. Before E acceptance, retrieve these archives (before expiry), compare exact ELF and debug sections, identify repeatability differences, and validate a practically sufficient pinned build. Do not infer the original byte identity. No runtime promotion.
+
+### Selected ARM log evidence
+
+```text
+2026-12-11T19:26:54.2139960Z PASS exact reconstructed environment inventory and tool binary digests
+2026-12-11T19:27:18.4277898Z PASS 25 exact unique packages and locked graph topology
+2026-12-11T19:27:26.7604975Z Created package revision ce050623d8e54dfd0d1dafafdbbd81ab
+2026-12-11T19:27:26.7605974Z Full package reference: brotli/1.1.0#3f631ef77008f7b5eb388780116371a3:a47f89988d1736cf3d0a16a2b555ac9d8493e9da#ce050623d8e54dfd0d1dafafdbbd81ab
+2026-12-11T19:27:31.3776879Z Created package revision 7caf69b5cef2f6a98ee9e784254006af
+2026-12-11T19:27:31.3777875Z Full package reference: fmt/12.1.0#6baf0fb8351783472b94ee6e36232391:e3d3354d5848f5b9c5a42ba5da91d8ac9b002baf#7caf69b5cef2f6a98ee9e784254006af
+2026-12-11T19:27:44.1843348Z Created package revision 4717024e125cd53eedfe8652faa90a97
+2026-12-11T19:27:44.1844555Z Full package reference: gtest/1.14.0#f8f0757a574a8dd747d16af62d6eb1b7:4dc2260fbdc1151d08f79cb75b48ef9b6fcf3ad0#4717024e125cd53eedfe8652faa90a97
+2026-12-11T19:27:45.0686897Z Created package revision b8aa47d0eaf534812e37ae3acc871fcc
+2026-12-11T19:27:45.0688105Z Full package reference: http_parser/2.9.4#98d91690d6fd021e9e624218a85d9d97:420a317b503d8e85884106b5054ce431482c9217#b8aa47d0eaf534812e37ae3acc871fcc
+2026-12-11T19:27:45.5535713Z Created package revision ac5bbabd37b83176ac7a030d5a703802
+2026-12-11T19:27:45.5536774Z Full package reference: klib/2021-04-06@adguard/oss#d79c40384bfe661c91c75ad1615bff0d:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#ac5bbabd37b83176ac7a030d5a703802
+2026-12-11T19:27:52.0420787Z Created package revision b742e495e833fe5abe50e25653b15927
+2026-12-11T19:27:52.0421838Z Full package reference: libsodium/1.0.18@adguard/oss#812e2406acd49c4ba9a89a454b57315b:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#b742e495e833fe5abe50e25653b15927
+2026-12-11T19:27:55.2318606Z Created package revision c16d42bd2732c103b198c56c67b76060
+2026-12-11T19:27:55.2319652Z Full package reference: libuv/1.41.0@adguard/oss#1c1c2b1dfe58480a54ddf7a71a3ac806:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#c16d42bd2732c103b198c56c67b76060
+2026-12-11T19:27:57.1117537Z Created package revision 8050b98f2e36b255d4f8c844731a2297
+2026-12-11T19:27:57.1118549Z Full package reference: llhttp/9.3.0@adguard/oss#ebb550d331653830ecbc968d45d59bbb:420a317b503d8e85884106b5054ce431482c9217#8050b98f2e36b255d4f8c844731a2297
+2026-12-11T19:28:09.5087566Z Created package revision 8cb91f4d441fdef8e672759894f456ce
+2026-12-11T19:28:09.5088610Z Full package reference: nghttp2/1.56.0@adguard/oss#599fa87f0fed26ca072befe40974b3a1:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#8cb91f4d441fdef8e672759894f456ce
+2026-12-11T19:28:12.2706721Z Created package revision ac3b06e0347ca45fc87ef9de163ec004
+2026-12-11T19:28:12.2707764Z Full package reference: nghttp3/1.0.0@adguard/oss#eebebee4f2e7e2f96ff6604c29ec9232:a03e2b58b594202eaeb4e0a533f96e8bc7604ca3#ac3b06e0347ca45fc87ef9de163ec004
+2026-12-11T19:29:50.3413974Z Created package revision 070ebdc8a041dc2abbc135bc04b5bc71
+2026-12-11T19:29:50.3415267Z Full package reference: openssl/boring-2026-05-08@adguard/oss#08021d2cc686dcba76939464c867590a:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#070ebdc8a041dc2abbc135bc04b5bc71
+2026-12-11T19:29:58.2583153Z Created package revision ba0366ed7fca2ab65a69848266a63392
+2026-12-11T19:29:58.2584296Z Full package reference: pcre2/10.37@adguard/oss#73864ed3c4d8e34486bc484dc3e133e4:ec7a699eb50667d53e5e23bef5d69262c4ad40ac#ba0366ed7fca2ab65a69848266a63392
+2026-12-11T19:29:59.2113729Z Created package revision ea8f89727b9226f4f472e7cded19656e
+2026-12-11T19:29:59.2114882Z Full package reference: tldregistry/2022-12-26@adguard/oss#45b0964264aaf68f25514d9fa3f9558a:a03e2b58b594202eaeb4e0a533f96e8bc7604ca3#ea8f89727b9226f4f472e7cded19656e
+2026-12-11T19:30:01.3229712Z Created package revision 991d1355a0d98f509417929e02fdb0df
+2026-12-11T19:30:01.3230675Z Full package reference: zlib/1.3.1#cac0f6daea041b0ccf42934163defb20:420a317b503d8e85884106b5054ce431482c9217#991d1355a0d98f509417929e02fdb0df
+2026-12-11T19:30:16.9265785Z Created package revision fe8e82721583ce29accecbe800a46644
+2026-12-11T19:30:16.9266810Z Full package reference: ada/2.7.4#e86909dd9cb9714ca39dbc12f7f41053:3841abf6aeaeb6ef9ae90b6022cb5752a8251f6a#fe8e82721583ce29accecbe800a46644
+2026-12-11T19:30:32.8497524Z Created package revision 284ef992ba5b2e959f35360f85bac5e7
+2026-12-11T19:30:32.8498558Z Full package reference: libevent/2.1.11@adguard/oss#45439965b7fda35209c2cb2577dc43ae:873fbeeea49a58a391e84cbd38d3ae4713998fe5#284ef992ba5b2e959f35360f85bac5e7
+2026-12-11T19:30:37.2693263Z Created package revision 5bc5a9473217b74b312f6e52cd44bd5d
+2026-12-11T19:30:37.2694481Z Full package reference: ngtcp2/1.22.1@adguard/oss#198f107a2e694ab16fd51e1033da0f0b:873fbeeea49a58a391e84cbd38d3ae4713998fe5#5bc5a9473217b74b312f6e52cd44bd5d
+2026-12-11T19:30:40.0833900Z Created package revision f82f508bbe6011684b62442e97dc5864
+2026-12-11T19:30:40.0837878Z Full package reference: ldns/2021-03-29@adguard/oss#fd1352e56cca9b0313c7f006f663e053:83bf03527f3daf5e40943a89adccaf11d4134055#f82f508bbe6011684b62442e97dc5864
+2026-12-11T19:30:59.3292785Z Created package revision 86892733d869de3225137ff4accbf81c
+2026-12-11T19:30:59.3293839Z Full package reference: native_libs_common/8.2.1@adguard/oss#918dec258614765223adc6b50e9e09ed:0cc58ae2f420c02da11c6448aa52a99790f556a5#86892733d869de3225137ff4accbf81c
+2026-12-11T19:32:02.3617780Z Created package revision fcd0d237bc517b81cc67f707c636ed9d
+2026-12-11T19:32:02.3618861Z Full package reference: dns-libs/2.11.0-alpha.2@adguard/oss#9466ff1be94fd7253a7a32eec5616d2c:3dca1e8f052fa0f29177236dca4699dad002d404#fcd0d237bc517b81cc67f707c636ed9d
+2026-12-11T19:32:02.5370520Z PASS 25 exact unique packages and locked graph topology
+2026-12-11T19:35:15.0879369Z 100% tests passed, 0 tests failed out of 33
+2026-12-11T19:36:00.9484833Z component registry: SHA256 mismatch: /home/runner/work/_temp/r2/trusttunnel_client-hytr-1.3.0-r2-aarch64
+2026-12-11T19:36:00.9600258Z HISTORICAL_BYTES_DIFFER_UNAPPROVED
+2026-12-11T19:36:12.1067715Z PASS 25 exact unique packages and locked graph topology
+2026-12-11T19:39:17.8583408Z 100% tests passed, 0 tests failed out of 33
+2026-12-11T19:39:17.9831823Z NEW_FROZEN_PROCESS_BYTES_DIFFER
+2026-12-11T19:39:29.1967866Z SHA256 digest of uploaded artifact zip is deb7258f04eb5a0a9dc6c750b86fa85fb30126a219983ebce47c170aeb01befa
+2026-12-11T19:39:29.5937622Z Artifact r2-reconstruction-aarch64-not-for-production.zip successfully finalized. Artifact ID 16561144749
+2026-12-11T19:39:29.5939254Z Artifact r2-reconstruction-aarch64-not-for-production has been successfully uploaded! Final size is 322110840 bytes. Artifact ID is 16561144749
+```
