@@ -133,3 +133,36 @@ Protected refs rechecked: main e19754db6668e836804e85883c326455c02c0b97; qa/hytr
 ### Current focused CI — PASS
 
 Exact source 66258a8b174ecc2892c64cfa0e1119c262516a13 (runtime 9f86035), focused 48894130358 job 150368102281 SUCCESS. 23/23 kernel, 15/15 adapter, 11 CLI/51 contracts/66 PTY, independent canonical-only assembly, exact SHA256 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98; transcript artifact 16579514859 sha256:1bbca57a58a0d7912fe9e2477800302dc7b0abc93064161afdb16d67f3b381de. New real extended ACL test PASS (commit, exact rollback of prior ACL and mtime, no additional named effective rights, unrelated xattr unchanged); deadline propagation and late success rejection tests PASS. Targeted actual Direct 150368103718 SUCCESS for the same installer SHA. Current paired 150368104090 still in progress; full candidate 48894130791 pending behind prior full 48892794656. No claim of whole Link or full candidate acceptance yet. D2 OPEN, D3/E/B2 remain gated.
+
+### D2b exact targeted acceptance — both roles PASS
+
+Targeted [48894130345](https://github.com/fLex0id/HyTr/actions/runs/48894130345) completed 2/2 SUCCESS. Direct 150368103718, paired 150368104090. Product source 9f86035c250210041557d97c2faa544d76490b03; workflow candidate source 66258a8b174ecc2892c64cfa0e1119c262516a13. Both built exact installer SHA256 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98; lock SHA256 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53. Focused 48894130358 already PASS, 23 kernel + 15 adapter, 11/51/66, exact independent assembly, artifact 16579514859 sha256:1bbca57a58a0d7912fe9e2477800302dc7b0abc93064161afdb16d67f3b381de.
+
+Actual paired job [150368104090](https://github.com/fLex0id/HyTr/actions/runs/48894130345/job/150368104090):
+- Both roles real reverse-hy2, outer IPv6, dual-stack ingress, two concurrent 4 MiB TCP transfers SHA256 verified, UDP echo full chain.
+- Gateway SIGKILL after replacement before activation: offline recovery, all original PIDs preserved, full network restored.
+- Both roles actual health-rejection rollback, exact original transport digest/mode/uid/gid/xattrs, active/enabled state and protected-file hashes unchanged. Actual subsequent approved upgrade and no-op, unaffected service PIDs unchanged; explicit non-approved historical rollback refused without change; private stage empty.
+- Actual gateway multi-component update PASS: pre-change hytr-client root:root 0700 with system.posix_acl_access, sing-box root:root 0700 with security.capability; both atomically return to 0755, only primary services restart, transport PID remains, full network and protected-file hashes unchanged. Kernel verifies expected metadata including xattrs; unit test proves exact ACL rollback, no new effective named rights, unchanged unrelated xattr and mtime restoration. Previous failure class no longer reproduces on this actual fixture.
+- Gateway with primary services disabled: actual active link update PASS, disabled services remain stopped, private TLS works.
+
+#### Operational characteristic: bounded planned transport convergence
+
+| Role | Operation | Actual measured seconds |
+|---|---|---:|
+| gateway | Activation preceding injected health rejection | 87.86 |
+| gateway | Emergency rollback | 85.51 |
+| gateway | Successful approved upgrade | 87.66 |
+| gateway | Active link with primary services disabled | 88.35 |
+| server | Activation preceding injected health rejection | 14.30 |
+| server | Emergency rollback | 10.31 |
+| server | Successful approved upgrade | 15.21 |
+
+Measured actual acceptance window includes executable identity and network probes; maximum 88.35 s, 61.65 s below the fixed 150 s deadline. Previous source gateway 86.93/87.87/87.85 s independent evidence. These are measurements from disposable reverse-hy2 paired fixture, not an external network SLA, not whole command duration (downloads, snapshots, service restart and other steps separate). Keep 150 s and existing Hysteria2/WireGuard configuration unchanged. No new investigation needed absent a demonstrated defect.
+
+Current full [48894130791](https://github.com/fLex0id/HyTr/actions/runs/48894130791) remains required; no acceptance based solely on targeted/focused success. Prior full 48892794656 actual Direct 150367751359 SUCCESS for older installer 1db889de3eac05b4f1ab225412cb61280af8420224afd60681942bb4218f2dd0; preflight including real unchanged TP integration PASS. Its Link continues independently and is not interchangeable with exact candidate. Current jobs:
+48894130791: queued, no jobs yet
+48894130345: direct-metadata 150368103718 success; paired-transaction 150368104090 success
+48894130358: menu-contracts 150368102281 success
+48892794656: preflight 150367563444 success; Reuse immutable verified TTClient r2 (x86_64) 150367563832 success; Reuse immutable published q2048 binaries 150367563908 success; Reuse immutable verified TTClient r2 (aarch64) 150367564063 success; hysteria-arm-smoke 150367678447 success; integration (link) 150367751343 in_progress; integration (direct) 150367751359 success
+
+Protected refs: main e19754db6668e836804e85883c326455c02c0b97; QA 77924975f02eea5e88a47463d306371e52462062; B2 a5785d68d1877790c58e64ae4f176837e2ea73e9; latest stable v0.3.6. No source/lock/component or production modifications in this checkpoint. D2 OPEN pending full exact candidate, then D3/E/B2 without additional approval. Keep physical SELinux/power-cut checks in F.

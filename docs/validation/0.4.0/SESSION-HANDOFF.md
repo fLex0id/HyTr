@@ -148,3 +148,7 @@ Product 9f86035c250210041557d97c2faa544d76490b03, candidate head 66258a8b174ecc2
 ## 23. Current focused gate passed
 
 48894130358 job 150368102281 full PASS, 23+15, 11/51/66, installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98 and transcript artifact 16579514859. Targeted actual Direct PASS; exact paired/full still pending. D2 not closed. No further source change without actual test evidence. D3 historical VERSION migration remains required after D2.
+
+## 24. Exact targeted both roles passed
+
+48894130345 complete 2/2 PASS; actual paired 150368104090 gateway 87.86/85.51/87.66/88.35 s and server 14.30/10.31/15.21 s, SIGKILL all PIDs preserved, multi-component ACL/capability successful, only affected primary PIDs changed, disabled gateway preserved, both roles actual update/rollback and full TCP/UDP IPv4/IPv6. Exact installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98, source 66258a8 (runtime 9f86035). Fixed 150 s unchanged. No further D2 investigations/source changes unless full CI reveals actual defect. Full 48894130791 still required; prior 48892794656 Direct and preflight PASS, Link running. Do not start D3/E runtime until exact full acceptance. See D2-GATE for detailed evidence. Protected refs/stable unchanged; physical F pending.

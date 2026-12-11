@@ -273,3 +273,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — ACL/deadline correction exact checkpoint | 9f86035 runtime, 66258a8 candidate, exact installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98; targeted Direct PASS, Link pending; 6db3ce0 full preflight including real TP integration PASS, earlier port-owner unknown. Full current 48894130791, focused 48894130358, targeted 48894130345. D2 OPEN. |
 
 | 2026-12-12 | D2b — current focused PASS | 48894130358: 23 kernel/15 adapter/11 CLI/51 contracts/66 PTY, exact installer 867c3938…, artifact 16579514859; real ACL and deadline tests PASS. Targeted Direct PASS, paired/full pending. D2 OPEN. |
+
+| 2026-12-12 | D2b — exact targeted both roles PASS | 48894130345 2/2, paired 150368104090. Gateway convergence 87.86/85.51/87.66/88.35 s, server 14.30/10.31/15.21 s; 150 s unchanged. SIGKILL, multi-component ACL/capability, rollback and disabled primary PASS. Exact current installer 867c3938…, full 48894130791 pending, D2 OPEN. |
