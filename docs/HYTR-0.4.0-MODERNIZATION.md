@@ -215,3 +215,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C6 PASS | 48869393177 exact installer/lock, canonical-only clean build without legacy TT/HYT, 11 CLI/51 contracts/66 PTY and comparator negative PASS; 48869393097 preflight and approved native reuse/smoke PASS; network repeat ongoing, not marked PASS. C6 source-only gate passed; C7 authorized, final C full integration mandatory. |
 
 | 2026-12-11 | C7 — separate configuration templates | Перенесены 22 статических шаблонов TrustTunnel/nginx/systemd/nftables в config/, точное обратное раскрытие исходных регионов проверено до коммита. Dynamic rendering сохранён, CI isolated checkout и path filters обновлены. [C7-GATE.md](validation/0.4.0/C7-GATE.md), C7 и общий C OPEN до итоговых испытаний. |
+
+| 2026-12-11 | C7 — source-only PASS, C OPEN | 48872232489 exact installer/lock, canonical-only clean build with 22 templates, 11 CLI/51 contracts/66 PTY and comparator negative PASS. Final 48872232464 preflight/reuse/ARM smoke PASS, Direct/Link ongoing. C6 additional Direct PASS; Link/package cancelled, not PASS. D blocked until full final C suite and candidate packaging PASS. |
