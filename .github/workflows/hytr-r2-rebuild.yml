@@ -1,7 +1,7 @@
 name: HYTR isolated r2 reconstruction audit
 on:
   push:
-    branches: [feature/hytr-0.4.0]
+    branches: [engineering/hytr-r2-b2]
     paths:
       - 'components/trusttunnel-client/**'
       - '.github/workflows/hytr-r2-rebuild.yml'
