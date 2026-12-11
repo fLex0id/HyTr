@@ -80,6 +80,9 @@ jobs:
   verified-hysteria:
     name: Reuse exact successful A/B binaries
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
