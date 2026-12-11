@@ -3,7 +3,7 @@ import importlib.util
 from pathlib import Path
 import unittest
 
-P = Path(__file__).resolve().parents[1] / "components/trusttunnel-client/audit_graph.py"
+P = Path(__file__).resolve().with_name("audit_graph.py")
 spec = importlib.util.spec_from_file_location("r2_audit", P)
 r2 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(r2)
