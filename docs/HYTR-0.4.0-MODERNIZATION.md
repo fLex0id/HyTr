@@ -201,3 +201,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C3 PASS | 48865948096 exact installer/lock, 11 CLI/51 contracts/66 PTY and comparator negative PASS; 48865948047 preflight and approved reuse/smoke PASS. C2 additional main CI cancelled by existing concurrency, not marked PASS. C3 source-only gate passed; C4 authorized; final C full integration mandatory. |
 
 | 2026-12-11 | C4 — canonical server | Перенесён полный серверный shell-блок TrustTunnel (784 строки, exact blob a07ce11); удалены 62 текстовые замены и 3 блока преобразований. Сертификаты, firewall, конфигурации, install, меню и управление сохранены без оптимизаций; [C4-GATE.md](validation/0.4.0/C4-GATE.md), gate OPEN. |
+
+| 2026-12-11 | C4 PASS | 48866550801 exact installer/lock, 11 CLI/51 contracts/66 PTY and comparator negative PASS; 48866550861 preflight and approved reuse/smoke PASS. C3 additional main CI cancelled by existing concurrency, not marked PASS. C4 source-only gate passed; C5 authorized; final C full integration mandatory. |
