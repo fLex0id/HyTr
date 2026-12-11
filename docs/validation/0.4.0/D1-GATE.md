@@ -1,4 +1,4 @@
-# D1 — approved runtime component inspection (OPEN)
+# D1 — approved runtime component inspection (PASS)
 
 Input global C PASS 11111f9cf80721ef47dc0a06fc5a47544812e901. Owner authorized changed installer SHA; C remains the immutable byte-identical reference. D1 introduces a shared authentication/preparation module (build/component_common.py) extracted from the tested B1 registry without duplicated download, extraction, signature or smoke algorithms. TOML parsing remains build-only; runtime uses Python 3.9-compatible standard library. The standalone installer embeds exact canonical lock bytes, SHA256 and the existing signing key, validated on every inspection. Component identity selection uses the same role/mode and architecture matrix. No approved versions, hashes, baseline fixtures, existing installation algorithms, configs, services, certificates, keys, user records or pairing state changed.
 
@@ -60,3 +60,18 @@ CI 48876869066 / job 150307798509: 11 exact CLI comparisons, 51 frozen contracts
 | integration (link) | in_progress | 150307874876 |
 
 D2-DESIGN.md records preparation only. Final full D1 gate requires remaining integration and packaging conclusions; not inferred from prior C. main, QA and B2 branch refs unchanged. No release.
+
+
+## Final D1 gate — PASS
+
+Verified in resumed engineering session, 2026-12-12. Tested source df13837742b438f45fcfd0c7fc962955e3e8c4b0; product code c925a7b5566e489f07c5dcabbe15cfe28cfea08e. Comparison df13837...0ada1994 shows exactly five changed paths: focused workflow path filters and four documentation files; no runtime, lock, or test fixture change. Main, QA, B2 and latest refs match the handoff.
+
+- [Main CI 48876765994](https://github.com/fLex0id/HyTr/actions/runs/48876765994): all eight jobs completed SUCCESS. Direct 150307874709, Link 150307874876, candidate 150319095013.
+- Direct log: 11 CLI comparisons, 51 contracts, actual native matcher, stable updater preserving credentials and TLS, uninstall/backup/ownership checks PASS. Link log: real TCP/UDP, IPv4/IPv6/Dual Stack, simultaneous clients, restart and no direct fallback, both mixed-version Hysteria2 upgrade orders PASS.
+- Candidate log independently checks both Direct and Link tested installer manifests and both tested lock manifests using sha256sum -c; all four OK. Approved patched client and Hysteria2 digests on both architectures match; packaged lock check OK.
+- Installer SHA256 e486482aaceaa652bdc8fcade86862f359e8ff45ee286e8669d746053079d05a; lock SHA256 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53.
+- Direct manifest artifact 16570532775 SHA256 5c47b6ed5f93e4835f3ecd9bbadfc3dbd5dec9c02ad2edff7986f290d8239c02; Link manifest artifact 16570467859 SHA256 7fed1a2fac0c214afa2a35dc2c713e9f0f6d2ca3af3b7eed361436713da11e9a.
+- [Candidate archive 16571841575](https://github.com/fLex0id/HyTr/actions/runs/48876765994/artifacts/16571841575), archive SHA256 b00f3f9448e1c374411f4fb219f1c8293907432793e9014a8d28e8c69711f8a6, 91967145 bytes, retention through 2027-03-11; CI verifies exact manifests and reports archive digest. Not a stable or production release.
+- Component CI 48876624449 11/11 and focused CI 48876869066 PASS as recorded above. Earlier failed new-test expectation preserved in this report.
+
+D1 mandatory gate PASS; D2 implementation authorized. No release, no VPS action, no change to approved component bytes or frozen fixtures. B2 remains open until E; final physical acceptance remains F/G.
