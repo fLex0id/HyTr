@@ -140,3 +140,7 @@ Product 6db3ce030a0e98aed7bdf87251cc390080b4aebe, candidate head a7a131e96d74060
 ## 21. Gateway convergence and metadata correction
 
 6db3ce0 / a7a131e installer 1db889de3eac05b4f1ab225412cb61280af8420224afd60681942bb4218f2dd0, focused 48892794627 PASS; target Direct PASS. Paired gateway SIGKILL, actual activation 86.93s / rollback 87.87s / upgrade 87.85s PASS; later multi-component staged metadata FAIL, rollback succeeded. Server not reached. Real Linux ACL mask mismatch reproduced; new mode/ACL reconciliation and metadata field diagnostics. Health shell and process identity now share deadline, no protocol changes. Verify new exact CI. D2 OPEN; no D3/E before gate. Preserve prior evidence and F physical tests.
+
+## 22. Exact ACL and deadline correction checkpoint
+
+Product 9f86035c250210041557d97c2faa544d76490b03, candidate head 66258a8b174ecc2892c64cfa0e1119c262516a13. Installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98, unchanged lock. Targeted 48894130345 actual Direct PASS 150368103718, paired 150368104090 pending; focused 48894130358 pending; full 48894130791 queued. Prior 6db3ce0 gateway actual 86.93/87.87/87.85s PASS; later metadata mismatch, server not reached. Mode/ACL reconciliation and deadline checks implemented. Prior full 48892794656 preflight 150367563444 actual TP PASS, prior bind conflict owner unknown; no TP changes. D3 safe historical VERSION migration required but no D3/E before exact gate. See D2-GATE. Protected refs and F unchanged.

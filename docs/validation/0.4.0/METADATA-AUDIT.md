@@ -23,3 +23,7 @@ Local Linux controlled experiment (root, temporary directories only): umask 022 
 Independent targeted diagnostic workflow checks out fc4897b exactly, binds installer and lock, prints all fixed path metadata including POSIX ACLs before/after runner-only ancestor correction, then runs the actual Direct installation and transaction with the same scripts. It does not re-run the full network matrix, does not cancel 48887905644 or 48889461456, and cannot substitute for full D2 acceptance. Remove or disable one-off diagnostic workflow after cause resolved. No new VPS dependency.
 
 Confirmed 48891159781 actual diagnostic: VERSION mode0666 from inherited default ACL; exact manager refusal. Correct new file creation atomically, not existing live chmod; ACL regression added. See D2-GATE for full evidence.
+
+### Mode-change ACL compatibility
+
+Local Linux reproduction with extended named ACL: existing mode0700 has ACL_MASK=0; fchmod0755 then reapply exact ACL restores mode0700. This reproduces the incompatibility behind the suspected staged mismatch; earlier CI lacks exact field diagnostic. 9f86035 adjusts only mode-representing POSIX ACL fields on intentional mode changes, prevents previously masked group-class permissions becoming effective, preserves non-ACL xattrs and exact original ACL for rollback. New test and exact real fixture pending full acceptance. Historical unsafe VERSION migration is D3 scope; authorized regeneration only after independently authenticated executable provenance and path validation; no automatic third-party directory chmod.
