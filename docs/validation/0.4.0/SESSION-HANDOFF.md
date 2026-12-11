@@ -132,3 +132,7 @@ Corrective product SHA a1213b5c480ed803599ea4f900d9ab40b9f622fb. Targeted workfl
 ## 19. Actual correction results and convergence
 
 a1213b5 targeted 48891977958 Direct PASS with actual VERSION 0644, no-op/restart/rollback/TLS/user preservation. Paired SIGKILL-before-activation recovery PASS all PIDs and full network, actual activation/rollback FAIL with remote reconnect ~60s after initial listener restart. Added bounded synchronous 150s convergence after actual transport restart only, same role/real network checks; no new daemon, peer action or config change. Verify exact new targeted and full CI. D2 still OPEN; D3/E not started. Prior failures remain evidence.
+
+## 20. Exact convergence correction checkpoint
+
+Product 6db3ce030a0e98aed7bdf87251cc390080b4aebe, candidate head a7a131e96d74060b80c5d221d467e34f44987380 (pinned targeted workflow only). Main 48892794656, targeted 48892794653, focused 48892794627. Prior a1213b5 full focused 48891977924 PASS 22+11 and 11/51/66, installer 69bb6a5a55cd958d979dbd341c1eb3303ccb788973a197859c0482dcdb64894b, target Direct PASS and SIGKILL-before-activation PASS, actual post-restart rollback health FAIL. New bounded 150s real health checks, no repair/peer restart/transport param change. Prior queued full 48891977878 cancelled before execution by newer pending candidate; older running Link preserved. See D2-GATE. Do not start D3/E/B2 until exact full D2 gate PASS. Protected refs and stable unchanged, F physical tests mandatory.
