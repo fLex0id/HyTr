@@ -143,7 +143,7 @@ class LinkTransactionFixture:
             restarted = svc.take_transport_restart()
             def probe(remaining):
                 deadline = time.monotonic() + remaining
-                if not svc.verify_running():
+                if not svc.verify_running(deadline=deadline):
                     return False
                 for command, expected in checks:
                     left = deadline - time.monotonic()
@@ -244,7 +244,12 @@ class LinkTransactionFixture:
             # atomic mode correction and restart; the transport must not restart.
             pids = {u: m.service_snapshot(u)[1] for u in self.executables}
             for name in ("hytr-client", "sing-box"):
-                self.files[name][0].chmod(0o700)
+                path = self.files[name][0]
+                path.chmod(0o700)
+                st = path.stat()
+                print("D2b primary metadata", name, "mode=%04o" % (st.st_mode & 0o777),
+                      "uid=%d gid=%d" % (st.st_uid, st.st_gid),
+                      "xattrs=" + ",".join(sorted(os.listxattr(path))), flush=True)
             assert m.component_update(lock, role, mode, arch, services=svc, health=health)
             assert m.service_snapshot(unit)[1] == pids[unit]
             for u in ("trusttunnel-client.service", "sing-box.service"):

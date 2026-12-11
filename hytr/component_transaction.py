@@ -13,6 +13,7 @@ import re
 import secrets
 import shutil
 import stat
+import struct
 import tempfile
 
 TX_MAX_FILE = 512 * 1024 * 1024
@@ -55,6 +56,50 @@ def tx_unique_json(pairs):
         tx_require(key not in result, "duplicate journal key")
         result[key] = value
     return result
+
+
+def tx_mode_attrs(old, mode):
+    """Preserve xattrs; reconcile POSIX access ACL only for an intentional mode change.
+
+    Linux derives st_mode's group bits from ACL_MASK (or GROUP_OBJ without a
+    mask). Reapplying an old mask after fchmod would silently undo the approved
+    mode. Retain all named identities; don't grant them newly effective bits
+    just because the mask widens. The original bytes remain in the rollback
+    record. Unchanged modes retain the exact original xattrs.
+    """
+    attrs = dict(old["xattrs"])
+    name = "system.posix_acl_access"
+    if old["mode"] == mode or name not in attrs:
+        return attrs
+    raw = base64.b64decode(attrs[name], validate=True)
+    tx_require(len(raw) >= 28 and (len(raw) - 4) % 8 == 0
+               and struct.unpack_from("<I", raw)[0] == 2, "invalid POSIX access ACL")
+    entries = list(struct.iter_unpack("<HHI", raw[4:]))
+    tags = [tag for tag, _, _ in entries]
+    tx_require(all(tag in (1, 2, 4, 8, 16, 32) and 0 <= perm <= 7
+                   for tag, perm, _ in entries)
+               and all(tags.count(tag) == 1 for tag in (1, 4, 32))
+               and tags.count(16) <= 1
+               and (16 in tags or not any(tag in (2, 8) for tag in tags)),
+               "invalid POSIX access ACL entries")
+    old_mask = (old["mode"] >> 3) & 7
+    new_mask = (mode >> 3) & 7
+    out = bytearray(raw[:4])
+    for tag, perm, ident in entries:
+        if tag == 1:
+            perm = (mode >> 6) & 7
+        elif tag == 32:
+            perm = mode & 7
+        elif tag == 16 or (tag == 4 and 16 not in tags):
+            tx_require(perm == old_mask, "existing ACL mask differs from recorded mode")
+            perm = new_mask
+        elif tag in (2, 4, 8):
+            # Preserve the old effective group-class rights; remove only
+            # latent permissions that the new mask would otherwise enable.
+            perm &= ~(new_mask & ~old_mask)
+        out.extend(struct.pack("<HHI", tag, perm, ident))
+    attrs[name] = base64.b64encode(out).decode("ascii")
+    return attrs
 
 
 class DurableComponentTransaction:
@@ -294,6 +339,19 @@ class DurableComponentTransaction:
             fields.append("xattrs")
         return all(actual[field] == expected[field] for field in fields)
 
+    def _require_matches(self, actual, expected, operation, key):
+        if self._matches(actual, expected):
+            return
+        fields = [field for field in ("sha256", "size", "mode", "uid", "gid", "mtime_ns")
+                  if actual[field] != expected[field]]
+        if expected["xattrs"] is not None and actual["xattrs"] != expected["xattrs"]:
+            left, right = actual["xattrs"], expected["xattrs"]
+            fields.extend("xattr:" + name for name in sorted(set(left) | set(right))
+                          if left.get(name) != right.get(name))
+        raise ComponentTransactionError("%s metadata mismatch: %s (%s; mode=%04o expected=%04o)" %
+                                        (operation, key, ", ".join(fields),
+                                         actual["mode"], expected["mode"]))
+
     def _record(self, generation):
         tx_require(tx_generation(generation), "invalid generation")
         directory = self.journal / generation
@@ -386,10 +444,11 @@ class DurableComponentTransaction:
                             os.setxattr(stream.fileno(), attr, base64.b64decode(value, validate=True))
                 os.utime(stream.fileno(), ns=(meta["mtime_ns"], meta["mtime_ns"]))
                 os.fsync(stream.fileno())
-            tx_require(self._matches(self._metadata(tmp), meta), "staged replacement metadata mismatch")
+            actual = self._metadata(tmp)
+            self._require_matches(actual, meta, "staged replacement", key)
             os.replace(tmp, path)
             tx_sync_dir(path.parent)
-            tx_require(self._matches(self._metadata(path), meta), "installed replacement mismatch")
+            self._require_matches(self._metadata(path), meta, "installed replacement", key)
         finally:
             if os.path.lexists(tmp):
                 self._clear_temp(tmp)
@@ -485,7 +544,7 @@ class DurableComponentTransaction:
             self._dir(path.parent)
             old = self._metadata(path, missing=True)
             new = {**prepared, "mode": mode, "uid": uid, "gid": gid,
-                   "xattrs": old["xattrs"] if old is not None else self.new_attrs(path)}
+                   "xattrs": tx_mode_attrs(old, mode) if old is not None else self.new_attrs(path)}
             if self._matches(old, new, timestamp=False):
                 continue
             entries.append({"key": key, "old": old, "new": new})

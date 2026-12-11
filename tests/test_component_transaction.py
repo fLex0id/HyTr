@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import struct
 import tempfile
 import types
 import unittest
@@ -108,6 +109,38 @@ class DurableTests(unittest.TestCase):
         self.assertEqual((self.journal / "index.json").stat().st_mtime_ns, before)
         self.assertEqual(self.service.activations, ["a.service", "b.service"])
         self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+
+    def test_mode_change_reconciles_real_extended_acl_and_preserves_rollback(self):
+        # Linux ACL_MASK governs group mode bits. Replaying a mode-0700 ACL
+        # verbatim after chmod 0755 returns the file to 0700.
+        acl = struct.pack("<I", 2) + b"".join(
+            struct.pack("<HHI", tag, perm, ident) for tag, perm, ident in
+            ((1,7,0xffffffff), (2,7,12345), (4,7,0xffffffff),
+             (16,0,0xffffffff), (32,0,0xffffffff)))
+        name = "system.posix_acl_access"
+        os.setxattr(self.a, name, acl)
+        os.setxattr(self.a, "user.hytr-fixture", b"unchanged")
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o700)
+        original = self.a.stat().st_mtime_ns
+        calls = iter((True, False, True))
+        self.health = lambda: next(calls)
+        replacements = self.replacements()
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "previous state restored"):
+            self.transaction().execute(replacements)
+        self.assertEqual(os.getxattr(self.a, name), acl)
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(self.a.stat().st_mtime_ns, original)
+        self.assertFalse(self.b.exists())
+        self.health = lambda: True
+        self.assertTrue(self.transaction().execute(replacements))
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o755)
+        actual = dict((tag, perm) for tag, perm, ident in struct.iter_unpack(
+            "<HHI", os.getxattr(self.a, name)[4:]))
+        self.assertEqual(actual[16], 5)
+        self.assertEqual(actual[2] & actual[16], 0)
+        self.assertEqual(actual[4] & actual[16], 0)
+        self.assertEqual(os.getxattr(self.a, "user.hytr-fixture"), b"unchanged")
+        self.assertFalse(self.transaction().execute(replacements))
 
     def test_mid_commit_failure_restores_all(self):
         def fault(phase, key=None):

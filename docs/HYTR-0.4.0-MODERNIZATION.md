@@ -267,3 +267,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — metadata real PASS; measured transport convergence | a1213b5 targeted Direct PASS, installer 69bb6a5a…, SIGKILL old PID and full data PASS. Actual activation/rollback FAIL; remote reconnect observed ~60s, health timeout earlier. Implemented synchronous 150s post-restart convergence using same real probes, no repair/peer restart/transport changes; new tests pending. D2 OPEN. |
 
 | 2026-12-12 | D2b — exact convergence correction checkpoint | 6db3ce0 runtime, a7a131e candidate/test workflow. 48892794656 main, 48892794653 targeted, 48892794627 focused. Prior a1213b5 focused 22+11/11/51/66 PASS and real Direct/SIGKILL evidence retained; actual activation/rollback not accepted. D2 OPEN. |
+
+| 2026-12-12 | D2b — gateway network convergence proved, ACL-mode defect | 48892794653 Direct PASS; gateway SIGKILL PASS, activation 86.93s / rollback 87.87s / upgrade 87.85s, multi-component metadata FAIL with rollback PASS. Real local ACL mismatch reproduced; mode/ACL reconciliation and deadline propagation added. Server role pending, D2 OPEN. |

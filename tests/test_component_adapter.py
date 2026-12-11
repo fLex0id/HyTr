@@ -192,6 +192,30 @@ class AdapterTests(unittest.TestCase):
         self.assertFalse(m.component_wait_health(lambda remaining: False, 150, clock, pause))
         self.assertEqual(now[0], 150)
 
+    def test_probe_that_finishes_after_deadline_is_not_accepted(self):
+        m = self.m
+        now = [0.0]
+        def probe(remaining):
+            self.assertEqual(remaining, 150)
+            now[0] += 151
+            return True
+        self.assertFalse(m.component_wait_health(probe, 150, lambda: now[0], lambda _: None))
+
+    def test_running_identity_budget_is_propagated(self):
+        m = self.m
+        unit = "trusttunnel.service"
+        path = Path("/opt/trusttunnel/trusttunnel_endpoint")
+        backend = m.SystemdComponentServices({unit: path})
+        deadline = m.time.monotonic() + 10
+        with patch.object(backend, "state", return_value=({"active":True,"enabled":True}, "active")) as state, \
+                patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}) as disk, \
+                patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"a"*64}) as running:
+            self.assertTrue(backend.verify_running(deadline=deadline))
+            state.assert_called_once_with(unit, deadline=deadline)
+            disk.assert_called_once_with(path, deadline=deadline)
+            running.assert_called_once_with(unit, deadline=deadline)
+        self.assertFalse(backend.verify_running(deadline=m.time.monotonic()-1))
+
     def test_transport_convergence_window_only_after_actual_restart(self):
         m = self.m
         unit = "hytr-transport.service"

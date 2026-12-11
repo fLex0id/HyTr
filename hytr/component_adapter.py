@@ -6,6 +6,7 @@ are fixed; tests may inject service/health implementations into Python only.
 import contextlib
 import fcntl
 import platform
+import signal
 import sys
 import time
 
@@ -88,11 +89,11 @@ class SystemdComponentServices:
         self._transport_restarted = False
         return value
 
-    def state(self, unit, recovery=False):
+    def state(self, unit, recovery=False, deadline=None):
         tx_require(unit in self.executables, "unmanaged unit")
         properties = ("LoadState", "ActiveState", "UnitFileState", "MainPID", "FragmentPath", "ExecStart")
         raw = component_systemctl("show", unit, *("--property=" + p for p in properties),
-                                  capture=True, timeout=15)
+                                  capture=True, timeout=component_remaining(deadline, 15))
         value = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
         tx_require(set(properties) <= set(value) and value["LoadState"] == "loaded",
                    "unit not loaded: " + unit)
@@ -148,23 +149,27 @@ class SystemdComponentServices:
                 component_systemctl("reset-failed", unit)
             self.restart(unit)
 
-    def running_matches_disk(self, unit, disk=None):
-        disk = disk if disk is not None else disk_identity(self.executables[unit])
+    def running_matches_disk(self, unit, disk=None, deadline=None):
+        disk = disk if disk is not None else disk_identity(self.executables[unit], deadline=deadline)
         if disk["state"] != "present":
             return False
-        running = running_identity(unit)
+        running = running_identity(unit, deadline=deadline)
         return (running["state"] == "running" and running.get("service_state") == "active"
                 and running["sha256"] == disk["sha256"])
 
-    def verify_running(self):
-        for unit, path in self.executables.items():
-            state, _ = self.state(unit)
-            disk = disk_identity(path)
-            if disk["state"] != "present":
-                return False
-            if state["active"] and not self.running_matches_disk(unit, disk):
-                return False
-        return True
+    def verify_running(self, deadline=None):
+        try:
+            for unit, path in self.executables.items():
+                state, _ = self.state(unit, deadline=deadline)
+                disk = disk_identity(path, deadline=deadline)
+                if disk["state"] != "present":
+                    return False
+                if state["active"] and not self.running_matches_disk(unit, disk, deadline):
+                    return False
+            component_remaining(deadline)
+            return True
+        except (TimeoutError, subprocess.TimeoutExpired):
+            return False
 
 
 def component_new_attrs(path):
@@ -226,12 +231,23 @@ fi
 exit 0
 '''
     def probe(remaining):
-        try:
-            result = subprocess.run(["bash", "-c", code, "hytr-component-health", role, mode],
-                                    timeout=min(125, remaining), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            return False
-        return result.returncode == 0 and services.verify_running()
+        deadline = time.monotonic() + remaining
+        # The shell and its descendants (curl, systemctl, sleeps) share the
+        # same deadline with subsequent executable identity verification.
+        # Kill only this private check process group on timeout, not services.
+        with subprocess.Popen(["bash", "-c", code, "hytr-component-health", role, mode],
+                              start_new_session=True, stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL) as child:
+            try:
+                status = child.wait(timeout=component_remaining(deadline, 125))
+            except (TimeoutError, subprocess.TimeoutExpired):
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                child.wait()
+                return False
+        return status == 0 and services.verify_running(deadline=deadline)
 
     if services.take_transport_restart():
         # A listener restart may leave its remote UDP client reconnecting for

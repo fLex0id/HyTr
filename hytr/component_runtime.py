@@ -5,6 +5,7 @@ Neither installed binaries nor system configuration are executed or modified.
 """
 import base64
 import platform
+import time
 
 # Component names are resolved from the approved role/mode matrix, never from
 # arbitrary user-supplied paths. Patched client path is versioned as before.
@@ -37,25 +38,39 @@ def selected_components(lock, role, mode, arch, name=None):
     return names
 
 
-def stream_digest(fd):
+def component_remaining(deadline, ceiling=None):
+    if deadline is None:
+        return ceiling
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise TimeoutError("component health deadline exceeded")
+    return min(remaining, ceiling) if ceiling is not None else remaining
+
+
+def stream_digest(fd, deadline=None):
     with os.fdopen(fd, "rb") as stream:
         st = os.fstat(stream.fileno())
         require(stat.S_ISREG(st.st_mode) and st.st_size <= MAX_ASSET,
                 "unsafe executable")
         h = hashlib.sha256()
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
+        while True:
+            component_remaining(deadline)
+            block = stream.read(1024 * 1024)
+            if not block:
+                break
             h.update(block)
+        component_remaining(deadline)
         end = os.fstat(stream.fileno())
         require((st.st_size, st.st_mtime_ns, st.st_ctime_ns) ==
                 (end.st_size, end.st_mtime_ns, end.st_ctime_ns), "executable changed during read")
         return h.hexdigest(), st
 
 
-def disk_identity(path):
+def disk_identity(path, deadline=None):
     try:
         # O_NONBLOCK prevents waiting on a malicious FIFO. O_NOFOLLOW rejects
         # symlinks at the executable path; only read a regular, root-owned file.
-        checksum, st = stream_digest(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK))
+        checksum, st = stream_digest(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), deadline)
         require(st.st_uid == 0 and not st.st_mode & 0o6022 and st.st_mode & 0o111,
                 "unsafe executable owner or mode")
         now = path.lstat()
@@ -79,23 +94,23 @@ def service_for(name):
     }[name]
 
 
-def service_snapshot(service):
+def service_snapshot(service, deadline=None):
     raw = subprocess.check_output(
         ["systemctl", "show", service, "--property=MainPID", "--property=ActiveState"],
-        text=True, timeout=8, stderr=subprocess.DEVNULL)
+        text=True, timeout=component_remaining(deadline, 8), stderr=subprocess.DEVNULL)
     values = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
     return values["ActiveState"], int(values["MainPID"])
 
 
-def running_identity(service):
+def running_identity(service, deadline=None):
     try:
-        state, pid = service_snapshot(service)
+        state, pid = service_snapshot(service, deadline=deadline)
         if pid == 0:
             return {"state": "stopped" if state in ("inactive", "failed") else "unknown",
                     "service_state": state, "sha256": None}
         require(pid > 0, "invalid service PID")
-        checksum, st = stream_digest(os.open("/proc/%d/exe" % pid, os.O_RDONLY | os.O_NONBLOCK))
-        require(service_snapshot(service) == (state, pid), "service changed during read")
+        checksum, st = stream_digest(os.open("/proc/%d/exe" % pid, os.O_RDONLY | os.O_NONBLOCK), deadline)
+        require(service_snapshot(service, deadline=deadline) == (state, pid), "service changed during read")
         now = os.stat("/proc/%d/exe" % pid)
         require((st.st_dev, st.st_ino) == (now.st_dev, now.st_ino), "process executable changed")
         return {"state": "running", "service_state": state, "pid": pid, "sha256": checksum}
