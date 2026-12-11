@@ -192,6 +192,8 @@ jobs:
           python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
           cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
           cmp "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
       - name: Native sing-box and network tools
         run: |
           set -euo pipefail

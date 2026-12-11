@@ -1,0 +1,420 @@
+{
+  "tested_sha": "fca257d9540a1f53a54ebe8a20d9c9f1b9d6fb88",
+  "run_id": 48833336887,
+  "jobs": [
+    {
+      "name": "Reuse exact successful A/B binaries",
+      "id": 150153328694,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify experimental artifact provenance and bytes",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Reuse immutable verified TTClient r2 (x86_64)",
+      "id": 150153329141,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Fetch and verify exact previously released r2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "Reuse immutable verified TTClient r2 (aarch64)",
+      "id": 150153329151,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Fetch and verify exact previously released r2",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "preflight",
+      "id": 150153329280,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run python3 hytr/build.py",
+          "conclusion": "success"
+        },
+        {
+          "name": "HYTR inherited direct-mode regressions and PTY",
+          "conclusion": "success"
+        },
+        {
+          "name": "Checkout TP 2.3.3 integration baseline",
+          "conclusion": "success"
+        },
+        {
+          "name": "TP certificate consumer and TCP gateway compatibility",
+          "conclusion": "success"
+        },
+        {
+          "name": "Original HYT regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Checkout TP 2.3.3 integration baseline",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "hysteria-arm-smoke",
+      "id": 150153597615,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Native arm64 executable smoke",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "integration (direct)",
+      "id": 150153699291,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Официальные бинарники и проверка GPG",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Bind exact component hashes for integration",
+          "conclusion": "success"
+        },
+        {
+          "name": "Compare release CLI and PTY transcripts at gate A",
+          "conclusion": "success"
+        },
+        {
+          "name": "Native sing-box and network tools",
+          "conclusion": "success"
+        },
+        {
+          "name": "Original application tests (HYTR artifact, actual installed menus)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Select patched binary for link tests only",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Pinned Hysteria2 and real paired link integration",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "integration (link)",
+      "id": 150153699316,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Официальные бинарники и проверка GPG",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Bind exact component hashes for integration",
+          "conclusion": "success"
+        },
+        {
+          "name": "Compare release CLI and PTY transcripts at gate A",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Native sing-box and network tools",
+          "conclusion": "success"
+        },
+        {
+          "name": "Original application tests (HYTR artifact, actual installed menus)",
+          "conclusion": "skipped"
+        },
+        {
+          "name": "Select patched binary for link tests only",
+          "conclusion": "success"
+        },
+        {
+          "name": "Pinned Hysteria2 and real paired link integration",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "name": "candidate",
+      "id": 150166156939,
+      "conclusion": "success",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/download-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Bind exact tested component checksums to candidate",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "name": "tested-installer-direct",
+      "id": 16551485732,
+      "digest": "sha256:f2f138422bbf6a91dd076a26de069701750d5d66c25b87e7211975b701dabbca",
+      "expires_at": "2027-03-11T17:10:54Z"
+    },
+    {
+      "name": "hytr-0.3.6-candidate-not-for-production",
+      "id": 16551013063,
+      "digest": "sha256:8d90c4ed3ec134554c4510a1f0845d3b98f8cd0027a54c49b43341a5713d40bb",
+      "expires_at": "2027-03-11T17:10:54Z"
+    },
+    {
+      "name": "tested-installer-link",
+      "id": 16549964435,
+      "digest": "sha256:9ca3f8596a37266ea7d445f54ad2604c5ef97bb438d11de7264766584ff71707",
+      "expires_at": "2027-03-11T17:10:54Z"
+    },
+    {
+      "name": "hytr-patched-client-x86_64",
+      "id": 16548781842,
+      "digest": "sha256:cde17b19699d5c858f8c3d847400a217d80d14784dcc69c6af911bc7c94c84ae",
+      "expires_at": "2027-03-11T17:10:54Z"
+    },
+    {
+      "name": "verified-hysteria-q2048",
+      "id": 16548727030,
+      "digest": "sha256:64173d789371821a434165f11c536215d61ff2b552b899572177c08a99cc0886",
+      "expires_at": "2027-03-11T17:10:54Z"
+    },
+    {
+      "name": "hytr-patched-client-aarch64",
+      "id": 16547827268,
+      "digest": "sha256:5b6c7a86c6ba1e026972b4768096b86f1fbda13a4a0356617ff694473b7b7dc3",
+      "expires_at": "2027-03-11T17:10:54Z"
+    }
+  ],
+  "two_parallel_4MiB_transfers": [
+    "PASS reverse-hy2 none http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 128.76",
+    "PASS reverse-hy2 none http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 92.48",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 142.44",
+    "PASS reverse-hy2 salamander http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 88.24",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 135.96",
+    "PASS reverse-hy2 gecko http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 87.56",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 129.4",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 131.53",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 127.09",
+    "PASS reverse-hy2 gecko http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 85.31",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 138.41",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 134.99",
+    "PASS reverse-hy2 none http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 130.25",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 127.57",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 146.79",
+    "PASS reverse-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 131.69",
+    "PASS direct-hy2 none http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 135.12",
+    "PASS direct-hy2 none http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 94.42",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 136.98",
+    "PASS direct-hy2 salamander http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 89.76",
+    "PASS direct-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 135.23",
+    "PASS direct-hy2 gecko http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 91.04",
+    "PASS direct-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 139.39",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 133.52",
+    "PASS direct-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 139.59",
+    "PASS direct-hy2 gecko http3 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 83.57",
+    "PASS direct-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 135.03",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 136.13",
+    "PASS direct-hy2 none http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 135.66",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 131.32",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 139.82",
+    "PASS direct-hy2 salamander http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 133.68",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 133.72",
+    "PASS reverse-hy2 gecko http2 two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s 130.83"
+  ]
+}
