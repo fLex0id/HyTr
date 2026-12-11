@@ -251,3 +251,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — staging and explicit rollback contract | Retry b3297a6 preflight PASS 15+8. Added protected staging cleanup after pending recovery and explicit retained-generation authorization via same transaction, no unapproved downgrade. Three new kernel tests. D2 OPEN, actual service/network acceptance required. |
 
 | 2026-12-12 | D2b — final expanded tests | b3297a6 focused 48887037823 PASS; new fixture checks rejected explicit legacy rollback, no staging residue and real multi-component primary update with unchanged transport PID. D2 still OPEN; exact new CI mandatory. |
+
+| 2026-12-12 | D2b — exact final source preflight PASS | 6f29d9d, main 48887905644 preflight 18+8 PASS, installer d35ae41a015c6564d3e89c584fa7f8d0d7d98f402377d53739b3a5938c6329be, lock unchanged; focused 48887905593. Direct/Link/package not accepted. b3297a6 main cancelled by newer runtime, not PASS. D2 OPEN, next verify real tests and exact packaging before D3. |
