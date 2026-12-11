@@ -90,3 +90,7 @@ sha256sum dist/hytr.sh components.lock.json
 ## 9. Дополнение после возобновления — D1 PASS
 
 Основной CI 48876765994 завершился 8/8 SUCCESS, включая Direct/Link и candidate. Испытанный SHA df13837742b438f45fcfd0c7fc962955e3e8c4b0. Обе пары manifests подтверждены в job 150319095013. Архив 16571841575, SHA256 b00f3f9448e1c374411f4fb219f1c8293907432793e9014a8d28e8c69711f8a6. См. актуальный D1-GATE и журнал: D1 закрыт, следующий шаг — реализация D2 по D2-DESIGN. Не повторять D1 без причины. Прямой clone в среде разработки недоступен (DNS github.com); использовать GitHub API и реальные CI runners. main/QA/B2/stable проверены, не изменены.
+
+## 10. D2a checkpoint
+
+D1 PASS saved in 49c54dd. D2a implementation 94d2d07e8c0fec7b96b5fbf5a48cd30d26828921 (embedded durable transaction kernel). Focused 48881321449 and preflight 48881321411 PASS, 13/13 new Linux tests, actual SIGKILL recovery, unchanged lock and baseline. Direct PASS; Link/package not yet accepted. Details in D2-GATE.md. D2 remains OPEN; no live update adapter yet. Next D2b: fixed compatible role manifest, authenticate all dependencies, stage native config validation, systemd capture/restart/restore and existing role/link health. Gateway primary stopped + active interserver link is a valid prior state. Explicit historical version migration/rollback and old entry point unification are D3. No main/production changes.
