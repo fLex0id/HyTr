@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "source_run": 48856331647,
+  "description": "New observed graph topology; not historical raw-graph evidence. Exact unique refs remain the original logged baseline. Skip flags and binary/cache state are intentionally excluded; settings/options, topology and requirement traits are retained.",
+  "architectures": {
+    "x86_64": {
+      "raw_sha256": "64f00cd89c0c2dea6d7882d3d0305d794cd5cdfd6df9e5b4007ba4a915caf15e",
+      "shape_sha256": "099bb73e1c5330d6cd1d5d5e2b80cec5c475b76f4b96cd5ded3479050fa976c0",
+      "artifact_id": 16560094247,
+      "artifact_sha256": "ed08c14154983b02a01fd668b69d703e1e07d72887d98d519f7e22c9d258ac70"
+    },
+    "aarch64": {
+      "raw_sha256": "d4efce82a47f8d7e4b3968529e404d71ea353584aa1a73c2ddf42f9b38b587bd",
+      "shape_sha256": "074becd2f89405b6cec5a5aab5a8a58e3f1b3061c6d5f49acc383790baacd619",
+      "artifact_id": 16561375565,
+      "artifact_sha256": "f5c6290bbcb4f07e2cf55503d9142112ae6ff1c668fdc2f5da5fc43c200cda85"
+    }
+  },
+  "unique_dependencies": 25,
+  "dependency_nodes": 27,
+  "allowed_repeated_test_recipe": "gtest/1.14.0#f8f0757a574a8dd747d16af62d6eb1b7",
+  "repeated_test_occurrences": 3
+}

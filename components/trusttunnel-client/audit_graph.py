@@ -33,16 +33,40 @@ def expected(arch):
     return refs
 
 
-def verify_graph(graph, arch, require_built=True):
+def graph_shape(graph):
+    g = graph["graph"]
+    if g.get("error"):
+        raise ValueError("Conan graph error")
+    nodes = {}
+    for key, node in g["nodes"].items():
+        nodes[key] = {field: node[field] for field in
+                      ("ref", "context", "test", "package_id", "settings", "options")}
+        nodes[key]["dependencies"] = {
+            dest: {k: v for k, v in edge.items() if k != "skip"}
+            for dest, edge in node["dependencies"].items()
+        }
+    return {"nodes": nodes, "root": g["root"], "overrides": g["overrides"],
+            "resolved_ranges": g["resolved_ranges"], "replaced_requires": g["replaced_requires"]}
+
+
+def verify_graph(graph, arch, require_built=True, check_shape=True):
     locked = expected(arch)
+    shape_lock = json.loads((HERE / "locks/graph-shape.json").read_text())
+    if check_shape:
+        actual_shape = hashlib.sha256(canonical(graph_shape(graph)).encode()).hexdigest()
+        if actual_shape != shape_lock["architectures"][arch]["shape_sha256"]:
+            raise ValueError(f"graph topology/settings/options drift: {actual_shape}")
     nodes = graph["graph"]["nodes"]
-    seen = {}
+    seen, counts = {}, {}
     for node in nodes.values():
         if str(node["id"]) == "0":
             continue
         key = (node["context"], node["ref"])
-        if key not in locked or key in seen:
-            raise ValueError(f"unexpected or duplicate graph node: {key}")
+        if key not in locked:
+            raise ValueError(f"unexpected graph node: {key}")
+        counts[key] = counts.get(key, 0) + 1
+        if key in seen and (key != ("host", shape_lock["allowed_repeated_test_recipe"]) or not node.get("test")):
+            raise ValueError(f"unexpected repeated graph node: {key}")
         pid, previous = locked[key]
         if node["package_id"] != pid:
             raise ValueError(f"package ID drift: {key}: {node['package_id']} != {pid}")
@@ -51,7 +75,14 @@ def verify_graph(graph, arch, require_built=True):
             raise ValueError(f"downloaded package revision drift: {key}: {actual} != {previous}")
         if require_built and (not isinstance(actual, str) or not HEX32.fullmatch(actual)):
             raise ValueError(f"missing resolved binary revision: {key}")
-        seen[key] = {"context": key[0], "recipe": key[1], "package_id": pid, "prev": actual}
+        value = {"context": key[0], "recipe": key[1], "package_id": pid, "prev": actual}
+        if key in seen and seen[key] != value:
+            raise ValueError(f"repeated graph node revision mismatch: {key}")
+        seen[key] = value
+    expected_counts = {k: 1 for k in locked}
+    expected_counts[("host", shape_lock["allowed_repeated_test_recipe"])] = shape_lock["repeated_test_occurrences"]
+    if counts != expected_counts:
+        raise ValueError("dependency graph multiplicity drift")
     if set(seen) != set(locked):
         raise ValueError(f"missing graph nodes: {sorted(set(locked) - set(seen))}")
     return [seen[k] for k in sorted(seen)]
@@ -72,7 +103,8 @@ def file_sha(path):
 def build_identity(arch, extra_paths):
     paths = [HERE / "locks/r2-inputs.json", HERE / "locks/python-requirements.txt",
              HERE / f"locks/conan-{arch}.lock", HERE / f"locks/python-wheels-{arch}.lock",
-             HERE / "locks/environment.json", HERE / "observed-r2-toolchain.json",
+             HERE / "locks/environment.json", HERE / "locks/graph-shape.json",
+             HERE / "observed-r2-toolchain.json",
              HERE / "audit_graph.py", HERE / "rebuild.sh", HERE / "prepare-toolchain.sh",
              HERE / "install-provider.py", HERE / "replay.sh"]
     paths += sorted((HERE / "patches").glob("*.patch"))
@@ -100,7 +132,7 @@ def main():
         if args.cmd == "verify":
             result = verify_graph(json.loads(args.graph.read_text()), args.arch, not args.prebuild)
             args.output.write_text(canonical(result))
-            print(f"PASS {len(result)} exact graph nodes")
+            print(f"PASS {len(result)} exact unique packages and locked graph topology")
         else:
             result = build_identity(args.arch, args.inputs)
             args.output.write_text(canonical(result))
