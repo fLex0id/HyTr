@@ -28,7 +28,10 @@ py_install || exit 1
 case $2 in
   import) hy_import || exit 1 ;;
   welcome) hy_welcome ;;
-  foreign-port) unset PORT; srv_select_port; printf '%s\n' "$PORT" >"$ETC/selected-port" ;;
+  foreign-port)
+    # The PTY test checks prompting with free ports, independently of runner services.
+    ss() { return 0; }
+    unset PORT; srv_select_port; printf '%s\n' "$PORT" >"$ETC/selected-port" ;;
   delete)
     py hy init alpha beta 123 || exit 1
     # Stub only the mutating child command. The displayed registry and prompt are real.
