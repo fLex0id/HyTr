@@ -19,3 +19,7 @@ B2 [CI 48858153232](https://github.com/fLex0id/HyTr/actions/runs/48858153232): b
 ## Gate decision
 
 B1 PASS; C authorized by owner without additional confirmation. C1 boundary: extract the complete final Python ingress module into its own canonical source; preserve exact 0.3.6 installer SHA and approved lock, no network behavior change. Compare the entire emitted installer, compile both Python payloads, execute existing static/CLI/PTY/direct/link regressions. Do not start further C substage before C1 applicable checks pass. main and QA remain untouched.
+
+## Supplemental rerun disposition
+
+48860562921 preflight and all native artifact reuse/smoke passed; its still-running Direct/Link and package jobs were cancelled by the workflow's existing per-branch concurrency policy at C1 start. They do not replace the completed 48850607412 on identical B1 integration inputs. C1 run 48861409643 repeats full integration. Independent B2 archive checksums and verified initial/replay/cache SHA256 are now saved at [a5785d6](https://github.com/fLex0id/HyTr/blob/a5785d68d1877790c58e64ae4f176837e2ea73e9/docs/validation/0.4.0/B2-HANDOFF.md).

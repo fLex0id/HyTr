@@ -20,3 +20,19 @@ Gate: full candidate CI (including cmp of published installer against
 dist/hytr.sh, CLI, configuration contracts, Direct and Link), menu PTY
 characterization, original HYT regressions. C1 is not PASS until actual CI
 results are recorded. No subsequent C migration before C1 gate.
+
+## Executed C1 checks
+
+Exact tested revision `e01972bfc3ebcabec8855ffcc828141c87620154`. [Candidate CI 48861409643](https://github.com/fLex0id/HyTr/actions/runs/48861409643), [preflight 150253190231](https://github.com/fLex0id/HyTr/actions/runs/48861409643/job/150253190231): **PASS**, emitted installer SHA256 **6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff**, exact match to the frozen 0.3.6. Registry/lock verification, 11 Link unit tests, inherited HYT regression, Direct pin/rollback/Dual Stack, UI, DNS, export, performance and real TP/Traefik compatibility passed. [PTY CI 48861409674](https://github.com/fLex0id/HyTr/actions/runs/48861409674) PASS. The three approved component-reuse jobs and ARM smoke PASS.
+
+| Job | State at checkpoint |
+|---|---|
+| Reuse immutable verified TTClient r2 (aarch64) | success |
+| Reuse immutable published q2048 binaries | success |
+| preflight | success |
+| Reuse immutable verified TTClient r2 (x86_64) | success |
+| hysteria-arm-smoke | success |
+| integration (direct) | in_progress |
+| integration (link) | in_progress |
+
+C1 gate OPEN. Do not mark completed or start C2 until both integration jobs and candidate packaging pass. Existing exact byte equivalence and static/menu tests are already demonstrated. No changed component hashes or user-facing behavior.
