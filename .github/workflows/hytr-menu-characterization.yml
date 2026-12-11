@@ -1,0 +1,48 @@
+name: HYTR menu characterization
+on:
+  push:
+    branches: [feature/hytr-0.4.0]
+    paths:
+      - '.github/scripts/hytr-menu-transitions.py'
+      - '.github/workflows/hytr-menu-characterization.yml'
+      - 'hytr/**'
+      - 'hyt/**'
+      - 'src/**'
+      - 'build/**'
+      - 'config/**'
+      - 'components/**'
+      - 'components.toml'
+      - 'components.lock.json'
+      - 'VERSION'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  menu-contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch immutable release and assemble candidate
+        run: |
+          set -euo pipefail
+          curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
+            https://github.com/fLex0id/HyTr/releases/download/v0.3.6/hytr.sh -o "$RUNNER_TEMP/reference.sh"
+          echo "6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff  $RUNNER_TEMP/reference.sh" | sha256sum -c
+          python3 hytr/build.py
+          bash -n dist/hytr.sh
+          if [[ $(cat hytr/VERSION) == 0.3.6 ]]; then cmp "$RUNNER_TEMP/reference.sh" dist/hytr.sh; fi
+      - name: Compare raw PTY transition transcripts
+        run: |
+          python3 .github/scripts/hytr-menu-transitions.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh \
+            --version "$(cat hytr/VERSION)" --output "$RUNNER_TEMP/menu-transcripts"
+          sha256sum "$RUNNER_TEMP"/menu-transcripts/*.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: hytr-menu-transition-transcripts
+          path: ${{ runner.temp }}/menu-transcripts/
+          retention-days: 90
+          if-no-files-found: warn

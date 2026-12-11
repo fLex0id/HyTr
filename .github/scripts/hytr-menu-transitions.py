@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Characterize menu navigation and command dispatch without executing admin actions."""
+import argparse
+import base64
+import errno
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import pty
+import re
+import select
+import struct
+import subprocess
+import tempfile
+import termios
+import time
+
+BASE = '6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff'
+MODES = ('direct-tt', 'direct-hy2', 'reverse-hy2')
+PROMPT = '›'.encode()
+PAUSE = 'Любая клавиша — назад'.encode()
+FIXTURE = r'''
+source <(sed '$d' "$1")
+CONF=$2; BIN=$3; phase=$4
+hy_installed() { [[ $phase == complete ]]; }
+systemctl() { return 3; }
+py() { if [[ $* == 'hy list' ]]; then printf '%s\n' alice bob; else return 99; fi; }
+conf_load
+"$5"
+'''
+STUB = r'''#!/bin/bash
+printf 'FIXTURE command:'; printf ' <%s>' "$@"; printf '\n'
+[[ $1 != update ]] || exit 1
+'''
+
+
+def choices(*items):
+    return [(PROMPT, str(item).encode() + b'\n') for item in items]
+
+
+def action(*items):
+    return choices(*items) + [(PAUSE, b'x')]
+
+
+def capture(script, conf, stub, phase, menu, term, width, inputs):
+    master, slave = pty.openpty()
+    try:
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack('HHHH', 24, width, 0, 0))
+        env = {'PATH': '/usr/bin:/bin', 'TERM': term, 'LC_ALL': 'C.UTF-8', 'HOME': str(conf.parent)}
+        child = subprocess.Popen(['bash', '-c', FIXTURE, 'fixture', str(script), str(conf), str(stub), phase, menu], stdin=slave, stdout=slave, stderr=slave, env=env, start_new_session=True)
+        os.close(slave); slave = None
+        output = bytearray(); cursor = 0; index = 0; deadline = time.monotonic() + 30
+        try:
+            while True:
+                if time.monotonic() > deadline:
+                    raise RuntimeError(f'{menu}: timeout after input {index}/{len(inputs)}: {bytes(output[-600:])!r}')
+                if not select.select([master], [], [], 0.02)[0]:
+                    if child.poll() is not None:
+                        break
+                    if index < len(inputs) and len(output) > cursor:
+                        marker, answer = inputs[index]
+                        tail = re.sub(rb'\x1b\[[0-9;]*m|[\x01\x02]', b'', bytes(output[cursor:]))
+                        end = marker + (b' ' if marker == PROMPT else b'')
+                        if tail.endswith(end):
+                            cursor = len(output)
+                            os.write(master, answer)
+                            index += 1
+                    continue
+                try:
+                    chunk = os.read(master, 65536)
+                except OSError as exc:
+                    if exc.errno == errno.EIO:
+                        break
+                    raise
+                if not chunk:
+                    break
+                output.extend(chunk)
+
+            code = child.wait(timeout=2)
+            if index != len(inputs) or code != 0:
+                raise RuntimeError(f'{menu}: rc={code}, sent {index}/{len(inputs)}: {bytes(output[-600:])!r}')
+            return bytes(output)
+        finally:
+            if child.poll() is None:
+                child.kill(); child.wait()
+    finally:
+        os.close(master)
+        if slave is not None:
+            os.close(slave)
+
+
+def scenarios(role, mode):
+    if role == 'gateway':
+        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 99, 2, 'n') + action(4, 1, 'y') + action(5) + action(6) + action(7) + action(8, 99, '02') + action(9, 'bad', 'off') + action(10) + action(11) + action(12, 0) + action(13, 0) + action(14) + action(15) + action(16) + action(17) + action(18, 'bad', 'n') + action(18, 'y') + action(19) + action(20) + action(21) + action(22) + action(23, 0) + action(24, 0) + action(25, '') + choices(0)
+        yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 8)), []) + sum((action(i, 'example.test') for i in (5, 6, 7, 13)), []) + action(9, '') + action(10, 1) + action(11, 2) + action(12, 1) + choices('q')
+        yield 'certificates', 'hy_cert_menu', 'complete', action(1) + action(2) + action(3) + choices('')
+    else:
+        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 'alice') + action(5, 'alice', 'n') + action(5, 'alice', 'y') + action(6, 'alice', 'n') + action(6, 'alice', 'y') + action(7) + action(8) + action(9, 0) + action(10) + action(11) + action(12) + action(13) + action(14) + action(15) + action(16) + action(17, 0) + action(18, 0) + choices(0)
+        yield 'certificates', 'hy_cert_menu', 'complete', action(1) + action(3) + choices('')
+    yield 'incomplete', 'hy_menu', 'incomplete', action(99) + action(1) + action(2) + action(3) + action(4, 0) + choices('Q')
+    inputs = action(99) + action(1)
+    if mode != 'direct-tt':
+        inputs += sum((action(i) for i in (2, 3, 4, 6, 7)), []) + action(5, 'n') + action(5, 'y') + action(9, 'bad', '')
+        if role == 'server':
+            inputs += action(8)
+    yield 'transport', 'hytr_transport_menu', 'complete', inputs + choices(0)
+    inputs = action(99) + action(1) + action(2) + action(3, 'n') + action(3, 'y') + action(4)
+    if role == 'server':
+        inputs += action(5, 'n') + action(5, 'y') + action(6, 'n') + action(6, 'y') + action(7)
+    yield 'network', 'hytr_network_menu', 'complete', inputs + choices(0)
+
+
+def snapshot(script, version):
+    result = {}
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work); conf = root / 'tt.conf'; stub = root / 'command'
+        stub.write_text(STUB); stub.chmod(0o700)
+        for role in ('server', 'gateway'):
+            for mode in MODES:
+                conf.write_text(f'EDITION="hytr"\nROLE="{role}"\nLINK_MODE="{mode}"\nLINK_TT_PORT="8443"\nPORT="8443"\nDOMAIN="vpn.example.test"\nHY_HOST="ingress.example.test"\nHY_PORT="4433"\nHY_MODE="none"\nHY_LISTEN="::"\n')
+                for name, menu, phase, inputs in scenarios(role, mode):
+                    for term, width in (('dumb', 48), ('xterm-256color', 120)):
+                        key = f'{role}/{mode}/{name}/{term}/{width}'
+                        raw = capture(script, conf, stub, phase, menu, term, width, inputs)
+                        result[key] = base64.b64encode(raw.replace(f'{version} · {role}'.encode(), f'<VERSION> · {role}'.encode())).decode('ascii')
+    return result
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument('baseline', type=Path); p.add_argument('candidate', type=Path)
+    p.add_argument('--version', default='0.3.6'); p.add_argument('--output', type=Path)
+    p.add_argument('--manifest', type=Path)
+    args = p.parse_args()
+    if os.geteuid() == 0:
+        p.error('run as unprivileged user')
+    if hashlib.sha256(args.baseline.read_bytes()).hexdigest() != BASE:
+        p.error('incorrect reference')
+    reference = snapshot(args.baseline.resolve(), '0.3.6')
+    hashes = {k: hashlib.sha256(base64.b64decode(v)).hexdigest() for k, v in reference.items()}
+    if args.manifest and json.loads(args.manifest.read_text()) != hashes:
+        raise SystemExit('reference transition transcript digest mismatch')
+    candidate = snapshot(args.candidate.resolve(), args.version)
+    if args.output:
+        args.output.mkdir(parents=True, exist_ok=True)
+        for name, data in [('reference', reference), ('candidate', candidate), ('hashes', hashes)]:
+            (args.output / (name + '.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
+    differences = [k for k in reference if reference[k] != candidate.get(k)]
+    if differences or reference.keys() != candidate.keys():
+        raise SystemExit(f'menu transition regression: {differences}')
+    print(f'PASS {len(reference)} complete fixture menu transition transcripts')
+
+
+if __name__ == '__main__':
+    main()
