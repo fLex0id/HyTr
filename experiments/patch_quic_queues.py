@@ -17,4 +17,4 @@ for filename, (name, old) in changes.items():
     if count != 1:
         raise SystemExit(f"Unexpected {filename}: {name}={old} occurs {count} times")
     path.write_text(new)
-    print(f"{filename}: {name}: {old} -> 2048")
+    print(f"Patched {name} from {old} to 2048 in {filename}")

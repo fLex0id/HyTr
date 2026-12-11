@@ -53,7 +53,7 @@ jobs:
           ./hysteria-baseline-amd64 version
           ./hysteria-q2048-amd64 version
           sha256sum hysteria-* > SHA256SUMS
-          cp "$GITHUB_WORKSPACE/upstream/LICENSE" LICENSE
+          cp "$GITHUB_WORKSPACE/upstream/LICENSE.md" LICENSE
           if test -f "$module/LICENSE"; then cp "$module/LICENSE" QUIC-LICENSE; fi
       - name: Upload experimental binaries (not a stable release)
         uses: actions/upload-artifact@v4
