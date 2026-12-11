@@ -37,14 +37,6 @@ def apply(s):
     # Only the server certificate paths are extended. Application ingress and
     # every transport, firewall guard, endpoint pin, and client binary stay intact.
     rep('cert_dir() { echo "$ETC/certs/$(srv_domain)"; }','cert_dir() { hytr_srv_cert_dir; }')
-    rep('def cert_dir(conf):\n    return os.path.join(ETC, "certs", conf.get("DOMAIN", ""))',
-        '''def cert_dir(conf):
-    if conf.get("CERT_CLIENT") in ("teleport", "external"):
-        path = conf.get("HYTR_SERVER_CERT_DIR", "")
-        if os.path.dirname(path) != os.path.join(ETC, "hytr-certs") or not re.fullmatch(r"gen-[A-Za-z0-9]+", os.path.basename(path)):
-            die("Invalid server certificate generation")
-        return path
-    return os.path.join(ETC, "certs", conf.get("DOMAIN", ""))''')
     rep('srv_nginx_main() {\n  local usr=nginx', 'hytr_original_srv_nginx_main() {\n  local usr=nginx')
     rep('  for p in 80 "$PORT"; do','  local -a ports=("$PORT")\n  if hytr_srv_uses_webroot; then ports=(80 "$PORT"); fi\n  for p in "${ports[@]}"; do')
     rep('  ok "Проверка портов 80/tcp и $PORT tcp+udp завершена"',

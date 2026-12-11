@@ -51,7 +51,6 @@ def apply(s, singbox):
     rep('Можно использовать сертификат Teleport без повторного выпуска.', '$(hytr_cert_source_hint)')
     rep('TCP/80 занят — выберите Teleport или готовые PEM-файлы', 'TCP/80 занят — выберите доступный источник готового сертификата')
     # Server cert metadata and generation logic from install_overlay.py.
-    rep('if conf.get("CERT_CLIENT") in ("teleport", "external"):', 'if conf.get("CERT_CLIENT") in ("teleport", "external", "traefik"):')
     rep('""|teleport|external|acme|certbot|self)', '""|teleport|external|traefik|acme|certbot|self)')
     rep('      teleport) kv "Сертификат" "Teleport ACME" ;;', '      teleport) kv "Сертификат" "Teleport ACME" ;;\n      traefik) kv "Сертификат" "Traefik ACME" ;;')
     rep('elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external ]]; then', 'elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external || $HYTR_SRV_CERT_MODE == traefik ]]; then')

@@ -4,6 +4,7 @@ from pathlib import Path
 import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
 from traefik_overlay import apply as apply_traefik_overlay
+from python_payload import assemble as assemble_python
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"build"))
 from component_registry import load, legacy_bindings, resolve
@@ -18,11 +19,16 @@ def main():
         nonlocal s
         if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
         s=s.replace(old,new,1)
-    # C1: the HYTR ingress module is canonical source, not a series of edits
-    # to inherited HYT functions. Replace the exact whole module at the
-    # transitional assembly boundary; HYT and TT sources remain unchanged.
-    inherited_ingress=(ROOT/"hyt/ingress.py").read_text().replace("hyt","hytr").replace("HYT","HYTR")
-    rep(inherited_ingress, (ROOT/"hytr/ingress.py").read_text())
+    # C2: discard the inherited Python payload before shell transformations.
+    # No HYTR Python source is produced by modifying TT/HYT anymore.
+    start="  cat <<'HYTR_PY_EOF'\n"
+    end="\nHYTR_PY_EOF\n"
+    if s.count(start)!=1 or s.count(end)!=1:
+        raise RuntimeError("Inherited Python heredoc boundary changed")
+    before, _, body = s.partition(start)
+    _, _, after = body.partition(end)
+    marker = start + "# canonical HYTR Python payload" + end
+    s = before + marker + after
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
     rep("TT_PINNED=v1.3.1", "TT_PINNED="+components["trusttunnel-server"]["tag"])
     rep("TTC_PINNED=v1.3.0", "TTC_PINNED="+components["trusttunnel-client"]["tag"])
@@ -40,16 +46,6 @@ def main():
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
     rep("    meta skuid != $uid return\n    ct state established,related accept", "    meta skuid $uid jump singbox_output\n  }\n  chain singbox_output {\n    ct state established,related accept")
     # Keep the application layer, including the complete TrustTunnel server.
-    rep('    elif cmd == "pin":\n        ips = []', '''    elif cmd == "pin":
-        config = load_conf()
-        if config.get("LINK_MODE") in ("direct-hy2","reverse-hy2"):
-            port = int(config["LINK_TT_PORT"])
-            if any(split_hostport(a)[1] != port for a in ep["addresses"]):
-                die("TrustTunnel port does not match pairing configuration")
-            write_file(PIN_FILE, "10.77.0.2:%d\\n" % port, 0o600)
-            print("10.77.0.2:%d (private link)" % port)
-            return 0
-        ips = []''')
     rep('  a+="meta skuid ttclient ip daddr . tcp dport { $endpoints } accept"', '  a+="meta skuid ttclient ${link_oif}ip daddr . tcp dport { $endpoints } accept"')
     rep('  a+="meta skuid ttclient ip daddr . udp dport { $endpoints } accept"', '  a+="meta skuid ttclient ${link_oif}ip daddr . udp dport { $endpoints } accept"')
     rep('  local data kind addr port endpoints=\'\' dns=\'\' a=\'\'', '''  local data kind addr port endpoints='' dns='' a='' link_oif=''
@@ -145,9 +141,6 @@ User=ttclient''')
     # official client, which ignores SOCKS bound_if in v1.3.0.
     hashes={a: resolve(lock, "hytr-client", a)[1]["sha256"] for a in ("x86_64","aarch64")}
     rep("SELF_VERSION="+ver, "SELF_VERSION="+ver+"\nHYTR_TTC_HASH_X86_64="+hashes.get("x86_64","")+"\nHYTR_TTC_HASH_AARCH64="+hashes.get("aarch64",""))
-    rep('    write_file(os.path.join(out, "trusttunnel_client.toml"), "\\n".join(lines), 0o640)', '''    if c.get("LINK_MODE") in ("direct-hy2","reverse-hy2"):
-        lines.insert(-1, 'bound_if = "wg-hytr"')
-    write_file(os.path.join(out, "trusttunnel_client.toml"), "\\n".join(lines), 0o640)''')
     rep('gw_stage() {\n  local s=$1', '''gw_stage() {
   local s=$1
   if hytr_is_link; then hytr_client_prepare || return 1; fi''')
@@ -216,22 +209,15 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
         '  hytr_egress_select HYTR_EGRESS_IP || die "Не удалось получить список выходных IP"\n  card "Проверьте настройки"\n  kv "Выход пользователей" "${HYTR_EGRESS_IP:-основной IP-адрес}"\n  kv "Сервер"')
     rep('    IPV6_EGRESS "$(cf IPV6_EGRESS 0)"',
         '    IPV6_EGRESS "$(cf IPV6_EGRESS 0)" EGRESS_IP "$HYTR_EGRESS_IP" || die "Не удалось сохранить параметры сервера"')
-    rep('    head = [\n        \'listen_address', '    egress_ip = c.get("EGRESS_IP")\n    ipv6_egress = ":" in egress_ip if egress_ip else c.get("IPV6_EGRESS") == "1"\n    head = [\n        \'listen_address')
-    rep('("true" if c.get("IPV6_EGRESS") == "1" else "false")', '("true" if ipv6_egress else "false")')
     rep('    settings) need_role server; srv_settings_menu ;;',
         '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
     rep('  server: add NAME | del NAME | users | key NAME | link NAME',
         '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
     rep('# Настройки tt. Меняйте командами hytr', '# Настройки HYTR. Меняйте командами hytr')
-    rep('    for net in DEFAULT_DENY + read_cidrs(DENY_LIST):', '    for net in DEFAULT_DENY:')
-    rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
-        '# Создано HYTR. Правила входящих подключений TrustTunnel.')
-    rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
     # Use the exact binaries from successful A/B run 48814425442.
     hy_hashes={a: resolve(lock, "hysteria2", a)[1]["sha256"] for a in ("amd64","arm64")}
     rep("HYTR_RELEASE_REPO=fLex0id/hytr", "HYTR_RELEASE_REPO=fLex0id/hytr\nHYTR_HY_HASH_AMD64="+hy_hashes.get("amd64","")+"\nHYTR_HY_HASH_ARM64="+hy_hashes.get("arm64",""))
     # Use the measured 512 KiB stream receive window, not a global TCP tweak.
-    rep('[listen_protocols.http2]\n\n[listen_protocols.quic]', '[listen_protocols.http2]\ninitial_stream_window_size = 524288\n\n[listen_protocols.quic]')
     # Install DNS tooling before domain selection. Existing deployments get it
     # on the explicit apply (including the existing transactional updater).
     rep('  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"', '  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"\n    hytr_dns_dependencies || die "Не удалось установить DNS-диагностику"')
@@ -243,6 +229,9 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')
+    # Canonical Python fragments share the original namespace and definition order.
+    # The single emitted heredoc is byte-for-byte compatible with the legacy runtime.
+    rep(marker, start + assemble_python(ROOT) + "HYTR_PY_EOF\n")
     # These literals occur in inherited prompts, paths and version guards.
     # Replacing the complete approved versions preserves the old bytes for 0.3.6.
     s=s.replace("1.3.0-r2", components["hytr-client"]["version"])
