@@ -42,14 +42,18 @@ def main():
         raise RuntimeError("Inherited UI/core order changed")
     core_marker = "# canonical HYTR UI and core\n"
     s = prefix + core_marker + sep + suffix
+    # C4: preserve the complete server role as canonical shell source.
+    gateway_start = "onoff() {"
+    if s.count(server_start)!=1 or s.count(gateway_start)!=1:
+        raise RuntimeError("Inherited server/gateway boundary changed")
+    prefix, _, body = s.partition(server_start)
+    _, sep, suffix = body.partition(gateway_start)
+    if not sep:
+        raise RuntimeError("Inherited server/gateway order changed")
+    server_marker = "# canonical HYTR server role\n"
+    s = prefix + server_marker + sep + suffix
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
     rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
-    rep('# наследие 3.0.0–3.0.1: ключ IPV6 включался автоматически',
-        '# Перенос сохранённого параметра IPV6 в IPV6_EGRESS.')
-    # HYTR has a standalone, ownership-aware uninstaller.
-    s, removed = re.subn(r"(?ms)^srv_uninstall\(\) \{\n.*?^\}\n\n", "", s)
-    if removed != 1:
-        raise RuntimeError("Shared server uninstaller changed")
     # Scope the sing-box policy positively: kernel sockets can lack a skuid,
     # so a negative UID comparison followed by unconditional rejects is unsafe.
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
@@ -64,17 +68,7 @@ def main():
     rep('p=${TT_PORT:-443}', 'p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
     rep('address=; p=443; continue;', 'address=; p=$(cf LINK_TT_PORT 443); continue;')
     rep('address=; user=; pass=; proto=; p=443', 'address=; user=; pass=; proto=; p=$(cf LINK_TT_PORT 443)')
-    rep('  srv_select_port\n  srv_preflight_ports','''  if hytr_is_link; then
-    PORT=$(cf LINK_TT_PORT)
-    srv_valid_port "$PORT" || die "Некорректный порт пары"
-    note "TrustTunnel port: $PORT (TCP + UDP, from pairing)"
-  else srv_select_port; fi
-  srv_preflight_ports''')
     # Only open public ACME in link mode. The private overlay rule is installed by link setup.
-    rep('    *) fw_open 80/tcp "$PORT/tcp" "$PORT/udp" || die "Не удалось открыть порты"; ok "Файрвол: открыты 80/tcp и $PORT tcp+udp" ;;',
-        '    *) if hytr_is_link; then fw_open 80/tcp || die "ACME firewall"; ok "80/tcp ACME; TrustTunnel — private overlay"; else fw_open 80/tcp "$PORT/tcp" "$PORT/udp" || die "Не удалось открыть порты"; ok "Файрвол: открыты 80/tcp и $PORT tcp+udp"; fi ;;')
-    rep('none) note "Файрвол не включён — проверьте, что у хостера открыты 80/tcp и $PORT tcp+udp" ;;',
-        'none) if hytr_is_link; then note "80/tcp ACME; TrustTunnel — private overlay (nft guard)"; else note "Файрвол не включён — проверьте, что у хостера открыты 80/tcp и $PORT tcp+udp"; fi ;;')
     # Keep all server key/link operations. Exported gateway keys retain original hostname and port.
     # Pinning redirects the client to the private overlay without changing the TLS identity.
     rep('  gw_guard && hy_guard && gw_health','  { ! hytr_is_link || hytr_link_check; } && gw_guard && hy_guard && gw_health')
@@ -89,10 +83,6 @@ def main():
     hytr_link_pkgs && hytr_link_apply || die "Link setup failed; retry install or use transport repair"
   fi
   if [[ $cmd == transport ]]; then hytr_transport_cmd "$r"; return; fi''')
-    rep('After=network-online.target nginx.service\nWants=network-online.target\n', '''After=network-online.target nginx.service
-Wants=network-online.target
-$(if hytr_is_link; then printf '%s\\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service'; fi)
-''')
     rep('After=network-online.target firewalld.service\nWants=network-online.target\n[Service]\nUser=ttclient', '''After=network-online.target firewalld.service
 Wants=network-online.target
 $(if hytr_is_link; then printf '%s\\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service hytr-transport.service'; fi)
@@ -138,7 +128,6 @@ User=ttclient''')
   fi
   local cur want bk''')
     # The server hook runs before its listening TCP socket is created.
-    rep('WorkingDirectory=$TT_DIR\nExecStart=$TT_DIR/trusttunnel_endpoint', 'WorkingDirectory=$TT_DIR\nExecStartPre=+$BIN tune-tcp\nExecStart=$TT_DIR/trusttunnel_endpoint')
     rep('mi 23 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 0 "Выход"')
     rep('23) hytr_transport_menu ;;', '23) hytr_transport_menu ;; 24) hytr_network_menu ;;')
     rep('mi 17 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 17 "Межсерверный транспорт"; mi 18 "Сеть и производительность"; mi 0 "Выход"')
@@ -176,19 +165,6 @@ User=ttclient''')
     rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
     rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
     s=apply_traefik_overlay(s, components["sing-box"])
-    rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit "${1:-}")\nExecStartPre=+$BIN tune-tcp\n')
-    rep('  srv_unit >"$s/trusttunnel.service"',
-        '  hytr_egress_stage "$s" || return 1\n  srv_unit "$s" >"$s/trusttunnel.service"')
-    rep('vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel',
-        '''egress.nft|$ETC/egress.nft|600|root:root|restart:trusttunnel
-$([[ ! -f $s/egress-resolv.conf ]] || printf '%s\\n' \
-  "egress-resolv.conf|$ETC/egress-resolv.conf|644|root:root|restart:trusttunnel" \
-  "egress-nsswitch.conf|$ETC/egress-nsswitch.conf|644|root:root|restart:trusttunnel")
-vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
-    rep('  card "Проверьте настройки"\n  kv "Сервер"',
-        '  hytr_egress_select HYTR_EGRESS_IP || die "Не удалось получить список выходных IP"\n  card "Проверьте настройки"\n  kv "Выход пользователей" "${HYTR_EGRESS_IP:-основной IP-адрес}"\n  kv "Сервер"')
-    rep('    IPV6_EGRESS "$(cf IPV6_EGRESS 0)"',
-        '    IPV6_EGRESS "$(cf IPV6_EGRESS 0)" EGRESS_IP "$HYTR_EGRESS_IP" || die "Не удалось сохранить параметры сервера"')
     rep('    settings) need_role server; srv_settings_menu ;;',
         '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
     rep('  server: add NAME | del NAME | users | key NAME | link NAME',
@@ -200,8 +176,6 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     # Install DNS tooling before domain selection. Existing deployments get it
     # on the explicit apply (including the existing transactional updater).
     rep('  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"', '  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"\n    hytr_dns_dependencies || die "Не удалось установить DNS-диагностику"')
-    rep('  DOMAIN=$(norm_domain "$DOMAIN")\n', '  DOMAIN=$(norm_domain "$DOMAIN")\n  hytr_hosts_prepare "$DOMAIN"\n')
-    rep('  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n', '  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n  hytr_hosts_prepare "$DECOY_DOMAIN"\n')
     rep('  host=$(norm_domain "$host") || die "Некорректный FQDN"\n', '  host=$(norm_domain "$host") || die "Некорректный FQDN"\n  hytr_hosts_prepare "$host"\n')
     rep('    apply) role_apply ;;', '    apply) hytr_dns_dependencies || return 1\n      hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"\n      hytr_link_upgrade_apply ;;')
     rep('  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"', '  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"\n  local dns_summary\n  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$(public_ip)"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi')
@@ -212,6 +186,7 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     # The single emitted heredoc is byte-for-byte compatible with the legacy runtime.
     rep(marker, start + assemble_python(ROOT) + "HYTR_PY_EOF\n")
     rep(core_marker, assemble_core(ROOT, components))
+    rep(server_marker, (ROOT/"src/hytr/sh/server.sh").read_text(encoding="utf-8"))
     # These literals occur in inherited prompts, paths and version guards.
     # Replacing the complete approved versions preserves the old bytes for 0.3.6.
     s=s.replace("1.3.0-r2", components["hytr-client"]["version"])

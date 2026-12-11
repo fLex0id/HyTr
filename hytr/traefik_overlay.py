@@ -22,9 +22,6 @@ def apply(s, singbox):
     rep('ask port "UDP-порт (443 зарезервирован)" "$(cf HY_PORT 4433)" "" "Допустимый порт кроме 443" hy_valid_port',
         'hytr_ingress_port_note\n    ask port "UDP-порт клиентского Hysteria2" "$(hytr_ingress_port_default)" "" "Порт недопустим или занят. Выберите другой свободный UDP-порт." hytr_ingress_port_available')
     rep('ok "Hysteria2 $host:$port/UDP · $mode; 443 не изменялся"', 'ok "Hysteria2 $host:$port/UDP · $mode; TCP/443 не изменялся"')
-    rep('default_port=$(cf PORT 443)', 'default_port=$(cf PORT "$(hytr_default_tt_port)")')
-    rep('  srv_questions\n  srv_preflight_ports', '  hytr_traefik_tt_port_check "$PORT" || die "Конфликт с TP"\n  srv_questions\n  srv_preflight_ports')
-    rep('TrustTunnel слушает выбранный порт TCP и UDP. По умолчанию 443.', 'TrustTunnel слушает TCP и UDP. По умолчанию 443, при занятом порте — 8443.')
     # Add an explicit certificate source to the existing rollback-aware certificate flow.
     rep('local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}', 
         'local h=$1 default=$(cf HY_CERT_MODE certbot) source stage chosen=${HY_CERT_MODE:-}\n  local -a traefik_option=() teleport_option=("teleport|Teleport ACME|использовать сертификат Teleport и автоматически обновлять копию")')
@@ -50,22 +47,5 @@ def apply(s, singbox):
     rep('Можно использовать сертификат Teleport без повторного выпуска.', '$(hytr_cert_source_hint)')
     rep('TCP/80 занят — выберите Teleport или готовые PEM-файлы', 'TCP/80 занят — выберите доступный источник готового сертификата')
     # Server cert metadata and generation logic from install_overlay.py.
-    rep('""|teleport|external|acme|certbot|self)', '""|teleport|external|traefik|acme|certbot|self)')
-    rep('      teleport) kv "Сертификат" "Teleport ACME" ;;', '      teleport) kv "Сертификат" "Teleport ACME" ;;\n      traefik) kv "Сертификат" "Traefik ACME" ;;')
-    rep('elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external ]]; then', 'elif [[ $HYTR_SRV_CERT_MODE == teleport || $HYTR_SRV_CERT_MODE == external || $HYTR_SRV_CERT_MODE == traefik ]]; then')
-    rep('conf_set CERT_CLIENT external HYTR_SERVER_CERT_DIR "$HYTR_SRV_STAGE"', 'conf_set CERT_CLIENT "$HYTR_SRV_CERT_MODE" HYTR_SERVER_CERT_DIR "$HYTR_SRV_STAGE"')
-    rep('teleport|external) cmd="$BIN cert renew" ;;', 'teleport|external|traefik) cmd="$BIN cert renew" ;;')
-    # This occurs in renew, force and status. Retain all other certificate sources.
-    old='[[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external ]]'
-    if s.count(old) != 3:
-        raise RuntimeError("HYTR Traefik overlay mismatch: cert renewal branches")
-    s=s.replace(old, '[[ $(cf CERT_CLIENT) == teleport || $(cf CERT_CLIENT) == external || $(cf CERT_CLIENT) == traefik ]]')
-    rep("  step \"Проверка\"\n  srv_status >/dev/null 2>&1 || true", "  if [[ $(cf CERT_CLIENT) == traefik ]]; then\n    hytr_traefik_site \"${DECOY_DOMAIN:-$DOMAIN}\" || { err \"Traefik: не удалось зарегистрировать маршрут сайта\"; return 1; }\n    ok \"Traefik: зарегистрирован маршрут $(hytr_site_url \"${DECOY_DOMAIN:-$DOMAIN}\" \"$PORT\" traefik)\"\n  fi\n  step \"Проверка\"\n  srv_status >/dev/null 2>&1 || true")
-    rep("  kv \"Сайт-заглушка\" \"https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix \"$PORT\") · тема: $(theme_name \"$THEME\")\"", "  kv \"Сайт-заглушка\" \"$(hytr_site_url \"${DECOY_DOMAIN:-$DOMAIN}\" \"$PORT\" \"$HYTR_SRV_CERT_MODE\") · тема: $(theme_name \"$THEME\")\"")
-    rep("  if hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv \"Сайт\" \"Доступен внутри приватного канала\"; else kv \"Сайт\" \"https://${DECOY_DOMAIN:-$DOMAIN}$(srv_port_suffix \"$PORT\")\"; fi", "  if [[ $(cf CERT_CLIENT) == traefik ]]; then kv \"Сайт\" \"$(hytr_site_url \"${DECOY_DOMAIN:-$DOMAIN}\" \"$PORT\" traefik)\"; elif hytr_is_link && [[ $(cf LINK_PUBLIC_TT 0) != 1 ]]; then kv \"Сайт\" \"Доступен внутри приватного канала\"; else kv \"Сайт\" \"$(hytr_site_url \"${DECOY_DOMAIN:-$DOMAIN}\" \"$PORT\" \"$(cf CERT_CLIENT)\")\"; fi")
-    rep("https://$(cf DECOY_DOMAIN \"$(srv_domain)\")$(srv_port_suffix \"$(srv_port)\") в браузере", "$(hytr_site_url \"$(cf DECOY_DOMAIN \"$(srv_domain)\")\" \"$(srv_port)\" \"$(cf CERT_CLIENT)\") в браузере")
-    rep("    chk \"https://$d$(srv_port_suffix \"$(srv_port)\") открывается как обычный сайт\"", "    chk \"Внутренний HTTPS TrustTunnel: $d:$(srv_port)\"")
-    rep("  kv \"Сертификат\" \"$(cert_label) · $(cert_days) дн.\"", "  kv \"Сертификат\" \"$(cert_label) · $(cert_days) дн.\"\n  if [[ $(cf CERT_CLIENT) == traefik ]]; then kv \"Сайт Traefik\" \"$(hytr_site_url \"$(cf DECOY_DOMAIN \"$(srv_domain)\")\" \"$(srv_port)\" traefik)\"; fi")
     rep("  cert [status|select|renew]   сертификаты и источник Teleport", "  cert [status|select|renew]   источник TLS-сертификатов и продление")
-    rep("ask PORT \"Порт TrustTunnel (TCP + UDP)\" \"$default_port\" \"\" \"Порт 1–65535, кроме 80, 8008 и 1987\" srv_valid_port", "ask PORT \"Порт TrustTunnel (TCP + UDP)\" \"$default_port\" \"\" \"Выберите допустимый порт, не принадлежащий TP/Traefik\" hytr_tt_port_selectable")
     return s
