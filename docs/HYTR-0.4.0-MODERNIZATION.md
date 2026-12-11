@@ -223,3 +223,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | D — предварительная инвентаризация (не реализация) | [D-INVENTORY.md](validation/0.4.0/D-INVENTORY.md): существующие update/rollback paths, archive vs installed hashes, единый lifecycle contract и D1–D3 последовательность. Только анализ во время C CI; runtime D не начат, ворота C обязательны. |
 
 | 2026-12-11 | C7 — Direct PASS | Final C CI 48872232464 Direct 150291852736 PASS, tested installer artifact 16568236934, unchanged exact runtime e9960e1. Remaining actual status recorded in C7-GATE; Link/package not claimed PASS. Docs-only diff verified. |
+
+| 2026-12-12 | C — final PASS | Exact runtime e9960e1, 48872232464 8/8, Link and Direct PASS, packaged candidate 16569333921 sha256:87d80de3e49fc539cb017196ef754b317ab6bcef022954aaaf7a4b90d8f9b128; focused CI 48872232489 PASS. C1–C7 accepted; D1 authorized, functional equivalence + reproducibility replace whole-installer byte identity, approved lock and frozen baseline unchanged. |
