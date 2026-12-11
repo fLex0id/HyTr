@@ -96,7 +96,7 @@ class EgressInfrastructureTests(unittest.TestCase):
                 if not values:
                     raise socket.gaierror(socket.EAI_NONAME, "no record")
                 return [(family, socket.SOCK_STREAM, 0, "", (a, 0)) for a in values]
-            with patch("link.socket.getaddrinfo", side_effect=resolve):
+            with patch("link.dns_addresses", side_effect=lambda h: set(records[h])), patch("link.socket.getaddrinfo", side_effect=resolve):
                 reserved = link.infrastructure_addresses(["vpn.example.test"], managed, consumers)
             self.assertEqual(reserved, {a for values in records.values() for a in values})
             route = {"dev": "eth0", "gateway": "192.0.2.1", "prefsrc": "192.0.2.2"}
@@ -113,8 +113,49 @@ class EgressInfrastructureTests(unittest.TestCase):
                 with redirect_stdout(out):
                     link.egress_addresses("192.0.2.3", ["vpn.example.test"])
                 self.assertEqual(out.getvalue().split(), ["192.0.2.40"])
-            with patch("link.socket.getaddrinfo", side_effect=socket.gaierror(socket.EAI_AGAIN, "DNS failed")):
+            with patch("link.dns_addresses", return_value={"192.0.2.10"}), patch("link.socket.getaddrinfo", side_effect=socket.gaierror(socket.EAI_AGAIN, "DNS failed")):
                 with self.assertRaises(ValueError):
                     link.infrastructure_addresses(["vpn.example.test"], managed, consumers)
+
+class HostsTests(unittest.TestCase):
+    def test_corrected_hosts_preserves_unrelated(self):
+        old = "# comment\n127.0.0.1 localhost\n192.0.2.8 v.example v\n192.0.2.8 v.example v other.example # keep\n192.0.2.9 v.example\n"
+        new = link.corrected_hosts(old, "v.example", {"192.0.2.8"}, "v")
+        self.assertEqual(new, "# comment\n127.0.0.1 localhost\n192.0.2.8\tother.example # keep\n192.0.2.9 v.example\n")
+        self.assertEqual(link.corrected_hosts(new, "v.example", {"192.0.2.8"}, "v"), new)
+
+    def test_dns_query_does_not_use_hosts(self):
+        def dig(args, **kw):
+            return ";; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: 1\n" + (
+                "v.example. 60 IN A 192.0.2.9\n" if args[-1] == "A"
+                else "v.example. 60 IN AAAA 2001:db8::9\n")
+        with patch("link.subprocess.check_output", side_effect=dig):
+            self.assertEqual(link.dns_addresses("v.example"), {"192.0.2.9", "2001:db8::9"})
+        with patch("link.subprocess.check_output", return_value=";; status: SERVFAIL,"):
+            with self.assertRaises(ValueError):
+                link.dns_addresses("v.example")
+
+    def test_repair_and_rollback(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "hosts"
+            original = "127.0.0.1 localhost\n192.0.2.8 v.example v\n192.0.2.8 v.example v\n"
+            routes = [{"prefsrc":"192.0.2.9"}]
+            interfaces = [{"addr_info":[{"scope":"global","local":a} for a in ("192.0.2.8","192.0.2.9","2001:db8::9")]}]
+            dns = {"192.0.2.9", "2001:db8::9"}
+            for success in (True, False):
+                path.write_text(original)
+                path.chmod(0o644)
+                with patch("link.socket.gethostname", return_value="v.example"), \
+                     patch("link.ip_json", side_effect=lambda *a: routes if "route" in a else interfaces), \
+                     patch("link.dns_addresses", return_value=dns), \
+                     patch("link.nss_addresses", side_effect=[{"192.0.2.8"}, dns if success else {"192.0.2.8"}]):
+                    if success:
+                        link.repair_hosts("v.example", path)
+                        self.assertEqual(path.read_text(), "127.0.0.1 localhost\n")
+                    else:
+                        with self.assertRaises(ValueError):
+                            link.repair_hosts("v.example", path)
+                        self.assertEqual(path.read_text(), original)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o644)
 
 if __name__=="__main__": unittest.main()

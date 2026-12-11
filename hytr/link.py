@@ -56,6 +56,161 @@ def route6_from(value):
     if len(routes)!=1 or routes[0].get("dev")!=dev: raise ValueError("No IPv6 route from selected address")
     return dev
 
+def dns_addresses(host):
+    """Query DNS directly, bypassing /etc/hosts; errors are not empty answers."""
+    host = host.rstrip(".")
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?", host):
+        raise ValueError("Invalid DNS name")
+    result = set()
+    for kind in ("A", "AAAA"):
+        response = subprocess.check_output(
+            ["dig", "+time=2", "+tries=1", "+nosearch", "+noall", "+comments",
+             "+answer", host + ".", kind], text=True, timeout=5)
+        status = re.search(r"\bstatus: ([A-Z]+),", response)
+        if not status or status[1] not in ("NOERROR", "NXDOMAIN"):
+            raise ValueError("DNS query failed: " + host)
+        for line in response.splitlines():
+            if line.startswith(";"):
+                continue
+            fields = line.split()
+            if len(fields) == 5 and fields[2:4] == ["IN", kind]:
+                addr = ipaddress.ip_address(fields[4])
+                if addr.version == (4 if kind == "A" else 6):
+                    result.add(str(addr))
+    return result
+
+
+def nss_addresses(host):
+    result = set()
+    for family in (socket.AF_INET, socket.AF_INET6):
+        try:
+            records = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
+        except socket.gaierror as e:
+            if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
+                continue
+            raise
+        for record in records:
+            addr = ipaddress.ip_address(record[4][0])
+            result.add(str(getattr(addr, "ipv4_mapped", None) or addr))
+    return result
+
+
+def print_dns_records(host, source):
+    for addr in sorted((dns_addresses if source == "dns" else nss_addresses)(host)):
+        print("AAAA" if ":" in addr else "A", addr)
+
+
+def corrected_hosts(text, host, bad_addresses, short_alias):
+    """Remove only conflicting tokens, never unrelated aliases or comments."""
+    output = []
+    for line in text.splitlines(keepends=True):
+        body, sep, comment = line.partition("#")
+        fields = body.split()
+        if len(fields) < 2 or fields[0] not in bad_addresses:
+            output.append(line)
+            continue
+        names = {name.lower().rstrip(".") for name in fields[1:]}
+        if host not in names:
+            output.append(line)
+            continue
+        aliases = {host}
+        if short_alias:
+            aliases.add(short_alias)
+        remaining = [name for name in fields[1:] if name.lower().rstrip(".") not in aliases]
+        if remaining:
+            output.append(fields[0] + "\t" + " ".join(remaining) +
+                          (" #" + comment if sep else "\n" if line.endswith("\n") else ""))
+        elif sep:
+            output.append("#" + comment)
+    return "".join(output)
+
+
+def repair_hosts(host, path=pathlib.Path("/etc/hosts")):
+    """Only repair a proven wrong secondary local IPv4 on this node's own FQDN."""
+    import tempfile
+    host = host.lower().rstrip(".")
+    hostname = socket.gethostname().lower().rstrip(".")
+    if hostname != host and hostname != host.split(".")[0]:
+        return
+    if path.is_symlink() or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError("Unsupported /etc/hosts file type; no changes made")
+    original = path.read_bytes()
+    text = original.decode("utf-8")
+    if "cloud-init" in text.lower():
+        raise ValueError("/etc/hosts managed by cloud-init; no changes made")
+    # Avoid DNS calls when there is no relevant local IPv4 override.
+    entries = set()
+    for line in text.splitlines():
+        fields = line.split("#", 1)[0].split()
+        if len(fields) >= 2 and host in {x.lower().rstrip(".") for x in fields[1:]}:
+            try:
+                addr = ipaddress.ip_address(fields[0])
+            except ValueError:
+                continue
+            if addr.version == 4:
+                entries.add(str(addr))
+    if not entries:
+        return
+    routes = ip_json("-4", "route", "get", "1.1.1.1")
+    if len(routes) != 1:
+        return
+    primary = routes[0].get("prefsrc") or routes[0].get("src")
+    if not primary:
+        return
+    locals_ = {str(ipaddress.ip_address(a["local"]))
+               for iface in ip_json("address", "show", "up")
+               for a in iface.get("addr_info", []) if a.get("scope") == "global"}
+    bad = (entries & locals_) - {primary}
+    if not bad:
+        return
+    dns = dns_addresses(host)
+    nss = nss_addresses(host)
+    if {a for a in dns if ":" not in a} != {primary} or not dns <= locals_:
+        raise ValueError("DNS does not unambiguously identify the primary local IP; hosts unchanged")
+    if not (nss & bad):
+        return
+    if not nss - dns <= bad:
+        raise ValueError("Additional NSS overrides; hosts unchanged")
+    revised = corrected_hosts(text, host, bad, host.split(".")[0]).encode("utf-8")
+    if revised == original:
+        return
+    # Copy metadata (including ACL/xattrs/SELinux) before modifying a temporary
+    # file in the same directory. The old file is retained as a unique backup.
+    backup_fd, backup_name = tempfile.mkstemp(prefix="hosts.hytr-backup-", dir=path.parent)
+    os.close(backup_fd)
+    stage_fd, stage_name = tempfile.mkstemp(prefix=".hosts.hytr-", dir=path.parent)
+    os.close(stage_fd)
+    backup, stage = pathlib.Path(backup_name), pathlib.Path(stage_name)
+    applied = False
+    try:
+        for target in (backup, stage):
+            subprocess.run(["cp", "--preserve=all", "--", str(path), str(target)], check=True)
+        if path.read_bytes() != original or backup.read_bytes() != original:
+            raise ValueError("/etc/hosts changed during inspection")
+        with stage.open("wb") as stream:
+            stream.write(revised)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if path.read_bytes() != original:
+            raise ValueError("/etc/hosts changed during preparation")
+        os.replace(stage, path)
+        applied = True
+        if nss_addresses(host) != dns:
+            raise ValueError("NSS still differs from DNS after repair")
+        print("Исправлен /etc/hosts: " + host + "; резервная копия: " + str(backup))
+    except BaseException:
+        if applied:
+            if path.read_bytes() == revised:
+                os.replace(backup, path)
+            else:
+                print("Concurrent hosts change; backup: " + str(backup), file=sys.stderr)
+        raise
+    finally:
+        stage.unlink(missing_ok=True)
+        if not applied:
+            backup.unlink(missing_ok=True)
+
+
 def infrastructure_addresses(domains, managed=pathlib.Path("/var/lib/tp-gateway/managed"),
                              consumers=pathlib.Path("/etc/traefik/consumers.d")):
     # All currently selected and saved service names, including TP's registered
@@ -70,17 +225,7 @@ def infrastructure_addresses(domains, managed=pathlib.Path("/var/lib/tp-gateway/
             names.update(cfg.get("sans", []))
     reserved = set()
     for host in sorted(name for name in names if name and name != "-"):
-        found = set()
-        for family in (socket.AF_INET, socket.AF_INET6):
-            try:
-                records = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
-            except socket.gaierror as e:
-                if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
-                    continue
-                raise ValueError(f"Cannot resolve infrastructure domain: {host}") from e
-            for record in records:
-                addr = ipaddress.ip_address(record[4][0])
-                found.add(str(getattr(addr, "ipv4_mapped", None) or addr))
+        found = dns_addresses(host) | nss_addresses(host)
         if not found:
             raise ValueError(f"No A/AAAA for infrastructure domain: {host}")
         reserved.update(found)
@@ -213,6 +358,8 @@ def main():
     if action=="source6": print(source6(sys.argv[2] if len(sys.argv)>2 else PROBE6));return
     if action=="local6": print(local6(sys.argv[2]));return
     if action=="route6-from": print(route6_from(sys.argv[2]));return
+    if action=="dns-records": print_dns_records(sys.argv[3], sys.argv[2]);return
+    if action=="repair-hosts": repair_hosts(sys.argv[2]);return
     if action=="egress-addresses": egress_addresses(sys.argv[2], sys.argv[3:]);return
     if action=="inspect-ip": print(decode(sys.stdin.read().strip())[2]);return
     if action=="inspect":

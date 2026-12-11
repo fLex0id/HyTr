@@ -133,30 +133,32 @@ srv_nginx_main() { hytr_srv_nginx; }
 cert_label() { hytr_srv_cert_label; }
 
 
-# Resolve each family independently. IPv4-mapped IPv6 is not an AAAA record.
-# NSS/system resolver is diagnostic; only the ACME CA confirms public reachability.
+# DNS and NSS are independent: local hosts overrides must not masquerade as DNS.
 hytr_server_dns_records() {
-  timeout 15 python3 - "$1" <<'PY'
-import ipaddress
-import socket
-import sys
-host = sys.argv[1]
-records = set()
-for family, kind in ((socket.AF_INET, "A"), (socket.AF_INET6, "AAAA")):
-    try:
-        items = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM, 0, 0)
-    except socket.gaierror as e:
-        if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
-            continue
-        raise
-    for item in items:
-        a = ipaddress.ip_address(item[4][0])
-        if family == socket.AF_INET6 and a.ipv4_mapped is not None:
-            continue
-        records.add((kind, str(a)))
-for kind, addr in sorted(records):
-    print(kind, addr)
-PY
+  timeout 15 python3 -c "$(hytr_link_python)" dns-records dns "$1"
+}
+hytr_server_nss_records() {
+  timeout 15 python3 -c "$(hytr_link_python)" dns-records nss "$1"
+}
+hytr_dns_dependencies() {
+  command -v dig >/dev/null && return 0
+  case $PM in
+    apt) pkg_install dnsutils ;;
+    dnf) pkg_install bind-utils ;;
+    *) return 1 ;;
+  esac
+}
+hytr_hosts_prepare() {
+  local host result
+  for host in "$@"; do
+    [[ -n $host ]] || continue
+    if result=$(timeout 30 python3 -c "$(hytr_link_python)" repair-hosts "$host" 2>&1); then
+      [[ -z $result ]] || ok "$result"
+    else
+      warn "Проверка /etc/hosts: $host. Автокоррекция не подтверждена; проверьте DNS и локальные записи."
+      [[ -z $result ]] || printf '%s\n' "$result" >>"$LOG"
+    fi
+  done
 }
 hytr_server_dns_validate() {
   local records=$1 public4=$2 kind addr summary= bad=0
@@ -177,12 +179,33 @@ hytr_server_dns_validate() {
   printf '%s\n' "${summary# }"
 }
 hytr_server_dns_check() {
-  local records
+  local records nss summary
   if ! records=$(hytr_server_dns_records "$1" 2>/dev/null); then
-    printf '%s\n' 'не удалось проверить DNS (резолвер или python3 недоступен)'
+    printf '%s\n' 'не удалось проверить DNS (dig или резолвер недоступен)'
     return 1
   fi
-  hytr_server_dns_validate "$records" "$2"
+  summary=$(hytr_server_dns_validate "$records" "$2") || { printf '%s\n' "$summary"; return 1; }
+  if ! nss=$(hytr_server_nss_records "$1" 2>/dev/null); then
+    printf '%s\n' "$summary; NSS недоступен"; return 1
+  fi
+  if [[ $records != "$nss" ]]; then
+    printf '%s\n' "$summary; NSS отличается: ${nss//
+}
+# Existing IPv4 firewall handling stays intact. For HTTP-01 with AAAA, verify
+# TCP/80 is allowed on the actual IPv6 interface (including another firewalld zone).
+hytr_server_acme_ipv6() {
+  local records kind addr
+  records=$(hytr_server_dns_records "$1") || return 1
+  hytr_server_dns_validate "$records" "$2" || return 1
+  while read -r kind addr; do
+    [[ $kind == AAAA ]] || continue
+    hytr_ipv6_fw_open "$addr" 80/tcp || return 1
+  done <<<"$records"
+}
+\n'/, }; проверьте /etc/hosts"
+    return 1
+  fi
+  printf '%s\n' "$summary"
 }
 # Existing IPv4 firewall handling stays intact. For HTTP-01 with AAAA, verify
 # TCP/80 is allowed on the actual IPv6 interface (including another firewalld zone).

@@ -28,6 +28,7 @@ leaf one 1001
 cat "$fixture/one.key" "$fixture/one.chain" >"$fixture/cache"
 before=$(sha256sum "$fixture/cache")
 port=$(srv_port)
+grep -Fx 'initial_stream_window_size = 524288' /opt/trusttunnel/vpn.toml
 # Real installer must use the existing certificate, keep user data and not need TCP/80.
 HYTR_SERVER_CERT_MODE=teleport HYTR_SERVER_TP_SOURCE="$fixture/cache" DOMAIN=hy-server.test PORT="$port" \
   EMAIL=ci@example.test APP_DNS=tls://9.9.9.9 ASSUME_YES=1 \

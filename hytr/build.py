@@ -230,6 +230,16 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
         '# Создано HYTR. Правила входящих подключений TrustTunnel.')
     rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
+    # Use the measured 512 KiB stream receive window, not a global TCP tweak.
+    rep('[listen_protocols.http2]\n\n[listen_protocols.quic]', '[listen_protocols.http2]\ninitial_stream_window_size = 524288\n\n[listen_protocols.quic]')
+    # Install DNS tooling before domain selection. Existing deployments get it
+    # on the explicit apply (including the existing transactional updater).
+    rep('  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"', '  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"\n    hytr_dns_dependencies || die "Не удалось установить DNS-диагностику"')
+    rep('  DOMAIN=$(norm_domain "$DOMAIN")\n', '  DOMAIN=$(norm_domain "$DOMAIN")\n  hytr_hosts_prepare "$DOMAIN"\n')
+    rep('  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n', '  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n  hytr_hosts_prepare "$DECOY_DOMAIN"\n')
+    rep('  host=$(norm_domain "$host") || die "Некорректный FQDN"\n', '  host=$(norm_domain "$host") || die "Некорректный FQDN"\n  hytr_hosts_prepare "$host"\n')
+    rep('    apply) role_apply ;;', '    apply) hytr_dns_dependencies || return 1\n      hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"\n      role_apply ;;')
+    rep('  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"', '  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"\n  local dns_summary\n  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$(public_ip)"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')

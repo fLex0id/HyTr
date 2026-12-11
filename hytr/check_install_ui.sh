@@ -101,6 +101,7 @@ echo 'PASS both export formats for every user and all modes, no event-log secret
 set -euo pipefail
 source <(sed '$d' dist/hytr.sh)
 hytr_server_dns_records() { printf '%s\n' "$DNS_FIXTURE"; }
+hytr_server_nss_records() { printf '%s\n' "$DNS_FIXTURE"; }
 hytr_ipv6_assigned() { [[ $1 == 2001:4860:1234::42 ]]; }
 DNS_FIXTURE='A 192.0.2.42'
 hytr_server_dns_check server.test 192.0.2.42 | grep -Fx 'A=192.0.2.42'

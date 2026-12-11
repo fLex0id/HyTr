@@ -78,6 +78,8 @@ hytr_egress_select() {
   current=$(cf EGRESS_IP)
   printf -v "$target" '%s' "$current"
   [[ -t 0 ]] || return 0
+  hytr_dns_dependencies || return 1
+  hytr_hosts_prepare "${DOMAIN:-$(cf DOMAIN)}" "${DECOY_DOMAIN:-$(cf DECOY_DOMAIN)}"
   local default=off eligible
   [[ -z $current ]] || default=dedicated
   while :; do
@@ -126,6 +128,8 @@ hytr_egress_cmd() {
     *) err "hytr egress [status|menu|off|set IP]"; return 1 ;;
   esac
   if [[ -n $address ]]; then
+    hytr_dns_dependencies || return 1
+    hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)"
     eligible=$(hytr_egress_addresses) || return 1
     grep -Fxq -- "$address" <<<"$eligible" || { err "IP не подходит для выделенного выхода. Доступные адреса: ${eligible:-нет}"; return 1; }
   fi
