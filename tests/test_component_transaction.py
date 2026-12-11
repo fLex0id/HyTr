@@ -171,6 +171,37 @@ class DurableTests(unittest.TestCase):
         self.assertFalse(self.journal.exists())
         self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
 
+    def test_world_writable_ancestor_is_rejected_without_normalization(self):
+        self.live.chmod(0o777)
+        with self.assertRaisesRegex(self.m.ComponentTransactionError,
+                                    r"unsafe directory in transaction path: .*mode=0777"):
+            self.transaction().execute(self.replacements())
+        self.assertEqual(self.live.stat().st_mode & 0o777, 0o777)
+        self.assertFalse(self.journal.exists())
+        self.assert_old()
+
+    def test_unsafe_live_file_diagnostic_and_no_mutation(self):
+        self.a.chmod(0o777)
+        with self.assertRaisesRegex(self.m.ComponentTransactionError,
+                                    r"unsafe transaction file: .*mode=0777.*links=1"):
+            self.transaction().execute(self.replacements())
+        self.assertEqual(self.a.read_bytes(), b"old-a")
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o777)
+        self.assertFalse(self.b.exists())
+        self.assertFalse(self.journal.exists())
+        self.assertEqual(self.service.activations, [])
+
+    def test_hardlinked_live_file_is_rejected_without_mutation(self):
+        alias = self.live / "alias"
+        os.link(self.a, alias)
+        with self.assertRaisesRegex(self.m.ComponentTransactionError,
+                                    r"unsafe transaction file: .*links=2"):
+            self.transaction().execute(self.replacements())
+        self.assertEqual(alias.read_bytes(), b"old-a")
+        self.assertEqual(self.a.stat().st_nlink, 2)
+        self.assertFalse(self.journal.exists())
+        self.assert_old()
+
     def kill_child(self, phase, key=None):
         replacements = self.replacements()
         def fault(actual, item=None):

@@ -121,6 +121,32 @@ class AdapterTests(unittest.TestCase):
                 backend.capture((unit,))
             self.assertEqual(backend.state(unit, recovery=True)[1], "activating")
 
+    def test_prepared_official_sidecars_have_explicit_private_modes(self):
+        m = self.m
+        from unittest.mock import Mock
+        manager = Mock()
+        manager.manifest, _ = m.component_role_manifest(self.lock, "server", "direct-tt", "amd64")
+        data = b"fixture-approved"
+        manager._metadata.return_value = {"sha256": hashlib.sha256(data).hexdigest(),
+                                          "mode": 0o755, "uid": 0, "gid": 0}
+        with tempfile.TemporaryDirectory() as d:
+            def prepared(lock, name, arch, output, **kwargs):
+                output.mkdir()
+                p = output / "trusttunnel_endpoint"
+                p.write_bytes(data)
+                sig = p.with_name(p.name + ".sig")
+                sig.write_bytes(b"fixture-authenticated-signature")
+                sig.chmod(0o666)
+                return p
+            with patch.object(m, "prepare", side_effect=prepared):
+                result = m.component_prepare_update(self.lock, "server", "direct-tt", "amd64",
+                                                    None, Path(d), manager)
+            for name in ("trusttunnel-server-sig", "trusttunnel-server-version"):
+                path, expected = result[name]
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
+        manager.execute.assert_not_called()
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

@@ -126,9 +126,14 @@ class DurableComponentTransaction:
             st = os.fstat(fd)
             tx_require(stat.S_ISREG(st.st_mode) and st.st_uid == self.owner
                        and st.st_nlink == 1 and not st.st_mode & 0o7022
-                       and st.st_size <= TX_MAX_FILE, "unsafe transaction file")
+                       and st.st_size <= TX_MAX_FILE,
+                       "unsafe transaction file: %r (uid=%d gid=%d mode=%04o type=%#o links=%d bytes=%d)" %
+                       (str(path), st.st_uid, st.st_gid, stat.S_IMODE(st.st_mode),
+                        stat.S_IFMT(st.st_mode), st.st_nlink, st.st_size))
             if private:
-                tx_require(stat.S_IMODE(st.st_mode) == 0o600, "journal file must be private")
+                tx_require(stat.S_IMODE(st.st_mode) == 0o600,
+                           "journal file must be private: %r (mode=%04o)" %
+                           (str(path), stat.S_IMODE(st.st_mode)))
             return fd
         except BaseException:
             os.close(fd)

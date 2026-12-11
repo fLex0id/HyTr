@@ -106,3 +106,7 @@ D2a fully closed c360774, CI 48881321411 8/8, artifact 16574660305. D2b initial 
 ## 13. Exact next CI checkpoint
 
 Current product/test SHA 6f29d9d531633334544b29efcd65dc8fb2708c98; main CI 48887905644, focused 48887905593. Preflight 18 kernel + 8 adapter PASS; installer d35ae41a015c6564d3e89c584fa7f8d0d7d98f402377d53739b3a5938c6329be; lock unchanged. Direct 150346938364 and Link 150346938355 still not accepted, candidate not accepted. Earlier main 48887037836 cancelled; retain exact evidence. See D2-GATE for current status and known limitations. Do not start D3 runtime until full D2 PASS; no need to rerun accepted D2a. Verify current CI, fix actual defects, continue sequentially. Main/QA/B2/stable checked unchanged.
+
+## 14. D2b Direct diagnostic continuation
+
+Exact source 6f29d9d focused 48887905593 full PASS; 48887905644 Direct failed after runner ancestors /opt and /usr/local/bin root:root 0777 corrected only on CI. Managed dirs root:root 0755. New unsafe transaction file refusal lacks exact file metadata. New commit strengthens diagnostics, private sidecar modes and tests; no live normalization/security relaxation. Preserve current Link job evidence, then exact new CI (modernization branch concurrency queues rather than cancels). D2 not accepted, D3/E not started. See D2-GATE for exact evidence and hashes. Do not claim physical SELinux/power-loss tests. All protected refs/approved binaries remain unchanged.

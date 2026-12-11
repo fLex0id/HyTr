@@ -8,6 +8,14 @@ conf_load
 [[ $(role) == server && $(srv_domain) == hy-server.test ]]
 bash hytr/ci_secure_component_paths.sh
 stat -c 'D2b managed directory %n uid=%u gid=%g mode=%a' /opt/trusttunnel /var/lib/tt
+# Metadata only; do not dump configuration, credentials or file contents.
+for path in /opt/trusttunnel/trusttunnel_endpoint /opt/trusttunnel/trusttunnel_endpoint.sig /opt/trusttunnel/VERSION; do
+  if [[ -e $path || -L $path ]]; then
+    stat -c 'D2b managed file %n uid=%u gid=%g mode=%a type=%F links=%h bytes=%s' "$path"
+  else
+    printf 'D2b managed file absent %s\n' "$path"
+  fi
+done
 exec 9>/run/hytr.lock
 flock -w 120 9
 fixture=$(mktemp -d)

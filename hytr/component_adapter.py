@@ -225,8 +225,22 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager):
         staged = {item: (binary, expected)}
         if component["verification"] == "sha256+gpg":
             signature = binary.with_name(binary.name + ".sig")
+            # The verified extractor owns this private staged sidecar. Do not
+            # depend on inherited umask/default ACL for its effective mode.
+            # Never normalize an unsafe existing live file in this operation.
+            sigfd = os.open(signature, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            try:
+                sigstat = os.fstat(sigfd)
+                tx_require(stat.S_ISREG(sigstat.st_mode) and sigstat.st_uid == os.geteuid()
+                           and sigstat.st_nlink == 1, "unsafe prepared signature")
+                os.fchmod(sigfd, 0o600)
+            finally:
+                os.close(sigfd)
             version = binary.parent / "VERSION"
-            version.write_text(component["tag"] + "\n", encoding="utf-8")
+            vfd = os.open(version, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(vfd, "w", encoding="utf-8") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(component["tag"] + "\n")
             staged[item + "-sig"] = (signature, digest(signature))
             staged[item + "-version"] = (version, digest(version))
         if item not in requested:

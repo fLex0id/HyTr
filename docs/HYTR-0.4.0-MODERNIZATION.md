@@ -253,3 +253,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — final expanded tests | b3297a6 focused 48887037823 PASS; new fixture checks rejected explicit legacy rollback, no staging residue and real multi-component primary update with unchanged transport PID. D2 still OPEN; exact new CI mandatory. |
 
 | 2026-12-12 | D2b — exact final source preflight PASS | 6f29d9d, main 48887905644 preflight 18+8 PASS, installer d35ae41a015c6564d3e89c584fa7f8d0d7d98f402377d53739b3a5938c6329be, lock unchanged; focused 48887905593. Direct/Link/package not accepted. b3297a6 main cancelled by newer runtime, not PASS. D2 OPEN, next verify real tests and exact packaging before D3. |
+
+| 2026-12-12 | D2b — exact Direct path diagnosis; second refusal | 48887905593 full focused PASS, artifact 16575910230. 48887905644 Direct FAIL after actual /opt and /usr/local/bin root:root 0777 were hardened on disposable runner; /opt/trusttunnel and /var/lib/tt root:root 0755. New unsafe-file refusal needs exact stat evidence; strengthened diagnostics, private sidecar modes, CI pre-install hardening, four new tests, preserve running Link evidence via non-cancelling branch CI. D2 OPEN. |
