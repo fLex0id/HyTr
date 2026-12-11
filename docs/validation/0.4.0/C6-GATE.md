@@ -30,3 +30,7 @@ preflight. Main full integration remains enabled, final C full gate mandatory.
 
 C6 OPEN until actual checks. Separate extraction of configuration/service
 templates (C7) and full C acceptance still required; no release.
+
+## Executed C6 source-stage gate — PASS
+
+Exact revision `157458596eba2c643038f2604346993ad4cdbb3b`. [Focused comparison CI 48869393177](https://github.com/fLex0id/HyTr/actions/runs/48869393177) PASS: full installer SHA256 `6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff`, exact released cmp, lock SHA256 `26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53`, 11 CLI comparisons, 51 frozen contracts, negative comparator, 66 complete PTY transcripts. Clean canonical-only checkout assembled the identical installer and lock without hyt/, src/lib/, src/py/ and without creating dist/hyt.sh. PTY archive 16566936973 SHA256 `e4fcd515ccc38cadf7146d8c302999fb369aa1cc098a5660da7dc0a18b8c6142`. [Main CI 48869393097](https://github.com/fLex0id/HyTr/actions/runs/48869393097) preflight 150281665135 PASS including original HYT regressions and TP compatibility, approved r2 and q2048 reuse, ARM smoke PASS; Direct and Link additional rerun ongoing, not claimed PASS. C1 full matrix passed identical runtime bytes and lock. C6 source-stage gate PASS; C7 configuration/service template extraction authorized. Final C full matrix mandatory. No baseline changes or release.
