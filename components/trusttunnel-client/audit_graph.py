@@ -62,14 +62,19 @@ def canonical(obj):
 
 
 def file_sha(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def build_identity(arch, extra_paths):
     paths = [HERE / "locks/r2-inputs.json", HERE / "locks/python-requirements.txt",
              HERE / f"locks/conan-{arch}.lock", HERE / f"locks/python-wheels-{arch}.lock",
              HERE / "locks/environment.json", HERE / "observed-r2-toolchain.json",
-             HERE / "audit_graph.py", HERE / "rebuild.sh", HERE / "prepare-toolchain.sh"]
+             HERE / "audit_graph.py", HERE / "rebuild.sh", HERE / "prepare-toolchain.sh",
+             HERE / "install-provider.py", HERE / "replay.sh"]
     paths += sorted((HERE / "patches").glob("*.patch"))
     files = {str(p.relative_to(HERE)): file_sha(p) for p in paths}
     extra = {p.name: file_sha(p) for p in extra_paths}

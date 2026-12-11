@@ -25,33 +25,7 @@ provider="$out/conanfiles.tar.gz"
 curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --max-time 120 \
  https://github.com/AdguardTeam/NativeLibsCommon/releases/download/v8.2.3/conanfiles.tar.gz -o "$provider"
 echo "b0c9d803c92432316416d5281c098014947869c5fd43db0909bb9be2a7c52c27  $provider" | sha256sum -c
-mkdir -p "$client/conan"
-# Trusted fixed archive still must not create traversal, links or overwrite existing files.
-python - "$provider" "$client/conan" <<'PY'
-import sys, tarfile
-from pathlib import Path, PurePosixPath
-with tarfile.open(sys.argv[1], "r:gz") as archive:
-    root = Path(sys.argv[2]).resolve()
-    seen = set()
-    for member in archive:
-        p = PurePosixPath(member.name)
-        assert not p.is_absolute() and ".." not in p.parts
-        path = root.joinpath(*p.parts)
-        assert path not in seen and path.resolve().is_relative_to(root)
-        seen.add(path)
-        assert member.isdir() or member.isfile(), member.name
-        if member.isdir():
-            path.mkdir(parents=True, exist_ok=True)
-        else:
-            assert not path.exists(), str(path)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            with archive.extractfile(member) as src, path.open("xb") as dst:
-                import shutil
-                shutil.copyfileobj(src, dst)
-PY
-test -f "$client/conan/conan_provider.cmake"
-test ! -e "$client/cmake/conan_provider.cmake"
-mv "$client/conan/conan_provider.cmake" "$client/cmake/conan_provider.cmake"
+python "$here/install-provider.py" "$provider" "$client"
 # Export exact recipes from pinned source checkouts in the original order.
 conan profile detect --force
 conan export "$dns" --user adguard --channel oss --version 2.11.0-alpha.2
@@ -134,9 +108,16 @@ ldd "$out/$name" > "$out/ldd.txt"
 if grep -E 'not found|libc\+\+|libstdc\+\+|libunwind' "$out/ldd.txt"; then exit 1; fi
 cp LICENSE "$out/LICENSE"
 (cd "$out"; sha256sum "$name" > SHA256SUMS)
+# Freeze exact installed dependency artifacts (including source caches where
+# present) for a separate offline, fresh-cache repeat. The archive is evidence,
+# not a trusted global cache. It is included in the resolved build identity.
+"$out/venv/bin/conan" list --graph "$out/graph.json" --format=json > "$out/package-list.json"
+"$out/venv/bin/conan" cache save --list="$out/package-list.json" --file="$out/conan-cache.tgz"
+(cd "$out"; sha256sum conan-cache.tgz > conan-cache.sha256)
 "$out/venv/bin/python" "$here/audit_graph.py" "$arch" identity "$out/build-identity.json" \
  "$out/python-wheels.lock" "$out/dpkg-versions.tsv" "$out/tool-binaries.sha256" "$out/runner-image.txt" \
- "$out/selected-environment.json" "$out/resolved-refs.json" "$out/resolved-conan.lock" "$provider"
+ "$out/selected-environment.json" "$out/resolved-refs.json" "$out/resolved-conan.lock" "$provider" \
+ "$out/package-list.json" "$out/conan-cache.tgz"
 # Historical byte equality is a separate observation, not the success
 # criterion for a new build, and never authorizes replacing published assets.
 if python3 "$root/build/component_registry.py" verify-file hytr-client "$arch" "$out/$name"; then
