@@ -380,7 +380,7 @@ hytr_inner_port_fixed() { local outer_port=$2; hytr_inner_port "$1"; }
 
 # Separate immutable executable; never overwrite the GPG-verified upstream client.
 hytr_client_path() {
-  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-1.3.0-r1"
+  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-1.3.0-r2"
   else printf '%s\n' "$TTC_DIR/trusttunnel_client"; fi
 }
 hytr_client_prepare() {
@@ -398,9 +398,9 @@ hytr_client_prepare() {
     actual=$(sha256sum "$target") || return 1
     [[ ${actual%% *} != "$expected" ]] || return 0
   fi
-  name=trusttunnel_client-hytr-1.3.0-r1-$a
+  name=trusttunnel_client-hytr-1.3.0-r2-$a
   tmp=$(mktemp -d) || return 1
-  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v1.3.0-r1/$name" "$tmp/bin"; then
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v1.3.0-r2/$name" "$tmp/bin"; then
     rm -rf "$tmp"; err "Проверенный компонент HYTR недоступен"; return 1
   fi
   actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }

@@ -132,10 +132,10 @@ User=ttclient''')
     # no CI-produced checksums must fail closed instead of silently using the
     # official client, which ignores SOCKS bound_if in v1.3.0.
     hashes={}
-    manifest=ROOT/"hytr/client-checksums.txt"
+    manifest=ROOT/"hytr/client-checksums-r2.txt"
     if manifest.exists():
         for line in manifest.read_text().splitlines():
-            match=re.fullmatch(r"([0-9a-f]{64})  trusttunnel_client-hytr-1.3.0-r1-(x86_64|aarch64)",line)
+            match=re.fullmatch(r"([0-9a-f]{64})  trusttunnel_client-hytr-1.3.0-r2-(x86_64|aarch64)",line)
             if not match or match[2] in hashes: raise RuntimeError("Invalid patched client manifest")
             hashes[match[2]]=match[1]
         if set(hashes)!={"x86_64","aarch64"}: raise RuntimeError("Incomplete patched client manifest")
@@ -153,9 +153,9 @@ User=ttclient''')
     rep('gw_update_client() {\n  local cur want bk', '''gw_update_client() {
   if hytr_is_link; then
     section "Клиент TrustTunnel" "HYTR: проверенная сборка с привязкой SOCKS к wg-hytr"
-    if [[ -n ${1:-} && $1 != 1.3.0-r1 ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
+    if [[ -n ${1:-} && $1 != 1.3.0-r2 ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
     hytr_client_prepare && gw_apply || return 1
-    ok "Клиент HYTR 1.3.0-r1 проверен"
+    ok "Клиент HYTR 1.3.0-r2 проверен"
     return 0
   fi
   local cur want bk''')

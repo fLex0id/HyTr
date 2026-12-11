@@ -132,6 +132,7 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         tt.creds_save([{"username":"ci","password":"ci-only-password"}])
         tt.render_server(str(sec))
         vpn=sec/"vpn.toml";fixture=sec/"vpn-ci.toml"
+        assert "initial_stream_window_size = 524288" in vpn.read_text()
         assert "allow_private_network_connections = false" in vpn.read_text()
         fixture.write_text(vpn.read_text().replace("allow_private_network_connections = false","allow_private_network_connections = true"))
         origin=d/"origin";origin.mkdir();(origin/"marker").write_bytes(MARK)
@@ -223,6 +224,33 @@ gw_guard && hy_guard
             list(pool.map(lambda _: transfer(),range(2)))
         elapsed=time.monotonic()-started
         print("PASS",mode,obfs,proto,"two parallel 4 MiB TCP transfers, SHA256 verified; aggregate lab Mbit/s",round(2*len(payload)*8/elapsed/1e6,2),flush=True)
+        if outer6 and (mode,obfs,proto,ingress)==("reverse-hy2","gecko","http2","gecko") and ingress6:
+            # One long transfer, no retry. Observe the actual HTTP/2 transport
+            # tuple while refreshing only the lifetime of the existing IPv6.
+            def sockets():
+                data=subprocess.check_output(ns(G,"ss","-Hnt","state","established"),text=True)
+                return {tuple(line.split()[-2:]) for line in data.splitlines()
+                        if line.split()[-1]=="10.77.0.2:%d"%TT_PORT}
+            before=sockets()
+            assert before, "no active TrustTunnel HTTP/2 socket"
+            slow=bulk[:]
+            slow[slow.index("-fsS")+1:slow.index("-fsS")+1]=["--limit-rate","512k"]
+            p=subprocess.Popen(slow,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+            try:
+                first=p.stdout.read(65536)
+                assert first, "no data before IPv6 event"
+                for lifetime in (600,720,840):
+                    go(G,"ip","-6","addr","change",gw6+"/64","dev","hytrg","nodad",
+                       "valid_lft",str(lifetime),"preferred_lft",str(lifetime))
+                    time.sleep(.5)
+                    assert before & sockets(), "HTTP/2 connection replaced during harmless IPv6 refresh"
+                rest,err=p.communicate(timeout=25)
+                assert p.returncode==0, err
+                assert hashlib.sha256(first+rest).digest()==expected, "stream disrupted by IPv6 lifetime refresh"
+            finally:
+                if p.poll() is None:
+                    p.kill();p.wait()
+            print("PASS existing IPv6 lifetime refresh: same HTTP/2 socket and uninterrupted SHA256 transfer",flush=True)
         # A sustained transfer sequence on the reference reverse HTTP/2 link.
         # No WAN bandwidth threshold: CI runner throughput is not production throughput.
         if not outer6 and not ingress6 and not dual and (mode,obfs,proto)==("reverse-hy2","none","http2"):

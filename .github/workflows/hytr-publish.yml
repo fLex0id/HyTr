@@ -42,7 +42,7 @@ jobs:
           test "$(sed -n "s/^SELF_VERSION=//p" hytr.sh)" = "$version"
           grep -Fx "HYTR_RELEASE_REPO=fLex0id/hytr" hytr.sh
           for arch in x86_64 aarch64; do
-            name=trusttunnel_client-hytr-1.3.0-r1-$arch
+            name=trusttunnel_client-hytr-1.3.0-r2-$arch
             (cd "$arch"; sha256sum -c "$name.sha256")
             hash=$(sha256sum "$arch/$name" | cut -d" " -f1)
             grep -Fx "$hash  $name" client-checksums.txt
@@ -52,17 +52,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tag=hytr-client-v1.3.0-r1
+          tag=hytr-client-v1.3.0-r2
           if ! gh release view "$tag" >/dev/null 2>&1; then
             gh release create "$tag" --target "$SOURCE_SHA" --draft --prerelease --latest=false \
-              --title "HYTR TrustTunnelClient 1.3.0-r1 (verified component)" \
-              --notes "Exact verified upstream-patched component, reused from the original HYTR baseline." \
-              candidate/x86_64/trusttunnel_client-hytr-1.3.0-r1-x86_64{,.sha256} \
-              candidate/aarch64/trusttunnel_client-hytr-1.3.0-r1-aarch64{,.sha256} \
-              candidate/x86_64/LICENSE candidate/ttclient_patch.py candidate/client-checksums.txt
+              --title "HYTR TrustTunnelClient 1.3.0-r2 (verified component)" \
+              --notes "Pinned upstream client and NativeLibsCommon with initial Linux network snapshot correction; CI-tested component." \
+              candidate/x86_64/trusttunnel_client-hytr-1.3.0-r2-x86_64{,.sha256} \
+              candidate/aarch64/trusttunnel_client-hytr-1.3.0-r2-aarch64{,.sha256} \
+              candidate/x86_64/LICENSE candidate/ttclient_patch.py candidate/network_monitor_patch.py candidate/client-checksums.txt
           fi
           mkdir -p component-verify
-          gh release download "$tag" --pattern "trusttunnel_client-hytr-1.3.0-r1-*" --dir component-verify
+          gh release download "$tag" --pattern "trusttunnel_client-hytr-1.3.0-r2-*" --dir component-verify
           (cd component-verify; sha256sum -c ../candidate/client-checksums.txt)
           if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
             gh release edit "$tag" --draft=false --prerelease --latest=false

@@ -123,7 +123,7 @@ def apply(s):
     rep('Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged.', 'Приватный канал: 10.77.0.2:$(cf LINK_TT_PORT); имя TLS сохранено.')
     rep('TrustTunnel port: $PORT (TCP + UDP, from pairing)', 'Порт TrustTunnel: $PORT (TCP + UDP, из сопряжения)')
     s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
-    rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r1"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
+    rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r2"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
     rep("      IFS= read -r -s -n 65536 -p \"$(ui_prompt 'Ключ подключения TrustTunnel')\" key || return 1\n      echo", "      hytr_read_masked key \"$(ui_prompt 'Ключ подключения TrustTunnel')\" 65536 || return 1")
     rep("    IFS= read -r -s -p \"$(ui_prompt \"$_uq\")\" _ua || die \"Ввод прерван\"\n    echo", "    hytr_read_masked _ua \"$(ui_prompt \"$_uq\")\" 65536 || die \"Ввод прерван\"")
     rep("ask_secret pass \"Пароль TrustTunnel (не отображается)\"", "ask_secret pass \"Пароль TrustTunnel (маскируется)\"")
