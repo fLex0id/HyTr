@@ -98,11 +98,28 @@ class SystemdComponentServices:
             if state["enabled"] != saved[unit]["enabled"]:
                 component_systemctl("enable" if saved[unit]["enabled"] else "disable", unit)
         for unit in saved:
-            if saved[unit]["active"] and (unit in changed or not current[unit][0]["active"]):
-                if current[unit][1] in ("failed", "activating", "deactivating"):
-                    component_systemctl("stop", unit)
-                    component_systemctl("reset-failed", unit)
-                component_systemctl("restart", unit)
+            if not saved[unit]["active"]:
+                continue
+            active, activity = current[unit][0]["active"], current[unit][1]
+            if active and unit not in changed:
+                continue
+            # A crash before activation leaves the original executable running.
+            # Restoring its original bytes on disk does not require restarting
+            # that process (especially an otherwise healthy paired transport).
+            if active and self.running_matches_disk(unit):
+                continue
+            if activity in ("failed", "activating", "deactivating"):
+                component_systemctl("stop", unit)
+                component_systemctl("reset-failed", unit)
+            component_systemctl("restart", unit)
+
+    def running_matches_disk(self, unit, disk=None):
+        disk = disk if disk is not None else disk_identity(self.executables[unit])
+        if disk["state"] != "present":
+            return False
+        running = running_identity(unit)
+        return (running["state"] == "running" and running.get("service_state") == "active"
+                and running["sha256"] == disk["sha256"])
 
     def verify_running(self):
         for unit, path in self.executables.items():
@@ -110,10 +127,8 @@ class SystemdComponentServices:
             disk = disk_identity(path)
             if disk["state"] != "present":
                 return False
-            if state["active"]:
-                running = running_identity(unit)
-                if running["state"] != "running" or running["sha256"] != disk["sha256"]:
-                    return False
+            if state["active"] and not self.running_matches_disk(unit, disk):
+                return False
         return True
 
 

@@ -423,7 +423,13 @@ class DurableComponentTransaction:
                 os.close(fd)
         for entry in reversed(record["entries"]):
             key = entry["key"]
-            self._replace(generation, key, directory / ("old-" + key), entry["old"], private=True)
+            path = self.manifest[key][0]
+            if self._matches(self._metadata(path, missing=True), entry["old"]):
+                # Before the first replacement, or after a prior interrupted
+                # restoration, the live inode/metadata may already be exact.
+                self._clear_temp(self._temp(path, generation, key))
+            else:
+                self._replace(generation, key, directory / ("old-" + key), entry["old"], private=True)
             self.fault("after-restore", key)
         for entry in record["entries"]:
             path = self.manifest[entry["key"]][0]

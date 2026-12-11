@@ -261,3 +261,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — corrective focused PASS | fc4897b, 48889461542 complete PASS, 21+9 tests, 11 CLI/51 contracts/66 PTY; exact installer 067ad02f09c7f769aed19c42e54d4870dfc7a4bef3af61b62832a3c98b3c82d4; lock unchanged; transcript 16575861772. Main 48889461456 queued, previous Link still running. D2 OPEN. |
 
 | 2026-12-12 | D2b — metadata audit | Managed creation paths inventoried; actual Linux ACL reproduction confirms VERSION may inherit 0666 despite umask 022. Exact CI cause pending. Independent pinned-source Direct diagnosis added, no change to product runtime, protected refs or main CI. |
+
+| 2026-12-12 | D2b — confirmed VERSION ACL root cause; recovery defect | 48891159781 precise VERSION 0666 inherited ACL; correct HYTR-owned creation + real ACL test. Previous 48887905644 inherited Link matrix PASS, new D2b SIGKILL recovery FAIL due gratuitous restart, corrected digest-aware restore and exact inode no-op; actual network acceptance pending. fc4897b preflight TCP/443 conflict logged. D2 OPEN. |

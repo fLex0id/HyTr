@@ -122,3 +122,7 @@ fc4897ba45ffd91e364c35aeab789cf4e589294a, 48889461542 complete PASS, 21 kernel +
 ## 17. Metadata audit and targeted diagnosis
 
 See METADATA-AUDIT.md. Local controlled ACL experiment proves a potential VERSION creation defect; actual second Direct failure not yet attributed. Exact fc4897b targeted diagnostic workflow checks actual installation and all fixed-path metadata, independent of full CI. Preserve previous Link and queued full candidate. Do not mark D2 closed or begin D3 runtime until full exact gate PASS.
+
+## 18. Confirmed metadata root cause and recovery correction
+
+48891159781 actual fc4897b diagnostic confirms /opt/trusttunnel/VERSION root:root 0666 from inherited default ACL despite parent 0755. Corrected only newly generated HYTR VERSION via atomic explicit root:root/0644. New ACL test. 48887905644 Link full inherited matrix PASS but D2b SIGKILL recovery FAIL (unnecessary transport restart with old bytes still running); new restore compares active process SHA and restored disk, avoids restart if equal; exact inode already restored not replaced. New unit and actual fixture PID assertions. Actual normal activation still requires verification. 48889461456 preflight TP TCP/443 conflict; Direct/Link pending. Keep all evidence, no D3/E before full D2 PASS. No stable/protected refs/lock/production modifications.

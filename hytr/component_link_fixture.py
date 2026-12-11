@@ -154,6 +154,7 @@ class LinkTransactionFixture:
         # Real interruption after the durable on-disk replacement, before
         # service activation. Recovery must not require network downloads.
         if role == "gateway":
+            before_recovery_pids = {u: m.service_snapshot(u)[1] for u in self.executables}
             def fault(phase, key=None):
                 if phase == "after-replace" and key == "hysteria2":
                     os.kill(os.getpid(), signal.SIGKILL)
@@ -170,7 +171,8 @@ class LinkTransactionFixture:
             assert manager.recover()
             assert m.digest(binary) == old_digest and health()
             assert manager._index()["pending"] is None
-            print("PASS D2b real service interrupted after replace; offline recovery and full network", flush=True)
+            assert {u: m.service_snapshot(u)[1] for u in self.executables} == before_recovery_pids
+            print("PASS D2b real service interrupted before activation; offline recovery, all PIDs preserved and full network", flush=True)
 
         calls = 0
         def fail_post_activation():

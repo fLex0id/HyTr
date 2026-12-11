@@ -147,6 +147,31 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected)
         manager.execute.assert_not_called()
 
+    def test_recovery_keeps_matching_running_executable(self):
+        m = self.m
+        unit = "hytr-transport.service"
+        backend = m.SystemdComponentServices({unit: Path("/usr/local/bin/hytr-hysteria")})
+        saved = {unit: {"active": True, "enabled": True}}
+        with patch.object(backend, "state", return_value=(saved[unit], "active")), \
+                patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}), \
+                patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"a"*64}), \
+                patch.object(m, "component_systemctl") as ctl:
+            backend.restore((unit,), saved)
+            ctl.assert_not_called()
+            self.assertTrue(backend.verify_running())
+
+    def test_recovery_restarts_running_new_executable(self):
+        m = self.m
+        unit = "hytr-transport.service"
+        backend = m.SystemdComponentServices({unit: Path("/usr/local/bin/hytr-hysteria")})
+        saved = {unit: {"active": True, "enabled": True}}
+        with patch.object(backend, "state", return_value=(saved[unit], "active")), \
+                patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}), \
+                patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"b"*64}), \
+                patch.object(m, "component_systemctl") as ctl:
+            backend.restore((unit,), saved)
+            ctl.assert_called_once_with("restart", unit)
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

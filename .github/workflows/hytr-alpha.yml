@@ -26,6 +26,7 @@ jobs:
           python3 -m unittest discover -s tests -p test_component_runtime.py -v
           python3 -m unittest discover -s tests -p test_component_transaction.py -v
           python3 -m unittest discover -s tests -p test_component_adapter.py -v
+          sudo python3 tests/test_component_metadata.py -v
           bash hytr/check_regressions.sh
           bash hytr/check_install_ui.sh
           python3 hytr/check_masked.py
@@ -61,7 +62,11 @@ jobs:
           apt_opts=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${apt_opts[@]}" -o APT::Update::Error-Mode=any update -qq
           sudo apt-get "${apt_opts[@]}" install -y -qq python3-yaml
-          bash hytr/check_traefik.sh tp-ci
+          # Preserve precise evidence of unrelated hosted-runner port conflicts.
+          if ! bash hytr/check_traefik.sh tp-ci; then
+            sudo ss -H -ltnp 'sport = :443' >&2 || true
+            exit 1
+          fi
       - name: Original HYT regression
         run: |
           python3 hyt/build.py

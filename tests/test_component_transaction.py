@@ -171,6 +171,15 @@ class DurableTests(unittest.TestCase):
         self.assertFalse(self.journal.exists())
         self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
 
+    def test_recover_before_replacement_keeps_exact_live_inode(self):
+        before = self.a.stat()
+        self.kill_child("prepared")
+        self.assertTrue(self.transaction().recover())
+        after = self.a.stat()
+        self.assertEqual((before.st_dev, before.st_ino, before.st_mtime_ns),
+                         (after.st_dev, after.st_ino, after.st_mtime_ns))
+        self.assert_old()
+
     def test_world_writable_ancestor_is_rejected_without_normalization(self):
         self.live.chmod(0o777)
         with self.assertRaisesRegex(self.m.ComponentTransactionError,
