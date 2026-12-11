@@ -54,7 +54,7 @@ class InspectionTests(unittest.TestCase):
                                  ["trusttunnel-server"] if mode == "direct-tt" else ["hysteria2", "trusttunnel-server"])
                 self.assertEqual(self.m.selected_components(self.lock, "gateway", mode, arch),
                                  ["sing-box", "trusttunnel-client"] if mode == "direct-tt" else
-                                 ["hytr-client", "hysteria2", "sing-box"])
+                                 ["hysteria2", "hytr-client", "sing-box"])
         for role, mode, arch, name in (
             ("gateway", "reverse-hy2", "amd64", "trusttunnel-client"),
             ("gateway", "direct-tt", "amd64", "hytr-client"),

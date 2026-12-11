@@ -20,3 +20,7 @@ Input global C PASS 11111f9cf80721ef47dc0a06fc5a47544812e901. Owner authorized c
 5. Exact-revision packaged candidate must bind both tested SHA manifests. No D2 until applicable D1 mandatory checks completed. New runtime-specific tests distinguish unit fixtures from actual native checks.
 
 D2 still requires durable authenticated snapshots, all-artifact prepare-before-commit, targeted activation, explicit rollback, deterministic interruption recovery and actual Linux fault-injection tests; no new background services.
+
+## First D1 CI — FAIL (new test expectation)
+
+48876624479 preflight 150306943094: build and 11 Link unit tests PASS, new D1 tests 8/9. The new exact role-set assertion listed hytr-client before hysteria2, contrary to the documented deterministic lexical sort; Python lexical order is hysteria2, hytr-client, sing-box. Corrected the new test's order while retaining exact equality and all incompatible-selection assertions. No production code, approved lock, or frozen test changed. Registry job 150306941913 PASS. Re-run mandatory.
