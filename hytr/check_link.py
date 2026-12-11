@@ -90,8 +90,11 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         certificate(link.D/"cert.pem",link.D/"key.pem","hytr.local")
         for f in ("cert.pem","key.pem"):readable(link.D/f,"hytr-link")
         der=subprocess.check_output(["openssl","x509","-in",str(link.D/"cert.pem"),"-outform","DER"])
-        token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",4444,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
+        outer_port=443 if mode=="reverse-hy2" else 4444
+        token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",outer_port,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
         hy=d/"hysteria";shutil.copy2(bins/"hysteria",hy);hy.chmod(0o755)
+        # The installed listener receives this capability from systemd.
+        run("setcap","cap_net_bind_service+ep",str(hy))
         ttclient=d/"trusttunnel_client";shutil.copy2(bins/"trusttunnel_client-hytr",ttclient);ttclient.chmod(0o755)
         sb=d/"sing-box";shutil.copy2(bins/"sing-box",sb);sb.chmod(0o755)
         run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb))

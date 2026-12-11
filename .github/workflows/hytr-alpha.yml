@@ -38,6 +38,8 @@ jobs:
       - name: TP certificate consumer and TCP gateway compatibility
         run: |
           sudo python3 tp-ci/tests/gateway-cert-test.py
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-yaml
           bash hytr/check_traefik.sh tp-ci
       - name: Original HYT regression
         run: |
