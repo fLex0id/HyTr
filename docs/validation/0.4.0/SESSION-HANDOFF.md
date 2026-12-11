@@ -126,3 +126,5 @@ See METADATA-AUDIT.md. Local controlled ACL experiment proves a potential VERSIO
 ## 18. Confirmed metadata root cause and recovery correction
 
 48891159781 actual fc4897b diagnostic confirms /opt/trusttunnel/VERSION root:root 0666 from inherited default ACL despite parent 0755. Corrected only newly generated HYTR VERSION via atomic explicit root:root/0644. New ACL test. 48887905644 Link full inherited matrix PASS but D2b SIGKILL recovery FAIL (unnecessary transport restart with old bytes still running); new restore compares active process SHA and restored disk, avoids restart if equal; exact inode already restored not replaced. New unit and actual fixture PID assertions. Actual normal activation still requires verification. 48889461456 preflight TP TCP/443 conflict; Direct/Link pending. Keep all evidence, no D3/E before full D2 PASS. No stable/protected refs/lock/production modifications.
+
+Corrective product SHA a1213b5c480ed803599ea4f900d9ab40b9f622fb. Targeted workflow pins exact source and tests actual Direct and paired D2b only. Full main CI remains mandatory; no production or protected branch changes.

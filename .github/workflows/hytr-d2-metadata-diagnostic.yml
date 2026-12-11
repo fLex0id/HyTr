@@ -1,4 +1,4 @@
-name: HYTR D2b targeted metadata diagnosis
+name: HYTR D2b targeted correction verification
 on:
   push:
     branches: [feature/hytr-0.4.0]
@@ -10,19 +10,22 @@ jobs:
   direct-metadata:
     if: github.ref == 'refs/heads/feature/hytr-0.4.0'
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           # Reproduce exact corrective source, independently of the docs/workflow commit.
-          ref: fc4897ba45ffd91e364c35aeab789cf4e589294a
+          ref: a1213b5c480ed803599ea4f900d9ab40b9f622fb
       - name: Build exact corrective candidate and bind lock
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = fc4897ba45ffd91e364c35aeab789cf4e589294a
+          test "$(git rev-parse HEAD)" = a1213b5c480ed803599ea4f900d9ab40b9f622fb
           python3 build/component_registry.py check
           python3 hytr/build.py
-          echo '067ad02f09c7f769aed19c42e54d4870dfc7a4bef3af61b62832a3c98b3c82d4  dist/hytr.sh' | sha256sum -c
+          sha256sum dist/hytr.sh | tee "$RUNNER_TEMP/exact-installer.sha256"
+          python3 hytr/build.py
+          sha256sum -c "$RUNNER_TEMP/exact-installer.sha256"
+          sudo python3 tests/test_component_metadata.py -v
           echo '26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json' | sha256sum -c
       - name: Inventory actual runner and installed component paths
         run: |
@@ -77,3 +80,51 @@ jobs:
           # without the unrelated network/PTY matrix.
           printf '\npython3 "$HYTR_METADATA_PROBE"\nsource hytr/check_component_server.sh\n' >>tests/check_hytr_server.sh
           sudo env GITHUB_ACTIONS=true HYTR_TEST_SERVER_PORT=8443 HYTR_METADATA_PROBE="$RUNNER_TEMP/metadata.py" bash tests/check_hytr_server.sh
+
+  paired-transaction:
+    if: github.ref == 'refs/heads/feature/hytr-0.4.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a1213b5c480ed803599ea4f900d9ab40b9f622fb
+      - name: Prepare exact approved binaries and historical prior
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = a1213b5c480ed803599ea4f900d9ab40b9f622fb
+          python3 build/component_registry.py check
+          python3 hytr/build.py
+          sha256sum dist/hytr.sh components.lock.json
+          echo '26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json' | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/tt-bins"
+          python3 build/component_registry.py prepare trusttunnel-server x86_64 "$RUNNER_TEMP/tt-server" --native
+          python3 build/component_registry.py prepare hytr-client x86_64 "$RUNNER_TEMP/tt-client" --native
+          python3 build/component_registry.py prepare sing-box x86_64 "$RUNNER_TEMP/sing-box-prepared" --native
+          python3 build/component_registry.py prepare hysteria2 x86_64 "$RUNNER_TEMP/hysteria-prepared" --native
+          install -m 755 "$RUNNER_TEMP/tt-server/trusttunnel_endpoint" "$RUNNER_TEMP/tt-bins/trusttunnel_endpoint"
+          install -m 755 "$RUNNER_TEMP/tt-client/trusttunnel_client-hytr-1.3.0-r2" "$RUNNER_TEMP/tt-bins/trusttunnel_client-hytr"
+          install -m 755 "$RUNNER_TEMP/sing-box-prepared/sing-box" "$RUNNER_TEMP/tt-bins/sing-box"
+          install -m 755 "$RUNNER_TEMP/hysteria-prepared/hytr-hysteria" "$RUNNER_TEMP/tt-bins/hysteria"
+          cd "$RUNNER_TEMP/tt-bins"
+          url=https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/hashes.txt" -o hashes.txt
+          echo "ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627  hashes.txt" | sha256sum -c
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/hysteria-linux-amd64" -o hysteria-linux-amd64
+          awk '$2 ~ /(^|\/)hysteria-linux-amd64$/ {print tolower($1)"  hysteria-linux-amd64"}' hashes.txt > hysteria.sha256
+          sha256sum -c hysteria.sha256
+          install -m 755 hysteria-linux-amd64 hysteria-old
+      - name: Disposable real paired service fixture
+        run: |
+          set -euo pipefail
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          apt_opts=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" -o APT::Update::Error-Mode=any update -q
+          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends nftables iproute2 dnsutils libcap2-bin qrencode wireguard-tools
+          id ttclient >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin ttclient
+          getent group sing-box >/dev/null || sudo groupadd -r sing-box
+          id sing-box >/dev/null 2>&1 || sudo useradd -r -M -g sing-box -s /usr/sbin/nologin sing-box
+          id hytr-link >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin hytr-link
+          sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --component-transaction
