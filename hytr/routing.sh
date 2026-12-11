@@ -127,29 +127,64 @@ hytr_egress_cmd() {
 }
 
 hytr_egress_unit() {
+  if [[ -n ${1:-} && -s $1/egress.nft ]]; then
+    printf '%s\n' "ExecStartPre=+$BIN egress-load dedicated" "Group=hytr-egress"
+  else printf 'ExecStartPre=+%s egress-load system\n' "$BIN"; fi
   if [[ -n $(cf EGRESS_IP) ]]; then
-    printf '%s\n' "ExecStartPre=+$BIN egress-load dedicated" "Group=hytr-egress" \
-      "BindReadOnlyPaths=$ETC/egress-resolv.conf:/etc/resolv.conf" \
+    printf '%s\n' "BindReadOnlyPaths=$ETC/egress-resolv.conf:/etc/resolv.conf" \
       "BindReadOnlyPaths=$ETC/egress-nsswitch.conf:/etc/nsswitch.conf" \
       "InaccessiblePaths=-/run/nscd/socket"
-  else printf 'ExecStartPre=+%s egress-load system\n' "$BIN"; fi
+  fi
 }
 
 hytr_egress_stage() {
-  local stage=$1 address family proto gid port neighbor=
-  local -a nameservers
+  local stage=$1 address cidrs cidr family gid port
+  local -A denied=([ip]="" [ip6]="")
   address=$(cf EGRESS_IP)
-  if [[ -z $address ]]; then
+  cidrs=$(py deny-cidrs) || return 1
+  if [[ -z $address && -z $cidrs ]]; then
     : >"$stage/egress.nft"
     return
   fi
-  address=$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_address(sys.argv[1]))' "$address") || return 1
   command -v nft >/dev/null || pkg_install nftables >>"$LOG" 2>&1 || return 1
   getent group hytr-egress >/dev/null || groupadd -r hytr-egress || return 1
   IFS=: read -r _ _ gid _ < <(getent group hytr-egress)
   [[ $gid =~ ^[0-9]+$ ]] || return 1
   port=$(srv_port)
   [[ $port =~ ^[0-9]+$ ]] || return 1
+  {
+    printf '%s\n' 'table inet hytr_egress' 'delete table inet hytr_egress' 'table inet hytr_egress {'
+    if [[ -n $cidrs ]]; then
+      while IFS= read -r cidr; do
+        family=ip; [[ $cidr != *:* ]] || family=ip6
+        denied[$family]+="${denied[$family]:+, }$cidr"
+      done <<<"$cidrs"
+      cat <<EOF
+  chain deny {
+    type filter hook output priority -10; policy accept;
+    meta skgid $gid ct direction original jump destinations
+  }
+  chain destinations {
+    udp sport $port return
+    ip daddr 127.0.0.1 tcp dport $DECOY_PORT return
+EOF
+      for family in ip ip6; do
+        if [[ -n ${denied[$family]} ]]; then
+          printf '    %s daddr { %s } counter reject\n' "$family" "${denied[$family]}"
+        fi
+      done
+      printf '  }\n'
+    fi
+    if [[ -n $address ]]; then hytr_egress_snat "$stage" "$address" "$gid" "$port" || return 1; fi
+    printf '}\n'
+  } >"$stage/egress.nft" || return 1
+  nft -c -f "$stage/egress.nft"
+}
+
+hytr_egress_snat() {
+  local stage=$1 address=$2 gid=$3 port=$4 family proto neighbor=
+  local -a nameservers
+  address=$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_address(sys.argv[1]))' "$address") || return 1
   if [[ $address == *:* ]]; then
     family=ip6; proto=ipv6; nameservers=(2606:4700:4700::1111 2606:4700:4700::1001)
     neighbor='icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert } accept'
@@ -160,10 +195,7 @@ hytr_egress_stage() {
   # same source policy. The host resolver remains available to other units.
   printf 'nameserver %s\n' "${nameservers[@]}" >"$stage/egress-resolv.conf" || return 1
   { sed '/^[[:space:]]*hosts:/d' /etc/nsswitch.conf && printf 'hosts: files dns\n'; } >"$stage/egress-nsswitch.conf" || return 1
-  cat >"$stage/egress.nft" <<EOF || return 1
-table inet hytr_egress
-delete table inet hytr_egress
-table inet hytr_egress {
+  cat <<EOF
   chain input {
     type filter hook input priority -10; policy accept;
     $family daddr $address ct direction reply accept
@@ -189,13 +221,11 @@ ${neighbor:+    $family saddr $address $neighbor}
     $family saddr $address fib saddr type local counter accept
     counter drop
   }
-}
 EOF
-  nft -c -f "$stage/egress.nft"
 }
 hytr_egress_load() {
   if [[ $1 == dedicated ]]; then
-    [[ -s $ETC/egress.nft ]] || { err "Правила выделенного IP отсутствуют"; return 1; }
+    [[ -s $ETC/egress.nft ]] || { err "Правила выхода TrustTunnel отсутствуют"; return 1; }
     nft -f "$ETC/egress.nft"
   elif command -v nft >/dev/null && nft list table inet hytr_egress >/dev/null 2>&1; then
     nft delete table inet hytr_egress

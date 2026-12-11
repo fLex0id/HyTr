@@ -206,9 +206,9 @@ User=ttclient''')
     rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
     rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
     s=apply_traefik_overlay(s)
-    rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit)\nExecStartPre=+$BIN tune-tcp\n')
-    rep('  srv_renew_units "$s"\n  cat <<EOF',
-        '  srv_renew_units "$s"\n  hytr_egress_stage "$s" || return 1\n  cat <<EOF')
+    rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit "${1:-}")\nExecStartPre=+$BIN tune-tcp\n')
+    rep('  srv_unit >"$s/trusttunnel.service"',
+        '  hytr_egress_stage "$s" || return 1\n  srv_unit "$s" >"$s/trusttunnel.service"')
     rep('vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel',
         '''egress.nft|$ETC/egress.nft|600|root:root|restart:trusttunnel
 $([[ ! -f $s/egress-resolv.conf ]] || printf '%s\\n' \
@@ -226,8 +226,10 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     rep('  server: add NAME | del NAME | users | key NAME | link NAME',
         '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
     rep('# Настройки tt. Меняйте командами hytr', '# Настройки HYTR. Меняйте командами hytr')
+    rep('    for net in DEFAULT_DENY + read_cidrs(DENY_LIST):', '    for net in DEFAULT_DENY:')
     rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
-        '# Создано HYTR. Сети, недоступные пользователям VPN (Настройки → Запрещённые адреса).')
+        '# Создано HYTR. Правила входящих подключений TrustTunnel.')
+    rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')
