@@ -118,3 +118,7 @@ fc4897ba45ffd91e364c35aeab789cf4e589294a, main 48889461456, focused 48889461542.
 ## 16. Corrective focused CI passed
 
 fc4897ba45ffd91e364c35aeab789cf4e589294a, 48889461542 complete PASS, 21 kernel + 9 adapter, 11/51/66; installer 067ad02f09c7f769aed19c42e54d4870dfc7a4bef3af61b62832a3c98b3c82d4, unchanged lock. Transcript artifact 16575861772. Main 48889461456 remains pending behind previous Link 150346938355; review both exact logs, especially second unsafe-file predicate. D2 OPEN; no D3/E runtime until gate. No production changes.
+
+## 17. Metadata audit and targeted diagnosis
+
+See METADATA-AUDIT.md. Local controlled ACL experiment proves a potential VERSION creation defect; actual second Direct failure not yet attributed. Exact fc4897b targeted diagnostic workflow checks actual installation and all fixed-path metadata, independent of full CI. Preserve previous Link and queued full candidate. Do not mark D2 closed or begin D3 runtime until full exact gate PASS.

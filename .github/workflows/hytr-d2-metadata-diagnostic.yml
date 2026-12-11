@@ -1,0 +1,79 @@
+name: HYTR D2b targeted metadata diagnosis
+on:
+  push:
+    branches: [feature/hytr-0.4.0]
+    paths: ['.github/workflows/hytr-d2-metadata-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  direct-metadata:
+    if: github.ref == 'refs/heads/feature/hytr-0.4.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Reproduce exact corrective source, independently of the docs/workflow commit.
+          ref: fc4897ba45ffd91e364c35aeab789cf4e589294a
+      - name: Build exact corrective candidate and bind lock
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = fc4897ba45ffd91e364c35aeab789cf4e589294a
+          python3 build/component_registry.py check
+          python3 hytr/build.py
+          echo '067ad02f09c7f769aed19c42e54d4870dfc7a4bef3af61b62832a3c98b3c82d4  dist/hytr.sh' | sha256sum -c
+          echo '26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json' | sha256sum -c
+      - name: Inventory actual runner and installed component paths
+        run: |
+          set -euo pipefail
+          # Fixed metadata paths only, no credential/config contents.
+          cat >"$RUNNER_TEMP/metadata.py" <<'PY'
+          import os, stat, struct
+          from pathlib import Path
+          paths = (
+              "/", "/opt", "/usr", "/usr/local", "/usr/local/bin", "/usr/local/sbin",
+              "/var", "/var/lib", "/var/lib/tt", "/run", "/run/hytr.lock",
+              "/etc", "/etc/tt", "/etc/tt/tt.conf", "/usr/local/sbin/hytr",
+              "/opt/trusttunnel", "/opt/trusttunnel/trusttunnel_endpoint",
+              "/opt/trusttunnel/trusttunnel_endpoint.sig", "/opt/trusttunnel/VERSION",
+              "/opt/trusttunnel_client", "/opt/trusttunnel_client/trusttunnel_client",
+              "/opt/trusttunnel_client/trusttunnel_client.sig", "/opt/trusttunnel_client/VERSION",
+              "/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2",
+              "/usr/local/bin/sing-box", "/usr/local/bin/hytr-hysteria",
+              "/etc/systemd/system/trusttunnel.service", "/etc/systemd/system/trusttunnel-client.service",
+              "/etc/systemd/system/sing-box.service", "/etc/systemd/system/hytr-transport.service",
+              "/var/lib/tt/component-staging", "/var/lib/tt/component-transactions",
+              "/var/lib/tt/component-transactions/index.json",
+          )
+          for raw in paths:
+              p=Path(raw)
+              try:
+                  s=p.lstat()
+              except FileNotFoundError:
+                  print(raw, "absent")
+                  continue
+              print(raw, "uid=%d gid=%d mode=%04o type=%#o links=%d bytes=%d" %
+                    (s.st_uid,s.st_gid,stat.S_IMODE(s.st_mode),stat.S_IFMT(s.st_mode),s.st_nlink,s.st_size))
+              if stat.S_ISLNK(s.st_mode):
+                  continue
+              for attr in ("system.posix_acl_access","system.posix_acl_default"):
+                  if attr not in os.listxattr(p, follow_symlinks=False):
+                      continue
+                  value=os.getxattr(p,attr,follow_symlinks=False)
+                  print("  ",attr,"version",struct.unpack_from("<I",value)[0],
+                        "entries(tag,perm,id)",list(struct.iter_unpack("<HHI",value[4:])))
+          PY
+          sudo python3 "$RUNNER_TEMP/metadata.py"
+          sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
+          sudo python3 "$RUNNER_TEMP/metadata.py"
+      - name: Reproduce actual Direct installation and transaction
+        run: |
+          set -euo pipefail
+          for f in check_hyt_server.sh check_hyt_menu.py; do
+            sed 's/hyt/hytr/g;s/HYT/HYTR/g' "tests/$f" >"tests/${f/hyt/hytr}"
+          done
+          # Same actual server installation and D2b test as the full job,
+          # without the unrelated network/PTY matrix.
+          printf '\npython3 "$HYTR_METADATA_PROBE"\nsource hytr/check_component_server.sh\n' >>tests/check_hytr_server.sh
+          sudo env GITHUB_ACTIONS=true HYTR_TEST_SERVER_PORT=8443 HYTR_METADATA_PROBE="$RUNNER_TEMP/metadata.py" bash tests/check_hytr_server.sh
