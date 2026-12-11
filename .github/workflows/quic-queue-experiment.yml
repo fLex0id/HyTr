@@ -1,0 +1,76 @@
+name: Experimental HYTR QUIC queue A-B
+on:
+  push:
+    branches: [experiment/quic-queues-2048]
+    paths: ['experiments/**', '.github/workflows/quic-queue-experiment.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: HyNetworks/hysteria
+          ref: app/v2.14.0
+          path: upstream
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.0'
+          cache: false
+      - name: Build identical-source baseline and queue-2048 candidate
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/queue-bins"
+          cd upstream
+          git rev-parse HEAD | tee "$RUNNER_TEMP/queue-bins/upstream-commit.txt"
+          version=v0.65.1-0.20261109005002-2895f039137a
+          grep -F "github.com/apernet/quic-go $version" core/go.mod
+          (cd app; GOWORK=off go mod download -json "github.com/apernet/quic-go@$version") > "$RUNNER_TEMP/queue-bins/quic-module.json"
+          module=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Dir"])' "$RUNNER_TEMP/queue-bins/quic-module.json")
+          export CGO_ENABLED=0 GOOS=linux
+          build() {
+            local variant=$1 arch=$2
+            GOARCH="$arch" go build -trimpath -ldflags "-s -w -X github.com/apernet/hysteria/app/v2/cmd.appVersion=v2.14.0 -X github.com/apernet/hysteria/app/v2/cmd.appType=experiment" -o "$RUNNER_TEMP/queue-bins/hysteria-$variant-$arch" ./app
+          }
+          for arch in amd64 arm64; do build baseline "$arch"; done
+          cp -a "$module" "$RUNNER_TEMP/quic-q2048"
+          chmod -R u+w "$RUNNER_TEMP/quic-q2048"
+          python3 "$GITHUB_WORKSPACE/experiments/patch_quic_queues.py" "$RUNNER_TEMP/quic-q2048"
+          diff -ru "$module" "$RUNNER_TEMP/quic-q2048" > "$RUNNER_TEMP/queue-bins/queue.patch" || test "$?" = 1
+          test "$(grep -c '^diff -ru ' "$RUNNER_TEMP/queue-bins/queue.patch")" = 2
+          go work edit -replace "github.com/apernet/quic-go=$RUNNER_TEMP/quic-q2048"
+          for arch in amd64 arm64; do build q2048 "$arch"; done
+          cd "$RUNNER_TEMP/queue-bins"
+          ./hysteria-baseline-amd64 version
+          ./hysteria-q2048-amd64 version
+          sha256sum hysteria-* > SHA256SUMS
+          cp "$GITHUB_WORKSPACE/upstream/LICENSE" LICENSE
+          if test -f "$module/LICENSE"; then cp "$module/LICENSE" QUIC-LICENSE; fi
+      - name: Upload experimental binaries (not a stable release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: hysteria-queue-experiment
+          path: ${{ runner.temp }}/queue-bins/
+          if-no-files-found: error
+      - name: Real isolated A-B benchmark
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends wireguard-tools iproute2 nftables iperf3 iputils-ping openssl
+          mkdir -p "$RUNNER_TEMP/queue-results"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 experiments/benchmark_quic_queues.py "$1" "$2"' test "$RUNNER_TEMP/queue-bins" "$RUNNER_TEMP/queue-results"
+          cat "$RUNNER_TEMP/queue-results/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Preserve raw benchmark results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quic-queue-ab-results
+          path: ${{ runner.temp }}/queue-results/
+          if-no-files-found: warn
