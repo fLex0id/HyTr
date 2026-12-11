@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 
+from config_templates import read_source
 from python_payload import assemble as assemble_python
 from shell_payload import assemble_core, assemble_gateway, render_tokens
 
@@ -15,7 +16,7 @@ from component_registry import load, legacy_bindings, resolve
 
 
 def read(path):
-    return (ROOT / path).read_text(encoding="utf-8")
+    return read_source(ROOT, path)
 
 
 def heredoc(name, code, tag):

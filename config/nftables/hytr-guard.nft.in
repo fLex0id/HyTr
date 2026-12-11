@@ -1,0 +1,29 @@
+table ip hytr_hop
+delete table ip hytr_hop
+table ip6 hytr_hop
+delete table ip6 hytr_hop
+$table
+$table6
+table inet hytr_guard
+delete table inet hytr_guard
+table inet hytr_guard {
+  chain output {
+    type filter hook output priority filter; policy accept;
+    meta skuid $uid jump singbox_output
+  }
+  chain singbox_output {
+    ct state established,related accept
+    meta mark $HY_MARK ip daddr 127.0.0.1 tcp dport $SOCKS_PORT accept
+    meta mark $HY_MARK ip daddr 127.0.0.1 meta l4proto udp accept
+    meta mark $HY_MARK counter reject
+    $dns
+    meta nfproto ipv6 counter reject
+    fib daddr type local counter reject
+    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 } counter reject
+  }
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname != "lo" tcp dport $TEST_PORT counter drop
+    iifname != "lo" udp dport $TEST_PORT counter drop
+  }
+}

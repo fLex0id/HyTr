@@ -1,0 +1,3 @@
+[Unit]
+Requires=hytr-link-guard.service
+After=hytr-link-guard.service

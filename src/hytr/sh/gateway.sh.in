@@ -109,21 +109,7 @@ gw_guard() {
     a+="meta skuid ttclient ip daddr { $dns } tcp dport 53 accept"$'\n'
   fi
   nft -f - <<NFT
-table inet tt_guard
-delete table inet tt_guard
-table inet tt_guard {
-  chain output {
-    type filter hook output priority filter; policy accept;
-    meta skuid ttclient oifname "lo" ct state established,related accept
-    $a
-    meta skuid ttclient counter reject
-  }
-  chain input {
-    type filter hook input priority filter; policy accept;
-    iifname != "lo" tcp dport $SOCKS_PORT drop
-    iifname != "lo" udp dport $SOCKS_PORT drop
-  }
-}
+@CFG_TT_GUARD@
 NFT
 }
 

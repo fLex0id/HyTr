@@ -1,0 +1,22 @@
+[Unit]
+Description=TrustTunnel (сервер)
+After=network-online.target nginx.service
+Wants=network-online.target
+$(if hytr_is_link; then printf '%s\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service'; fi)
+
+[Service]
+WorkingDirectory=$TT_DIR
+$(hytr_egress_unit "${1:-}")
+ExecStartPre=+$BIN tune-tcp
+ExecStart=$TT_DIR/trusttunnel_endpoint $TT_DIR/vpn.toml $TT_DIR/hosts.toml
+ExecReload=/bin/kill -HUP \$MAINPID
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=1048576
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

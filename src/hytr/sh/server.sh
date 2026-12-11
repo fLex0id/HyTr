@@ -74,66 +74,12 @@ hytr_original_srv_nginx_main() {
   local usr=nginx
   getent passwd nginx >/dev/null || usr=www-data
   cat <<EOF
-# Создано tt. Порт 80 — проверка Let's Encrypt; сайт-заглушку показывает TrustTunnel на $(srv_port).
-user $usr;
-worker_processes auto;
-pid /run/nginx.pid;
-error_log /var/log/nginx/error.log warn;
-events { worker_connections 1024; }
-http {
-    include /etc/nginx/mime.types;
-    default_type application/octet-stream;
-    server_tokens off;
-    sendfile on;
-    keepalive_timeout 65;
-    access_log /var/log/nginx/access.log;
-    gzip on;
-    gzip_types text/plain text/css application/javascript image/svg+xml;
-    server {
-        listen 80 default_server;
-$([[ -e /proc/net/if_inet6 ]] && echo "        listen [::]:80 default_server;")
-        server_name _;
-        location ^~ /.well-known/acme-challenge/ { root $ACME_ROOT; default_type text/plain; }
-        location / { return 301 https://\$host$(srv_port_suffix "$(srv_port)")\$request_uri; }
-    }
-    server {
-        listen 127.0.0.1:$DECOY_PORT;
-        server_name _;
-        root $DECOY_ROOT;
-        index index.html;
-        error_page 404 /404.html;
-        add_header X-Content-Type-Options nosniff always;
-        add_header Referrer-Policy strict-origin-when-cross-origin always;
-        location / { try_files \$uri \$uri/ =404; }
-        location ~ /\. { return 404; }
-    }
-}
+@CFG_NGINX@
 EOF
 }
 srv_unit() {
   cat <<EOF
-[Unit]
-Description=TrustTunnel (сервер)
-After=network-online.target nginx.service
-Wants=network-online.target
-$(if hytr_is_link; then printf '%s\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service'; fi)
-
-[Service]
-WorkingDirectory=$TT_DIR
-$(hytr_egress_unit "${1:-}")
-ExecStartPre=+$BIN tune-tcp
-ExecStart=$TT_DIR/trusttunnel_endpoint $TT_DIR/vpn.toml $TT_DIR/hosts.toml
-ExecReload=/bin/kill -HUP \$MAINPID
-Restart=on-failure
-RestartSec=3
-LimitNOFILE=1048576
-NoNewPrivileges=true
-ProtectSystem=full
-ProtectHome=true
-PrivateTmp=true
-
-[Install]
-WantedBy=multi-user.target
+@CFG_TT_SERVICE@
 EOF
 }
 srv_renew_units() { # $1 — каталог
@@ -144,8 +90,8 @@ srv_renew_units() { # $1 — каталог
     teleport|external|traefik) cmd="$BIN cert renew" ;;
     *) return 0 ;;
   esac
-  printf '[Unit]\nDescription=TrustTunnel: продление сертификата\n[Service]\nType=oneshot\nExecStart=%s\n' "$cmd" >"$1/tt-cert.service"
-  printf '[Unit]\nDescription=TrustTunnel: ежедневная проверка сертификата\n[Timer]\nOnCalendar=*-*-* 03:17:00\nRandomizedDelaySec=1h\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$1/tt-cert.timer"
+  printf '@CFG_TT_CERT_SERVICE@' "$cmd" >"$1/tt-cert.service"
+  printf '@CFG_TT_CERT_TIMER@' >"$1/tt-cert.timer"
 }
 srv_stage() { # каталог → манифест
   local s=$1

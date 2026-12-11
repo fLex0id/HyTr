@@ -1,0 +1,16 @@
+# Создано tt. Не правьте вручную: изменения делаются через tt и /etc/tt/tt.conf.
+tls_handshake_timeout_secs = 10
+client_listener_timeout_secs = 600
+connection_establishment_timeout_secs = 10
+tcp_connections_timeout_secs = 604800
+udp_connections_timeout_secs = 300
+
+[listen_protocols.http1]
+
+[listen_protocols.http2]
+initial_stream_window_size = 524288
+
+[listen_protocols.quic]
+
+[forward_protocol]
+direct = {}

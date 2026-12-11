@@ -172,28 +172,10 @@ hytr_ping_set() {
   fi
   tmp=$(mktemp -d) || return 1
   cat >"$tmp/rules" <<EOF
-table inet hytr_ping
-flush table inet hytr_ping
-table inet hytr_ping {
-  chain input {
-    type filter hook input priority -10; policy accept;
-    iifname "$iface" icmp type echo-request counter drop
-    iifname "$iface" icmpv6 type echo-request counter drop
-  }
-}
+@CFG_PING_RULES@
 EOF
   cat >"$tmp/unit" <<EOF
-[Unit]
-Description=HYTR public ICMP echo policy
-Wants=network-online.target
-After=network-online.target firewalld.service ufw.service
-[Service]
-Type=oneshot
-ExecStart=$nftbin -f $rule
-ExecStop=-$nftbin delete table inet hytr_ping
-RemainAfterExit=yes
-[Install]
-WantedBy=multi-user.target
+@CFG_PING_SERVICE@
 EOF
   if ! nft -c -f "$tmp/rules" || ! install -m 600 "$tmp/rules" "$rule" || ! install -m 644 "$tmp/unit" "$unit" ||
      ! systemctl daemon-reload || ! systemctl enable --now hytr-ping-guard.service; then

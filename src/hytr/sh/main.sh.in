@@ -173,93 +173,24 @@ PY
   fi
   # Обе семьи обновляются одной транзакцией; чужие таблицы не затрагиваются.
   nft -f - <<NFT
-table ip hytr_hop
-delete table ip hytr_hop
-table ip6 hytr_hop
-delete table ip6 hytr_hop
-$table
-$table6
-table inet hytr_guard
-delete table inet hytr_guard
-table inet hytr_guard {
-  chain output {
-    type filter hook output priority filter; policy accept;
-    meta skuid $uid jump singbox_output
-  }
-  chain singbox_output {
-    ct state established,related accept
-    meta mark $HY_MARK ip daddr 127.0.0.1 tcp dport $SOCKS_PORT accept
-    meta mark $HY_MARK ip daddr 127.0.0.1 meta l4proto udp accept
-    meta mark $HY_MARK counter reject
-    $dns
-    meta nfproto ipv6 counter reject
-    fib daddr type local counter reject
-    ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 } counter reject
-  }
-  chain input {
-    type filter hook input priority filter; policy accept;
-    iifname != "lo" tcp dport $TEST_PORT counter drop
-    iifname != "lo" udp dport $TEST_PORT counter drop
-  }
-}
+@CFG_INGRESS_GUARD@
 NFT
 }
 gw_units() {
   local d=$1 client_bin
   client_bin=$(hytr_client_path) || return 1
   cat >"$d/trusttunnel-client.service" <<EOF
-[Unit]
-Description=TrustTunnel client (hytr)
-After=network-online.target firewalld.service
-Wants=network-online.target
-$(if hytr_is_link; then printf '%s\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service hytr-transport.service'; fi)
-[Service]
-User=ttclient
-Group=ttclient
-WorkingDirectory=$TTC_DIR
-ExecStartPre=+$BIN guard
-ExecStart=$client_bin --config $TTC_DIR/trusttunnel_client.toml
-Restart=always
-RestartSec=3
-LimitNOFILE=1048576
-NoNewPrivileges=true
-ProtectSystem=strict
-ProtectHome=true
-PrivateTmp=true
-[Install]
-WantedBy=multi-user.target
+@CFG_TT_CLIENT_SERVICE@
 EOF
   cat >"$d/sing-box.service" <<EOF
-[Unit]
-Description=Hysteria2 ingress and TrustTunnel routing (hytr)
-After=network-online.target trusttunnel-client.service firewalld.service
-Wants=network-online.target trusttunnel-client.service
-[Service]
-User=sing-box
-Group=sing-box
-StateDirectory=sing-box
-WorkingDirectory=/var/lib/sing-box
-CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
-AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
-ExecStartPre=+$BIN guard-sb
-ExecStartPre=$SB_BIN check -c $HY_CONFIG
-ExecStart=$SB_BIN -D /var/lib/sing-box -c $HY_CONFIG run
-Restart=on-failure
-RestartSec=5
-LimitNOFILE=1048576
-NoNewPrivileges=true
-ProtectSystem=full
-ProtectHome=true
-PrivateTmp=true
-[Install]
-WantedBy=multi-user.target
+@CFG_SINGBOX_SERVICE@
 EOF
-  printf '[Unit]\nDescription=hytr watchdog\n[Service]\nType=oneshot\nExecStart=%s watchdog\n' "$BIN" >"$d/tt-watchdog.service"
-  printf '[Timer]\nOnActiveSec=1min\nOnUnitInactiveSec=1min\n[Install]\nWantedBy=timers.target\n' >"$d/tt-watchdog.timer"
-  printf '[Service]\nType=oneshot\nExecStart=%s ru update\n' "$BIN" >"$d/tt-ru.service"
-  printf '[Timer]\nOnCalendar=weekly\nRandomizedDelaySec=1h\nPersistent=true\n[Install]\nWantedBy=timers.target\n' >"$d/tt-ru.timer"
-  printf '[Service]\nType=oneshot\nExecStart=%s renew\n' "$BIN" >"$d/hytr-cert.service"
-  printf '[Timer]\nOnActiveSec=2min\nOnUnitInactiveSec=10min\n[Install]\nWantedBy=timers.target\n' >"$d/hytr-cert.timer"
+  printf '@CFG_TT_WATCHDOG_SERVICE@' "$BIN" >"$d/tt-watchdog.service"
+  printf '@CFG_TT_WATCHDOG_TIMER@' >"$d/tt-watchdog.timer"
+  printf '@CFG_TT_RU_SERVICE@' "$BIN" >"$d/tt-ru.service"
+  printf '@CFG_TT_RU_TIMER@' >"$d/tt-ru.timer"
+  printf '@CFG_HYTR_CERT_SERVICE@' "$BIN" >"$d/hytr-cert.service"
+  printf '@CFG_HYTR_CERT_TIMER@' >"$d/hytr-cert.timer"
 }
 gw_stage() {
   local s=$1

@@ -1,0 +1,10 @@
+[Unit]
+Description=HYTR private link firewall
+Before=wg-quick@wg-hytr.service hytr-transport.service
+After=firewalld.service ufw.service
+[Service]
+Type=oneshot
+ExecStart=$nftbin -f $HYTR_LINK/guard-active.nft
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,25 @@
+  chain input {
+    type filter hook input priority -10; policy accept;
+    $family daddr $address ct direction reply accept
+    $family daddr $address ct state related meta l4proto { icmp, ipv6-icmp } accept
+${neighbor:+    $family daddr $address $neighbor}
+    $family daddr $address counter drop
+  }
+  chain source {
+    type nat hook postrouting priority srcnat - 10; policy accept;
+    meta skgid $gid oifname != "lo" ct direction original udp sport $port return
+    meta nfproto $proto meta skgid $gid oifname != "lo" ct direction original snat $family to $address
+  }
+  chain output {
+    type filter hook postrouting priority srcnat + 10; policy accept;
+    meta skgid $gid oifname != "lo" jump user
+${neighbor:+    $family saddr $address $neighbor}
+    $family saddr $address counter drop
+  }
+  chain user {
+    # QUIC uses its listening socket for replies, including after conntrack expiry.
+    ct direction reply return
+    udp sport $port return
+    $family saddr $address fib saddr type local counter accept
+    counter drop
+  }

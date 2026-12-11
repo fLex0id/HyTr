@@ -1,0 +1,5 @@
+[Unit]
+Description=hytr watchdog
+[Service]
+Type=oneshot
+ExecStart=%s watchdog

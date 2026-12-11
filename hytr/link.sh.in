@@ -254,43 +254,13 @@ hytr_link_apply() {
   install -m 600 "$HYTR_LINK/wg.conf" /etc/wireguard/wg-hytr.conf || return 1
   install -d -m 755 /etc/systemd/system/wg-quick@wg-hytr.service.d || return 1
   cat >/etc/systemd/system/hytr-link-guard.service <<EOF
-[Unit]
-Description=HYTR private link firewall
-Before=wg-quick@wg-hytr.service hytr-transport.service
-After=firewalld.service ufw.service
-[Service]
-Type=oneshot
-ExecStart=$nftbin -f $HYTR_LINK/guard-active.nft
-RemainAfterExit=yes
-[Install]
-WantedBy=multi-user.target
+@CFG_LINK_GUARD_SERVICE@
 EOF
   cat >/etc/systemd/system/wg-quick@wg-hytr.service.d/10-hytr.conf <<EOF
-[Unit]
-Requires=hytr-link-guard.service
-After=hytr-link-guard.service
+@CFG_WG_DROPIN@
 EOF
   cat >/etc/systemd/system/hytr-transport.service <<EOF
-[Unit]
-Description=HYTR Hysteria2 link
-Wants=network-online.target
-Requires=wg-quick@wg-hytr.service hytr-link-guard.service
-After=network-online.target wg-quick@wg-hytr.service hytr-link-guard.service
-[Service]
-User=hytr-link
-Group=hytr-link
-$(if [[ $listener == True ]] && (( 10#$port < 1024 )); then echo 'AmbientCapabilities=CAP_NET_BIND_SERVICE'; fi)
-Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1
-ExecStartPre=+$BIN tune-udp
-ExecStart=/usr/local/bin/hytr-hysteria $action -c $HYTR_LINK/hysteria.json
-Restart=always
-RestartSec=3
-NoNewPrivileges=yes
-ProtectSystem=strict
-ProtectHome=yes
-PrivateTmp=yes
-[Install]
-WantedBy=multi-user.target
+@CFG_LINK_SERVICE@
 EOF
   local active_guard
   active_guard=$(mktemp "$HYTR_LINK/guard.XXXXXX") || return 1

@@ -4,6 +4,7 @@ The fragments share one runtime namespace deliberately: no imports from the
 development tree and no change to the standalone installed tt.py contract.
 """
 from pathlib import Path
+from config_templates import read_source
 
 PARTS = ("common", "server", "gateway", "wireguard", "render")
 
@@ -12,7 +13,7 @@ def assemble(root: Path) -> str:
     directory = root / "src/hytr/py"
 
     def read(path):
-        content = path.read_text(encoding="utf-8")
+        content = read_source(root, path.relative_to(root).as_posix())
         if not content.endswith("\n"):
             raise ValueError(f"Missing final newline: {path}")
         return content

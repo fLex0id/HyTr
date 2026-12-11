@@ -1,0 +1,23 @@
+[Unit]
+Description=Hysteria2 ingress and TrustTunnel routing (hytr)
+After=network-online.target trusttunnel-client.service firewalld.service
+Wants=network-online.target trusttunnel-client.service
+[Service]
+User=sing-box
+Group=sing-box
+StateDirectory=sing-box
+WorkingDirectory=/var/lib/sing-box
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE
+ExecStartPre=+$BIN guard-sb
+ExecStartPre=$SB_BIN check -c $HY_CONFIG
+ExecStart=$SB_BIN -D /var/lib/sing-box -c $HY_CONFIG run
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=1048576
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+[Install]
+WantedBy=multi-user.target

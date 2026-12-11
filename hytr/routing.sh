@@ -172,13 +172,7 @@ hytr_egress_stage() {
         denied[$family]+="${denied[$family]:+, }$cidr"
       done <<<"$cidrs"
       cat <<EOF
-  chain deny {
-    type filter hook output priority -10; policy accept;
-    meta skgid $gid ct direction original jump destinations
-  }
-  chain destinations {
-    udp sport $port return
-    ip daddr 127.0.0.1 tcp dport $DECOY_PORT return
+@CFG_EGRESS_DENY@
 EOF
       for family in ip ip6; do
         if [[ -n ${denied[$family]} ]]; then
@@ -208,31 +202,7 @@ hytr_egress_snat() {
   printf 'nameserver %s\n' "${nameservers[@]}" >"$stage/egress-resolv.conf" || return 1
   { sed '/^[[:space:]]*hosts:/d' /etc/nsswitch.conf && printf 'hosts: files dns\n'; } >"$stage/egress-nsswitch.conf" || return 1
   cat <<EOF
-  chain input {
-    type filter hook input priority -10; policy accept;
-    $family daddr $address ct direction reply accept
-    $family daddr $address ct state related meta l4proto { icmp, ipv6-icmp } accept
-${neighbor:+    $family daddr $address $neighbor}
-    $family daddr $address counter drop
-  }
-  chain source {
-    type nat hook postrouting priority srcnat - 10; policy accept;
-    meta skgid $gid oifname != "lo" ct direction original udp sport $port return
-    meta nfproto $proto meta skgid $gid oifname != "lo" ct direction original snat $family to $address
-  }
-  chain output {
-    type filter hook postrouting priority srcnat + 10; policy accept;
-    meta skgid $gid oifname != "lo" jump user
-${neighbor:+    $family saddr $address $neighbor}
-    $family saddr $address counter drop
-  }
-  chain user {
-    # QUIC uses its listening socket for replies, including after conntrack expiry.
-    ct direction reply return
-    udp sport $port return
-    $family saddr $address fib saddr type local counter accept
-    counter drop
-  }
+@CFG_EGRESS_SNAT@
 EOF
 }
 hytr_egress_load() {

@@ -1,0 +1,20 @@
+[Unit]
+Description=HYTR Hysteria2 link
+Wants=network-online.target
+Requires=wg-quick@wg-hytr.service hytr-link-guard.service
+After=network-online.target wg-quick@wg-hytr.service hytr-link-guard.service
+[Service]
+User=hytr-link
+Group=hytr-link
+$(if [[ $listener == True ]] && (( 10#$port < 1024 )); then echo 'AmbientCapabilities=CAP_NET_BIND_SERVICE'; fi)
+Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1
+ExecStartPre=+$BIN tune-udp
+ExecStart=/usr/local/bin/hytr-hysteria $action -c $HYTR_LINK/hysteria.json
+Restart=always
+RestartSec=3
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+[Install]
+WantedBy=multi-user.target

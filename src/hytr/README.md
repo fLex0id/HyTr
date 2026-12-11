@@ -22,3 +22,5 @@ Source assembly preserves definition order, whitespace and standalone
 execution. Do not edit the generated dist/hytr.sh. C6 removes legacy
 text transformations and the legacy assembler dependency; separate
 configuration/service template extraction and final C acceptance remain.
+
+Static configuration and service templates now live under config/; see config/README.md. They are expanded before final canonical assembly, without changing runtime rendering or installation.

@@ -1,0 +1,7 @@
+  chain deny {
+    type filter hook output priority -10; policy accept;
+    meta skgid $gid ct direction original jump destinations
+  }
+  chain destinations {
+    udp sport $port return
+    ip daddr 127.0.0.1 tcp dport $DECOY_PORT return

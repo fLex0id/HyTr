@@ -1,0 +1,11 @@
+[Unit]
+Description=HYTR public ICMP echo policy
+Wants=network-online.target
+After=network-online.target firewalld.service ufw.service
+[Service]
+Type=oneshot
+ExecStart=$nftbin -f $rule
+ExecStop=-$nftbin delete table inet hytr_ping
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

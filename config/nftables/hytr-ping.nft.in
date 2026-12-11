@@ -1,0 +1,9 @@
+table inet hytr_ping
+flush table inet hytr_ping
+table inet hytr_ping {
+  chain input {
+    type filter hook input priority -10; policy accept;
+    iifname "$iface" icmp type echo-request counter drop
+    iifname "$iface" icmpv6 type echo-request counter drop
+  }
+}

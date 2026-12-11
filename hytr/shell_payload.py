@@ -1,5 +1,6 @@
 """Canonical shell fragment composition; only approved component tokens render."""
 from pathlib import Path
+from config_templates import read_source
 
 
 def assemble_core(root: Path, components: dict) -> str:
@@ -24,7 +25,7 @@ def assemble_gateway(root: Path, singbox: dict, client_version: str) -> str:
     version = singbox["version"]
     if version == "1.14.6":
         raise RuntimeError("legacy sing-box compatibility branch conflicts with approved version")
-    gateway = (root / "src/hytr/sh/gateway.sh.in").read_text(encoding="utf-8")
+    gateway = read_source(root, "src/hytr/sh/gateway.sh.in")
     tokens = {
         "@SB_VERSION@": (version, 2),
         "@SB_AMD64_SHA256@": (singbox["assets"]["linux-x86_64"]["sha256"], 1),
