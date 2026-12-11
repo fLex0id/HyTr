@@ -1,0 +1,27 @@
+name: HYTR independent baseline QA
+on:
+  push:
+    branches: [qa/hytr-0.3.6-baseline]
+    paths: ['tests/baseline/**', '.github/workflows/hytr-baseline-qa.yml']
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch immutable control and reproduce shipped installer
+        run: |
+          curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
+            https://github.com/fLex0id/HyTr/releases/download/v0.3.6/hytr.sh -o "$RUNNER_TEMP/reference.sh"
+          echo "6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff  $RUNNER_TEMP/reference.sh" | sha256sum -c
+          python3 hytr/build.py
+          cmp "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          bash -n dist/hytr.sh
+      - name: Verify frozen transcripts and configurations
+        run: python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+      - name: Verify regression detector on disposable copies
+        run: python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"

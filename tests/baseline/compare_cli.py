@@ -24,17 +24,18 @@ done
 """
 
 
-def terminal(script, term, width):
+def terminal(script, term, width, setup=MENU, args=(), answer=None):
     master, slave = pty.openpty()
     try:
         fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, width, 0, 0))
         with subprocess.Popen(
-            ["bash", "-c", MENU, "fixture", script], env=dict(ENV, TERM=term),
+            ["bash", "-c", setup, "fixture", script, *args], env=dict(ENV, TERM=term),
             stdin=slave, stdout=slave, stderr=slave,
         ) as process:
             os.close(slave)
             slave = None
             chunks = []
+            prompt_tail = b""
             deadline = time.monotonic() + 10
             try:
                 while True:
@@ -50,6 +51,10 @@ def terminal(script, term, width):
                     if not chunk:
                         break
                     chunks.append(chunk)
+                    prompt_tail = (prompt_tail + chunk)[-8192:]
+                    if answer is not None and "Выбор".encode() in prompt_tail:
+                        os.write(master, answer)
+                        answer = None
                 process.wait(timeout=2)
                 if process.returncode:
                     raise RuntimeError(f"PTY renderer exited {process.returncode}")
