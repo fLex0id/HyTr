@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml']
   workflow_dispatch:
 permissions:
@@ -219,3 +219,57 @@ jobs:
           name: hytr-${{ steps.package.outputs.version }}-candidate-not-for-production
           path: candidate/
           if-no-files-found: error
+
+
+  prerelease:
+    if: github.repository == 'fLex0id/HyTr' && github.ref == 'refs/heads/feature/hytr-egress-ip-0.3.2' && github.event_name == 'push'
+    needs: [candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: ${{ github.sha }}
+      RUN_ID: ${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: hytr-0.3.2-candidate-not-for-production
+          path: candidate
+      - name: Verify tested installer and publish prerelease only
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(cat hytr/VERSION)" = 0.3.2
+          tag=v0.3.2-rc.1
+          (cd candidate; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256; bash -n hytr.sh; bash -n hytr-uninstall.sh)
+          test "$(bash candidate/hytr.sh version)" = 'hytr 0.3.2'
+          mkdir -p component-verify
+          gh release download hytr-client-v1.3.0-r1 --pattern 'trusttunnel_client-hytr-1.3.0-r1-*' --dir component-verify
+          (cd component-verify; sha256sum -c ../candidate/client-checksums.txt)
+          if gh release view "$tag" >/dev/null 2>&1 || git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+            echo 'Candidate tag or release already exists; refusing overwrite.' >&2
+            exit 1
+          fi
+          printf 'HYTR 0.3.2 RC1. Exact source: %s. CI run: %s. Laboratory acceptance reported 12 PASS, 3 BLOCKED, 0 FAIL. Public IPv4 separation and public ACME remain unverified; intended for controlled deployment testing only. Stable release unchanged.\\n' "$SOURCE_SHA" "$RUN_ID" > release-notes.md
+          gh release create "$tag" --target "$SOURCE_SHA" --draft --prerelease --latest=false --title 'HYTR 0.3.2 RC1' --notes-file release-notes.md \
+            candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt
+          mkdir -p draft-verify
+          gh release download "$tag" --pattern 'hytr*.sh*' --dir draft-verify
+          for asset in hytr.sh hytr.sh.sha256 hytr-uninstall.sh hytr-uninstall.sh.sha256; do
+            cmp "candidate/$asset" "draft-verify/$asset"
+          done
+          (cd draft-verify; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256)
+          gh release edit "$tag" --draft=false --prerelease --latest=false
+          mkdir -p public-verify
+          for asset in hytr.sh hytr.sh.sha256 hytr-uninstall.sh hytr-uninstall.sh.sha256; do
+            curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "public-verify/$asset"
+            cmp "candidate/$asset" "public-verify/$asset"
+          done
+          (cd public-verify; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256)
+          test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" = true
