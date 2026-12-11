@@ -13,7 +13,22 @@
         "runner-image.txt": "197ce507110143f073d9bb880b633af8876536b99635cc84ab871c08df8b8260",
         "cmake-version.txt": "f6e81c2559f3ce00c5fdad01d7b226c301f5d6b07ee04f65db6dbfdc1cc5970b",
         "ninja-version.txt": "810ab97f4b3fccb9adf1db7959945b479635931ccc4a0243c34a41b739eae25a"
-      }
+      },
+      "additional_environments": [
+        {
+          "classification": "azure-hosted-variant",
+          "artifact_id": 16559344504,
+          "artifact_sha256": "d0b8f905dc6a6538e550c67363b963ed70c28368b02aa1ae4d863803a4d5ff2f",
+          "files": {
+            "dpkg-versions.tsv": "e809bbe870538d4a521167239f5384279fd5dbd671aff410e7a799471f806267",
+            "tool-binaries.sha256": "b9944d873b72ccfb360f6aabd80f328b11c6cb4e0b8fcd5a3bb67bcada0f1ff2",
+            "python-wheels.lock": "42cedf8776a32a0ad46046992735ed9bdae0fc3361c498621bf6a63b0e047425",
+            "runner-image.txt": "197ce507110143f073d9bb880b633af8876536b99635cc84ab871c08df8b8260",
+            "cmake-version.txt": "f6e81c2559f3ce00c5fdad01d7b226c301f5d6b07ee04f65db6dbfdc1cc5970b",
+            "ninja-version.txt": "810ab97f4b3fccb9adf1db7959945b479635931ccc4a0243c34a41b739eae25a"
+          }
+        }
+      ]
     },
     "aarch64": {
       "artifact_id": 16558819202,

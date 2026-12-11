@@ -62,6 +62,21 @@ conan export "$native" --user adguard --channel oss --version 8.2.1
 git -C "$client" apply --check "$here/patches/socks-bound-if.patch"
 git -C "$client" apply "$here/patches/socks-bound-if.patch"
 cp "$here/locks/conan-$arch.lock" "$client/conan.lock"
+# Conan 2.35.0 _process_locked_node only handles PREV already in cache;
+# it does not implement downloading a missing locked PREV. Acquire the
+# exact five references explicitly before graph resolution. No latest.
+python - "$here" "$arch" <<'PY' > "$out/locked-downloads.txt"
+import sys
+sys.path.insert(0, sys.argv[1])
+from audit_graph import expected
+for (context, recipe), (pid, prev) in sorted(expected(sys.argv[2]).items()):
+    if prev:
+        print(f"{recipe}:{pid}#{prev}")
+PY
+test "$(wc -l < "$out/locked-downloads.txt")" -eq 5
+while IFS= read -r pkg; do
+  conan download "$pkg" -r conancenter
+done < "$out/locked-downloads.txt"
 # CMake provider invokes Conan. Inject strict lock + binary revisions in a
 # wrapper. Do not allow --update, --lockfile-partial or alternative lockfiles.
 mkdir "$out/wrapper"
@@ -121,7 +136,7 @@ cp LICENSE "$out/LICENSE"
 (cd "$out"; sha256sum "$name" > SHA256SUMS)
 "$out/venv/bin/python" "$here/audit_graph.py" "$arch" identity "$out/build-identity.json" \
  "$out/python-wheels.lock" "$out/dpkg-versions.tsv" "$out/tool-binaries.sha256" "$out/runner-image.txt" \
- "$out/resolved-refs.json" "$out/resolved-conan.lock" "$provider"
+ "$out/selected-environment.json" "$out/resolved-refs.json" "$out/resolved-conan.lock" "$provider"
 # Historical byte equality is a separate observation, not the success
 # criterion for a new build, and never authorizes replacing published assets.
 if python3 "$root/build/component_registry.py" verify-file hytr-client "$arch" "$out/$name"; then

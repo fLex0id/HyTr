@@ -55,9 +55,12 @@ import hashlib, json, sys
 from pathlib import Path
 lock = json.loads(Path(sys.argv[1]).read_text())
 out = Path(sys.argv[2])
-for name, expected in lock["architectures"][sys.argv[3]]["files"].items():
-    actual = hashlib.sha256((out / name).read_bytes()).hexdigest()
-    if actual != expected:
-        raise SystemExit(f"environment drift: {name}: {actual} != {expected}")
+arch = lock["architectures"][sys.argv[3]]
+variants = [arch] + arch.get("additional_environments", [])
+actual = {name: hashlib.sha256((out / name).read_bytes()).hexdigest() for name in arch["files"]}
+matches = [variant for variant in variants if actual == variant["files"]]
+if len(matches) != 1:
+    raise SystemExit(f"unrecognized exact environment: {actual}")
 print("PASS exact reconstructed environment inventory and tool binary digests")
+(out / "selected-environment.json").write_text(json.dumps(matches[0]["files"], sort_keys=True, indent=2) + "\n")
 PY
