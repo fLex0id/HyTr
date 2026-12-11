@@ -114,3 +114,7 @@ Exact source 6f29d9d focused 48887905593 full PASS; 48887905644 Direct failed af
 ## 15. Current corrective source and CI
 
 fc4897ba45ffd91e364c35aeab789cf4e589294a, main 48889461456, focused 48889461542. Earlier 48887905644 Direct failed after ancestor hardening; Link preserved, not accepted. Review exact new file stat logs, fix actual predicate if failure recurs. New focused initial stages passed; no final SHA or D2 PASS yet. No D3/E runtime before gate. Main/QA/B2/stable checked unchanged; direct clone still DNS unavailable. Physical acceptance F remains mandatory.
+
+## 16. Corrective focused CI passed
+
+fc4897ba45ffd91e364c35aeab789cf4e589294a, 48889461542 complete PASS, 21 kernel + 9 adapter, 11/51/66; installer 067ad02f09c7f769aed19c42e54d4870dfc7a4bef3af61b62832a3c98b3c82d4, unchanged lock. Transcript artifact 16575861772. Main 48889461456 remains pending behind previous Link 150346938355; review both exact logs, especially second unsafe-file predicate. D2 OPEN; no D3/E runtime until gate. No production changes.
