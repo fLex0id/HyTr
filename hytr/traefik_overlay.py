@@ -10,7 +10,6 @@ def apply(s, singbox):
         raise RuntimeError("legacy sing-box compatibility branch conflicts with approved version")
     amd64 = singbox["assets"]["linux-x86_64"]["sha256"]
     arm64 = singbox["assets"]["linux-aarch64"]["sha256"]
-    rep('SB_PINNED=v1.14.6', 'SB_PINNED=v'+version)
     rep('  case $v:$a in\n    1.14.6:amd64)',
         f'''  case $v:$a in
     {version}:amd64) digest={amd64} ;;

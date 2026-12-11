@@ -5,6 +5,7 @@ import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
 from traefik_overlay import apply as apply_traefik_overlay
 from python_payload import assemble as assemble_python
+from shell_payload import assemble_core
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"build"))
 from component_registry import load, legacy_bindings, resolve
@@ -29,12 +30,20 @@ def main():
     _, _, after = body.partition(end)
     marker = start + "# canonical HYTR Python payload" + end
     s = before + marker + after
+    # C3: retain the inherited server/gateway shell assembly temporarily,
+    # but the UI/core are now sourced directly from canonical modules.
+    ui_start = "# shellcheck shell=bash\n# ── Единый интерфейс:"
+    server_start = "# shellcheck shell=bash\n# ── Роль «сервер»:"
+    if s.count(ui_start)!=1 or s.count(server_start)!=1:
+        raise RuntimeError("Inherited UI/core boundary changed")
+    prefix, _, body = s.partition(ui_start)
+    _, sep, suffix = body.partition(server_start)
+    if not sep:
+        raise RuntimeError("Inherited UI/core order changed")
+    core_marker = "# canonical HYTR UI and core\n"
+    s = prefix + core_marker + sep + suffix
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
-    rep("TT_PINNED=v1.3.1", "TT_PINNED="+components["trusttunnel-server"]["tag"])
-    rep("TTC_PINNED=v1.3.0", "TTC_PINNED="+components["trusttunnel-client"]["tag"])
     rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
-    rep('TT_REPO=fLex0id/trusttunnel-gateway\n', '')
-    rep('# Общий для tt-endpoint.sh (ttctl) и tt-gateway.sh (ttgwctl).\n', '')
     rep('# наследие 3.0.0–3.0.1: ключ IPV6 включался автоматически',
         '# Перенос сохранённого параметра IPV6 в IPV6_EGRESS.')
     # HYTR has a standalone, ownership-aware uninstaller.
@@ -105,35 +114,6 @@ User=ttclient''')
     rep('https://github.com/$TT_REPO/releases/download/hytr-v$ver/hytr.sh.sha256','https://github.com/$HYTR_RELEASE_REPO/releases/download/v$ver/hytr.sh.sha256')
     rep('https://github.com/$TT_REPO/releases/download/hytr-v$ver/hytr.sh','https://github.com/$HYTR_RELEASE_REPO/releases/download/v$ver/hytr.sh')
     # Fresh-install rollback: do not restart units that were absent before application.
-    rep('  local -a changed=() acts=()', '  local -a changed=() acts=()\n  local -A old_active=() old_enabled=() old_load=()')
-    rep('  for line in "${changed[@]}"; do\n    IFS=\'|\' read -r f dst mode own act <<<"$line"\n    done_count=', '''  local action u
-  for action in "${acts[@]}"; do
-    case $action in restart:*|reload:*) u=${action#*:};; nginx) u=nginx;; *) continue;; esac
-    old_active[$u]=$(systemctl is-active "$u" 2>/dev/null || true)
-    old_enabled[$u]=$(systemctl is-enabled "$u" 2>/dev/null || true)
-    old_load[$u]=$(systemctl show "$u" -p LoadState --value 2>/dev/null || true)
-  done
-  for line in "${changed[@]}"; do
-    IFS='|' read -r f dst mode own act <<<"$line"
-    done_count=''')
-    rep('  if (( rc )); then\n    for ((i = done_count;', '''  if (( rc )); then
-    if (( activated )); then
-      journalctl -u trusttunnel-client -u sing-box -u trusttunnel -n 40 --no-pager >>"$LOG" 2>&1 || true
-      for u in "${!old_load[@]}"; do
-        if [[ ${old_load[$u]} == not-found || -z ${old_load[$u]} ]]; then
-          systemctl stop "$u" >>"$LOG" 2>&1 || true
-          systemctl disable "$u" >>"$LOG" 2>&1 || true
-        fi
-      done
-    fi
-    for ((i = done_count;''')
-    rep('      apply_actions "${acts[@]}" >>"$LOG" 2>&1 || rollback_rc=1', '''      systemctl daemon-reload >>"$LOG" 2>&1 || rollback_rc=1
-      for u in "${!old_load[@]}"; do
-        [[ ${old_load[$u]} != not-found && -n ${old_load[$u]} ]] || continue
-        if [[ ${old_enabled[$u]} == disabled ]]; then systemctl disable "$u" >>"$LOG" 2>&1 || rollback_rc=1; fi
-        if [[ ${old_active[$u]} == active ]]; then systemctl restart "$u" >>"$LOG" 2>&1 || rollback_rc=1
-        else systemctl stop "$u" >>"$LOG" 2>&1 || rollback_rc=1; fi
-      done''')
     rep('  err "Нет выхода через TrustTunnel"; return 1','  journalctl -u trusttunnel-client -u sing-box -n 40 --no-pager >>"$LOG" 2>&1 || true\n  err "Нет выхода через TrustTunnel"; return 1')
 
     # A pinned upstream client is used only in link mode. A source build with
@@ -213,7 +193,6 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
         '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
     rep('  server: add NAME | del NAME | users | key NAME | link NAME',
         '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
-    rep('# Настройки tt. Меняйте командами hytr', '# Настройки HYTR. Меняйте командами hytr')
     # Use the exact binaries from successful A/B run 48814425442.
     hy_hashes={a: resolve(lock, "hysteria2", a)[1]["sha256"] for a in ("amd64","arm64")}
     rep("HYTR_RELEASE_REPO=fLex0id/hytr", "HYTR_RELEASE_REPO=fLex0id/hytr\nHYTR_HY_HASH_AMD64="+hy_hashes.get("amd64","")+"\nHYTR_HY_HASH_ARM64="+hy_hashes.get("arm64",""))
@@ -232,6 +211,7 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     # Canonical Python fragments share the original namespace and definition order.
     # The single emitted heredoc is byte-for-byte compatible with the legacy runtime.
     rep(marker, start + assemble_python(ROOT) + "HYTR_PY_EOF\n")
+    rep(core_marker, assemble_core(ROOT, components))
     # These literals occur in inherited prompts, paths and version guards.
     # Replacing the complete approved versions preserves the old bytes for 0.3.6.
     s=s.replace("1.3.0-r2", components["hytr-client"]["version"])

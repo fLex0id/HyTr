@@ -18,10 +18,6 @@ def apply(s):
     # Keep public function names used by existing regression fixtures.
     s,n=re.subn(r"(?ms)^hy_welcome\(\) \{\n.*?^\}", "hy_welcome() { hytr_welcome \"$@\"; }", s)
     assert n==1
-    rep('section() { printf', 'hytr_original_section() { printf')
-    rep('run() {\n  local msg=', 'hytr_original_run() {\n  local msg=')
-    rep('die()  { printf', 'hytr_original_die()  { printf')
-    rep('pkg_install() {\n  case $PM', 'hytr_original_pkg_install() {\n  case $PM')
     rep('      choose r "Роль VPS" server "server|TrustTunnel сервер за рубежом|устанавливается первым" "gateway|Hysteria2 шлюз|устанавливается вторым" "exit|Выход|"',
         '      choose r "Роль этого VPS" server "server|VPS-2 — зарубежный сервер TrustTunnel|первый этап Direct TrustTunnel" "gateway|VPS-1 — шлюз Hysteria2|после получения ключа с VPS-2" "exit|Выход|"')
     rep('    install) if [[ $(role) == server ]]; then srv_install; else gw_install; fi ;;',
@@ -32,7 +28,6 @@ def apply(s):
     rep('    hy_welcome\n    pkg_install python3 ca-certificates', '    hy_welcome "$r"\n    pkg_install python3 ca-certificates')
     rep('    hytr_link_pkgs && hytr_link_apply || die "Link setup failed; retry install or use transport repair"',
         '    section "Проверка межсерверного транспорта"\n    if [[ ${HYTR_LINK_PREPARED:-0} != 1 ]] || ! hytr_link_check; then\n      hytr_link_pkgs && hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"\n    fi\n    ok "Межсерверные службы готовы"')
-    rep('  UI_STEP=$((UI_STEP + 1))\n  printf', '  UI_STEP=$((UI_STEP + 1))\n  hytr_event INFO "Шаг $UI_STEP/$UI_STEPS: $*"\n  printf')
     rep('    yesno "Вернуться к выбору сертификата?" y || die', '    hytr_event ERROR "TLS Hysteria2: источник не прошёл проверку"\n    yesno "Вернуться к выбору сертификата?" y || die')
     # Only the server certificate paths are extended. Application ingress and
     # every transport, firewall guard, endpoint pin, and client binary stay intact.
@@ -117,6 +112,5 @@ def apply(s):
     s=s.replace('TrustTunnel — private overlay','TrustTunnel — приватный канал')
     rep('  # Повторный install сохраняет ранее выбранные настройки.', '  ok "sing-box: $(sb_version)"\n  if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR 1.3.0-r2"; else ok "TrustTunnelClient: штатный компонент"; fi\n  # Повторный install сохраняет ранее выбранные настройки.')
     rep("      IFS= read -r -s -n 65536 -p \"$(ui_prompt 'Ключ подключения TrustTunnel')\" key || return 1\n      echo", "      hytr_read_masked key \"$(ui_prompt 'Ключ подключения TrustTunnel')\" 65536 || return 1")
-    rep("    IFS= read -r -s -p \"$(ui_prompt \"$_uq\")\" _ua || die \"Ввод прерван\"\n    echo", "    hytr_read_masked _ua \"$(ui_prompt \"$_uq\")\" 65536 || die \"Ввод прерван\"")
     rep("ask_secret pass \"Пароль TrustTunnel (не отображается)\"", "ask_secret pass \"Пароль TrustTunnel (маскируется)\"")
     return s
