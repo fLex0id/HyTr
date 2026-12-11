@@ -45,6 +45,7 @@ def main():
         + "EMBEDDED_LOCK_SHA256 = " + repr(hashlib.sha256(lock_bytes).hexdigest()) + "\n"
         + "EMBEDDED_GPG_KEY = " + repr(base64.b64encode(
             (ROOT / "src/keys/adguard-trusttunnel.asc").read_bytes()).decode("ascii")) + "\n\n"
+        + read("hytr/component_transaction.py") + "\n\n"
         + read("hytr/component_runtime.py")
     )
     compile(component_code, "hytr-components.py", "exec")

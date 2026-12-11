@@ -21,6 +21,7 @@ jobs:
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
           python3 -m unittest discover -s hytr -p 'test_link.py' -v
           python3 -m unittest discover -s tests -p test_component_runtime.py -v
+          python3 -m unittest discover -s tests -p test_component_transaction.py -v
           bash hytr/check_regressions.sh
           bash hytr/check_install_ui.sh
           python3 hytr/check_masked.py

@@ -1,0 +1,233 @@
+"""D2a: real Linux filesystem and process interruption; service backend is a fixture."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import tempfile
+import types
+import unittest
+
+from test_component_runtime import payload
+
+
+class FixtureServices:
+    def __init__(self, active=True):
+        self.states = {"a.service": {"active": active, "enabled": True},
+                       "b.service": {"active": active, "enabled": False}}
+        self.activations = []
+        self.restorations = []
+        self.fail_restore = False
+
+    def capture(self, units):
+        return {unit: dict(self.states[unit]) for unit in units}
+
+    def activate(self, changed, saved):
+        self.activations.extend(unit for unit in changed if saved[unit]["active"])
+
+    def restore(self, changed, saved):
+        if self.fail_restore:
+            raise RuntimeError("fixture restore failure")
+        self.restorations.extend(unit for unit in changed if saved[unit]["active"])
+        self.states = {unit: dict(state) for unit, state in saved.items()}
+
+
+class DurableTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = types.ModuleType("hytr_transaction_test")
+        cls.m.__file__ = __file__
+        exec(compile(payload(), __file__, "exec"), cls.m.__dict__)
+
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        self.live = self.root / "live"
+        self.live.mkdir()
+        self.stage = self.root / "stage"
+        self.stage.mkdir(mode=0o700)
+        self.journal = self.root / "journal"
+        self.a, self.b = self.live / "a", self.live / "b"
+        self.a.write_bytes(b"old-a")
+        self.a.chmod(0o750)
+        self.secret = self.live / "untouched"
+        self.secret.write_bytes(b"synthetic-keys-users-certs-pairing")
+        self.secret.chmod(0o600)
+        self.service = FixtureServices()
+        self.health = lambda: True
+        self.manifest = {
+            "a": (self.a, 0o755, os.geteuid(), os.getegid(), "a.service"),
+            "b": (self.b, 0o755, os.geteuid(), os.getegid(), "b.service"),
+        }
+
+    def transaction(self, fault=None):
+        return self.m.DurableComponentTransaction(
+            self.journal, self.manifest, ("a.service", "b.service"), self.service,
+            self.health, "fixture", "a" * 64, root=self.root, owner=os.geteuid(), fault=fault)
+
+    def prepared(self, name, data):
+        path = self.stage / name
+        path.write_bytes(data)
+        path.chmod(0o755)
+        return path, hashlib.sha256(data).hexdigest()
+
+    def replacements(self):
+        return {"a": self.prepared("a", b"new-a"), "b": self.prepared("b", b"new-b")}
+
+    def index(self):
+        return json.loads((self.journal / "index.json").read_text())
+
+    def assert_old(self):
+        self.assertEqual(self.a.read_bytes(), b"old-a")
+        self.assertEqual(self.a.stat().st_mode & 0o777, 0o750)
+        self.assertFalse(self.b.exists())
+        self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+
+    def test_prepare_digest_failure_writes_nothing(self):
+        replacements = self.replacements()
+        path, _ = replacements["b"]
+        replacements["b"] = (path, "0" * 64)
+        with self.assertRaises(self.m.ComponentTransactionError):
+            self.transaction().execute(replacements)
+        self.assert_old()
+        self.assertFalse(self.journal.exists())
+        self.assertEqual(self.service.activations, [])
+
+    def test_success_and_noop_preserve_lifecycle(self):
+        replacements = self.replacements()
+        self.assertTrue(self.transaction().execute(replacements))
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertEqual(self.b.read_bytes(), b"new-b")
+        first = self.index()
+        self.assertIsNone(first["pending"])
+        self.assertIsNotNone(first["accepted"])
+        before = (self.journal / "index.json").stat().st_mtime_ns
+        self.assertFalse(self.transaction().execute(replacements))
+        self.assertEqual(self.index(), first)
+        self.assertEqual((self.journal / "index.json").stat().st_mtime_ns, before)
+        self.assertEqual(self.service.activations, ["a.service", "b.service"])
+        self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+
+    def test_mid_commit_failure_restores_all(self):
+        def fault(phase, key=None):
+            if (phase, key) == ("after-replace", "a"):
+                raise RuntimeError("fixture rename interruption")
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "previous state restored"):
+            self.transaction(fault).execute(self.replacements())
+        self.assert_old()
+        self.assertIsNone(self.index()["pending"])
+
+    def test_health_failure_restores_metadata_and_services(self):
+        calls = iter((True, False, True))
+        self.health = lambda: next(calls)
+        os.setxattr(self.a, "user.hytr-fixture", b"old-label")
+        original = self.a.stat().st_mtime_ns
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "previous state restored"):
+            self.transaction().execute(self.replacements())
+        self.assert_old()
+        self.assertEqual(os.getxattr(self.a, "user.hytr-fixture"), b"old-label")
+        self.assertEqual(self.a.stat().st_mtime_ns, original)
+        self.assertEqual(self.service.restorations, ["a.service", "b.service"])
+
+    def test_rollback_failure_retains_pending_and_blocks(self):
+        def fault(phase, key=None):
+            if phase == "after-replace":
+                raise RuntimeError("fixture interruption")
+        self.service.fail_restore = True
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "pending journal retained"):
+            self.transaction(fault).execute(self.replacements())
+        generation = self.index()["pending"]
+        self.assertIsNotNone(generation)
+        with self.assertRaises(RuntimeError):
+            self.transaction().execute(self.replacements())
+        self.assertEqual(self.index()["pending"], generation)
+        self.service.fail_restore = False
+        self.assertTrue(self.transaction().recover())
+        self.assert_old()
+        self.assertIsNone(self.index()["pending"])
+
+    def test_stopped_role_does_not_start_services(self):
+        self.service = FixtureServices(active=False)
+        old = self.service.capture(("a.service", "b.service"))
+        self.health = lambda: self.fail("inactive role must not run active health")
+        self.assertTrue(self.transaction().execute(self.replacements()))
+        self.assertEqual(self.service.capture(("a.service", "b.service")), old)
+        self.assertEqual(self.service.activations, [])
+
+    def test_partial_role_fails_before_mutation(self):
+        self.service.states["b.service"]["active"] = False
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "partial role"):
+            self.transaction().execute(self.replacements())
+        self.assertFalse(self.journal.exists())
+        self.assert_old()
+
+    def test_symlink_live_path_refused(self):
+        self.a.unlink()
+        self.a.symlink_to(self.secret)
+        with self.assertRaises((OSError, self.m.ComponentTransactionError)):
+            self.transaction().execute(self.replacements())
+        self.assertTrue(self.a.is_symlink())
+        self.assertFalse(self.journal.exists())
+        self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+
+    def kill_child(self, phase, key=None):
+        replacements = self.replacements()
+        def fault(actual, item=None):
+            if (actual, item) == (phase, key):
+                os.kill(os.getpid(), signal.SIGKILL)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                self.transaction(fault).execute(replacements)
+            finally:
+                os._exit(10)
+        _, status = os.waitpid(pid, 0)
+        self.assertTrue(os.WIFSIGNALED(status))
+        self.assertEqual(os.WTERMSIG(status), signal.SIGKILL)
+        self.assertIsNotNone(self.index()["pending"])
+
+    def test_sigkill_after_durable_prepare(self):
+        self.kill_child("prepared")
+        self.assert_old()
+        self.assertTrue(self.transaction().recover())
+        self.assert_old()
+        self.assertFalse(self.transaction().recover())
+
+    def test_sigkill_mid_commit(self):
+        self.kill_child("after-replace", "a")
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertTrue(self.transaction().recover())
+        self.assert_old()
+        self.assertIsNone(self.index()["pending"])
+
+    def test_corrupt_snapshot_blocks_before_restore(self):
+        self.kill_child("after-replace", "a")
+        generation = self.index()["pending"]
+        snapshot = self.journal / generation / "old-a"
+        snapshot.write_bytes(b"tamper")
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "snapshot checksum mismatch"):
+            self.transaction().recover()
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertEqual(self.index()["pending"], generation)
+
+    def test_untrusted_journal_key_rejected(self):
+        self.kill_child("after-replace", "a")
+        generation = self.index()["pending"]
+        manifest = self.journal / generation / "manifest.json"
+        value = json.loads(manifest.read_text())
+        value["entries"][0]["key"] = "../untouched"
+        manifest.write_text(json.dumps(value))
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "untrusted journal destination"):
+            self.transaction().recover()
+        self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+        self.assertEqual(self.index()["pending"], generation)
+
+    def test_accepted_snapshot_is_not_implicit_rollback(self):
+        self.assertTrue(self.transaction().execute(self.replacements()))
+        self.assertFalse(self.transaction().recover())
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+
+
+if __name__ == "__main__":
+    unittest.main()
