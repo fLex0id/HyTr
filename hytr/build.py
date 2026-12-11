@@ -5,7 +5,7 @@ import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
 from traefik_overlay import apply as apply_traefik_overlay
 from python_payload import assemble as assemble_python
-from shell_payload import assemble_core
+from shell_payload import assemble_core, assemble_gateway
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"build"))
 from component_registry import load, legacy_bindings, resolve
@@ -52,6 +52,16 @@ def main():
         raise RuntimeError("Inherited server/gateway order changed")
     server_marker = "# canonical HYTR server role\n"
     s = prefix + server_marker + sep + suffix
+    # C5: canonical inherited gateway helpers and approved sing-box tokens.
+    main_start = "# shellcheck shell=bash\n# Separate edition entry point."
+    if s.count(gateway_start)!=1 or s.count(main_start)!=1:
+        raise RuntimeError("Inherited gateway/orchestration boundary changed")
+    prefix, _, body = s.partition(gateway_start)
+    _, sep, suffix = body.partition(main_start)
+    if not sep:
+        raise RuntimeError("Inherited gateway/orchestration order changed")
+    gateway_marker = "# canonical HYTR gateway helpers\n"
+    s = prefix + gateway_marker + sep + suffix
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
     rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
     # Scope the sing-box policy positively: kernel sockets can lack a skuid,
@@ -59,12 +69,6 @@ def main():
     # Preserve every existing sing-box accept/reject rule in the dedicated chain.
     rep("    meta skuid != $uid return\n    ct state established,related accept", "    meta skuid $uid jump singbox_output\n  }\n  chain singbox_output {\n    ct state established,related accept")
     # Keep the application layer, including the complete TrustTunnel server.
-    rep('  a+="meta skuid ttclient ip daddr . tcp dport { $endpoints } accept"', '  a+="meta skuid ttclient ${link_oif}ip daddr . tcp dport { $endpoints } accept"')
-    rep('  a+="meta skuid ttclient ip daddr . udp dport { $endpoints } accept"', '  a+="meta skuid ttclient ${link_oif}ip daddr . udp dport { $endpoints } accept"')
-    rep('  local data kind addr port endpoints=\'\' dns=\'\' a=\'\'', '''  local data kind addr port endpoints='' dns='' a='' link_oif=''
-  conf_load
-  if hytr_is_link; then link_oif='oifname "wg-hytr" '; fi''')
-    rep('  if [[ -n $dns ]]; then\n    a+="meta skuid ttclient', '  if [[ -n $dns ]] && ! hytr_is_link; then\n    a+="meta skuid ttclient')
     rep('p=${TT_PORT:-443}', 'p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
     rep('address=; p=443; continue;', 'address=; p=$(cf LINK_TT_PORT 443); continue;')
     rep('address=; user=; pass=; proto=; p=443', 'address=; user=; pass=; proto=; p=$(cf LINK_TT_PORT 443)')
@@ -118,15 +122,6 @@ User=ttclient''')
   local d=$1 client_bin
   client_bin=$(hytr_client_path) || return 1''')
     rep('ExecStart=$TTC_DIR/trusttunnel_client --config $TTC_DIR/trusttunnel_client.toml', 'ExecStart=$client_bin --config $TTC_DIR/trusttunnel_client.toml')
-    rep('gw_update_client() {\n  local cur want bk', '''gw_update_client() {
-  if hytr_is_link; then
-    section "Клиент TrustTunnel" "HYTR: проверенная сборка с привязкой SOCKS к wg-hytr"
-    if [[ -n ${1:-} && $1 != 1.3.0-r2 ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
-    hytr_client_prepare && gw_apply || return 1
-    ok "Клиент HYTR 1.3.0-r2 проверен"
-    return 0
-  fi
-  local cur want bk''')
     # The server hook runs before its listening TCP socket is created.
     rep('mi 23 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 0 "Выход"')
     rep('23) hytr_transport_menu ;;', '23) hytr_transport_menu ;; 24) hytr_network_menu ;;')
@@ -164,7 +159,7 @@ User=ttclient''')
     rep("           udp auto|tunnel|block | disable | enable | renew", "           udp auto|tunnel|block | disable | enable | renew\n           ingress [status|ipv4|ipv6|dual] [IPv6]\n           show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]")
     rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
     rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
-    s=apply_traefik_overlay(s, components["sing-box"])
+    s=apply_traefik_overlay(s)
     rep('    settings) need_role server; srv_settings_menu ;;',
         '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
     rep('  server: add NAME | del NAME | users | key NAME | link NAME',
@@ -187,6 +182,7 @@ User=ttclient''')
     rep(marker, start + assemble_python(ROOT) + "HYTR_PY_EOF\n")
     rep(core_marker, assemble_core(ROOT, components))
     rep(server_marker, (ROOT/"src/hytr/sh/server.sh").read_text(encoding="utf-8"))
+    rep(gateway_marker, assemble_gateway(ROOT, components["sing-box"]))
     # These literals occur in inherited prompts, paths and version guards.
     # Replacing the complete approved versions preserves the old bytes for 0.3.6.
     s=s.replace("1.3.0-r2", components["hytr-client"]["version"])

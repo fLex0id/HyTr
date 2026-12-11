@@ -1,0 +1,453 @@
+onoff() { [[ ${1:-0} == 1 ]] && echo "да" || echo "нет"; }
+
+ep_host() { py ep host 2>/dev/null || echo "?"; }
+
+ep_info() { py ep info 2>/dev/null || echo "?"; }
+
+doh_name() {
+  case ${1:-cloudflare} in
+    cloudflare) echo "Cloudflare" ;; quad9) echo "Quad9" ;; google) echo "Google" ;; opendns) echo "OpenDNS" ;;
+    custom) [[ ${2:-} == https://dns.nextdns.io/* ]] && echo "NextDNS" || echo "${2:-свой}" ;; *) echo "$1" ;;
+  esac
+}
+
+ru_dns_name() {
+  case ${1:-yandex} in
+    yandex) echo "Яндекс" ;; yandex-doh) echo "Яндекс DoH" ;; system) echo "DNS хостера" ;;
+    cloudflare-doh) echo "Cloudflare DoH" ;; quad9-doh) echo "Quad9 DoH" ;; google-doh) echo "Google DoH" ;;
+    opendns-doh) echo "OpenDNS DoH" ;; custom) echo "${2:-свой}" ;; *) echo "$1" ;;
+  esac
+}
+
+dns_explain_tunnel() {
+  section "DNS для зарубежных и заблокированных сайтов" \
+    "DNS-over-HTTPS (DoH, обычно TCP/443): используется sing-box для DNS-запросов, направленных через зарубежный выход." \
+    "Запросы идут через TrustTunnel. Не изменяет системный DNS VPS и DNS в нативных ссылках tt://."
+}
+
+dns_explain_ru() {
+  section "DNS для российских сайтов" \
+    "Только для доменов из российских списков (банки, Госуслуги, маркетплейсы…)." \
+    "Запросы идут напрямую с этого сервера, чтобы сайты отдавали российские адреса и открывались быстро." \
+    "Протокол: DoH (HTTPS), UDP/53 либо системный DNS — в зависимости от выбора."
+}
+
+pick_doh() { # → DOH DOH_URL
+  local k='' def=${DOH:-cloudflare} url
+  [[ $def == custom && ${DOH_URL:-} == https://dns.nextdns.io/* ]] && def=nextdns
+  choose k "" "$def" \
+    "cloudflare|Cloudflare|1.1.1.1 · DoH" \
+    "quad9|Quad9|9.9.9.9 · DoH, фильтрация вредоносных доменов" \
+    "google|Google|8.8.8.8 · DoH" \
+    "opendns|OpenDNS|208.67.222.222 · DoH (Cisco)" \
+    "nextdns|NextDNS|DoH, ваш профиль с фильтрами" \
+    "custom|Свой DoH|https://…"
+  case $k in
+    nextdns) url=; [[ ${DOH_URL:-} == https://dns.nextdns.io/* ]] && url=$DOH_URL; DOH_URL=
+             note "Адрес профиля — в настройках NextDNS (my.nextdns.io), вида https://dns.nextdns.io/abc123"
+             ask DOH_URL "Адрес профиля NextDNS" "$url" '^https://dns\.nextdns\.io/[A-Za-z0-9]+$' "Нужен адрес вида https://dns.nextdns.io/abc123"
+             DOH=custom ;;
+    custom) url=${DOH_URL:-}; DOH_URL=; ask DOH_URL "Адрес DoH" "$url" "$RE_DOH_URL" "Нужен адрес вида https://dns.example/dns-query"; DOH=custom ;;
+    *) DOH=$k; DOH_URL= ;;
+  esac
+}
+
+v_ru_custom() { [[ $1 =~ $RE_IPV4 || $1 =~ $RE_DOH_URL ]]; }
+
+pick_ru_dns() { # → RU_DNS RU_DNS_CUSTOM
+  local k='' c
+  choose k "" "${RU_DNS:-yandex}" \
+    "yandex|Яндекс|77.88.8.8 · UDP/53, без шифрования" \
+    "yandex-doh|Яндекс DoH|российский, шифрованный" \
+    "system|DNS хостера|настройки этого сервера" \
+    "cloudflare-doh|Cloudflare DoH|1.1.1.1 · зарубежный, шифрованный" \
+    "quad9-doh|Quad9 DoH|9.9.9.9 · зарубежный, шифрованный" \
+    "google-doh|Google DoH|8.8.8.8 · зарубежный, шифрованный" \
+    "opendns-doh|OpenDNS DoH|208.67.222.222 · зарубежный, шифрованный" \
+    "custom|Свой|IPv4 или https://…"
+  RU_DNS=$k; RU_DNS_CUSTOM=
+  if [[ $k == custom ]]; then c=$(cf RU_DNS_CUSTOM); ask RU_DNS_CUSTOM "IPv4 или адрес DoH" "$c" "" "Нужен IPv4-адрес или https://…" v_ru_custom; fi
+}
+
+gw_exit_ip() { curl -q -fsS --noproxy '' -m 15 -x "socks5h://127.0.0.1:$TEST_PORT" https://api.ipify.org 2>/dev/null; }
+
+gw_apply() {
+  local s m rc=0
+  [[ $(cf RU_DIRECT 0) == 1 ]] || true
+  s=$(mktemp -d) || return 1
+  m=$(gw_stage "$s") || { rm -rf "${s:?}"; return 1; }
+  apply_manifest "$s" "$m" gw_reconcile || rc=1
+  rm -rf "${s:?}"
+  (( rc == 0 )) || return "$rc"
+  if [[ $(cf RU_DIRECT 0) == 1 ]]; then systemctl enable --now tt-ru.timer >>"$LOG" 2>&1 || warn "Не удалось запустить таймер списков"; else systemctl disable --now tt-ru.timer >>"$LOG" 2>&1 || warn "Не удалось остановить таймер списков"; fi
+  return "$rc"
+}
+
+gw_set() { settings_transaction gw_apply "$@"; }
+
+gw_guard() {
+  local data kind addr port endpoints='' dns='' a='' link_oif=''
+  conf_load
+  if hytr_is_link; then link_oif='oifname "wg-hytr" '; fi
+  data=$(py guard-targets "$TTC_DIR/trusttunnel_client.toml") || return 1
+  while read -r kind addr port; do
+    [[ -n $kind ]] || continue
+    case $kind in
+      endpoint) endpoints+="${endpoints:+, }$addr . $port" ;;
+      dns) dns+="${dns:+, }$addr" ;;
+      *) return 1 ;;
+    esac
+  done <<<"$data"
+  if [[ -n $endpoints ]]; then
+    a+="meta skuid ttclient ${link_oif}ip daddr . tcp dport { $endpoints } accept"$'\n'
+    a+="meta skuid ttclient ${link_oif}ip daddr . udp dport { $endpoints } accept"$'\n'
+  else
+    warn "hytr guard: нет разрешённых адресов сервера"
+  fi
+  if [[ -n $dns ]] && ! hytr_is_link; then
+    a+="meta skuid ttclient ip daddr { $dns } udp dport 53 accept"$'\n'
+    a+="meta skuid ttclient ip daddr { $dns } tcp dport 53 accept"$'\n'
+  fi
+  nft -f - <<NFT
+table inet tt_guard
+delete table inet tt_guard
+table inet tt_guard {
+  chain output {
+    type filter hook output priority filter; policy accept;
+    meta skuid ttclient oifname "lo" ct state established,related accept
+    $a
+    meta skuid ttclient counter reject
+  }
+  chain input {
+    type filter hook input priority filter; policy accept;
+    iifname != "lo" tcp dport $SOCKS_PORT drop
+    iifname != "lo" udp dport $SOCKS_PORT drop
+  }
+}
+NFT
+}
+
+ru_count() { # kind, SRS file → number of validated entries
+  local decoded count
+  decoded=$(mktemp) || return 1
+  if ! timeout 60 "$SB_BIN" rule-set decompile --output "$decoded" "$2" >>"$LOG" 2>&1 ||
+     ! count=$(py rule-count "$1" "$decoded" 2>>"$LOG"); then
+    rm -f "$decoded"; return 1
+  fi
+  rm -f "$decoded"
+  [[ $count =~ ^[1-9][0-9]*$ ]] || return 1
+  printf '%s\n' "$count"
+}
+
+ru_fetch() { # url file kind — verify complete SRS, not just its header
+  local i count
+  for i in 1 2 3 4 5; do
+    if curl -q -fsSL --proto '=https' --proto-redir '=https' --noproxy '' --connect-timeout 20 -m 180 --max-filesize 67108864 -x "socks5h://127.0.0.1:$TEST_PORT" -o "$2" "$1" 2>>"$LOG" &&
+       count=$(ru_count "$3" "$2"); then
+      printf '%s\n' "$count"; return 0
+    fi
+    echo "$(date '+%F %T') список: попытка $i не удалась ($1)" >>"$LOG"
+    (( i < 5 )) && sleep $((i * 3))
+  done
+  return 1
+}
+
+ru_active_dir() {
+  local gen
+  gen=$(cf RU_GENERATION)
+  if [[ -z $gen ]]; then printf '%s\n' "$RULES_DIR"
+  elif [[ $gen =~ ^gen-[0-9]{14}-[a-zA-Z0-9]{6}$ ]]; then printf '%s\n' "$RULES_DIR/$gen"
+  else return 1; fi
+}
+
+ru_gc() { # keep recent generations and every generation referenced by rollback/config
+  local dir rc active
+  active=$(ru_active_dir) || return 1
+  while IFS= read -r dir; do
+    [[ -n $dir && $dir != "$active" ]] || continue
+    grep -RFq -- "$dir/" "$BK_DIR" /etc/sing-box/config.json 2>/dev/null; rc=$?
+    if (( rc == 1 )); then rm -rf -- "$dir"; fi
+  done < <(find "$RULES_DIR" -mindepth 1 -maxdepth 1 -type d -name 'gen-*' | sort -r | tail -n +13)
+  return 0
+}
+
+ru_download() { # effective policy overrides (pairs), one immutable generation
+  local kind tag url dst new old stage sets gen active validation fail=0 batch_changed=0
+  RU_CHANGED=0
+  install -d -m 755 "$RULES_DIR" || return 1
+  py sets-init || return 1
+  sets=$(py sets "$@") || return 1
+  [[ -n $sets ]] || return 1
+  active=$(ru_active_dir) || return 1
+  stage=$(mktemp -d "$RULES_DIR/gen-$(date +%Y%m%d%H%M%S)-XXXXXX") || return 1
+  gen=${stage##*/}
+  printf '%s\n' "$sets" >"$stage/sources.conf" || { rm -rf "${stage:?}"; return 1; }
+  files_equal "$stage/sources.conf" "$active/sources.conf" || batch_changed=1
+  while read -r kind tag url; do
+    [[ $tag =~ ^[a-z0-9][a-z0-9-]{0,80}$ && $url == https://* ]] || { fail=1; break; }
+    dst=$active/$tag.srs
+    if ! new=$(ru_fetch "$url" "$stage/$tag.srs" "$kind"); then
+      warn "Не удалось скачать или проверить $tag (подробности: $LOG)"; fail=1; continue
+    fi
+    if ! files_equal "$stage/$tag.srs" "$dst"; then
+      batch_changed=1
+      if [[ -f $dst ]] && old=$(ru_count "$kind" "$dst"); then
+        if (( new * 2 < old )); then
+          warn "Список $tag уменьшился больше чем вдвое ($old → $new записей)"; fail=1; continue
+        fi
+      fi
+    fi
+    note "  ↓ $tag ($new записей, проверен)"
+  done <<<"$sets"
+  if (( fail )); then
+    rm -rf "${stage:?}"; warn "Пакет отклонён, рабочее поколение не изменено"; return 1
+  fi
+  chmod 755 "$stage" && chmod 644 "$stage"/*.srs "$stage/sources.conf" || { rm -rf "${stage:?}"; return 1; }
+  validation=$(mktemp -d) || { rm -rf "${stage:?}"; return 1; }
+  if ! TT_SB_VERSION="$(sb_version)" py render singbox "$validation" RU_GENERATION "$gen" RU_DIRECT 1 "$@" ||
+     ! "$SB_BIN" check -c "$validation/config.json" >>"$LOG" 2>&1; then
+    rm -rf "${stage:?}" "${validation:?}"; warn "Новый набор не прошёл sing-box check"; return 1
+  fi
+  rm -rf "${validation:?}"
+  if (( ! batch_changed )); then
+    rm -rf "${stage:?}"
+    # Keep reconciliation/health checks; apply_manifest skips identical files.
+    if (( $# )); then gw_set "$@" || return 1; else gw_apply || return 1; fi
+    date -Is >"$STATE/ru-last-check" || warn "Не удалось сохранить время проверки списков"
+    return 0
+  fi
+  command -v restorecon >/dev/null 2>&1 && restorecon -R "$stage" 2>/dev/null || true
+  # Only the config points to the new generation; the running instance sees no mixed batch.
+  if gw_set RU_GENERATION "$gen" "$@"; then
+    RU_CHANGED=1
+    date -Is >"$STATE/ru-last-check" || warn "Не удалось сохранить время проверки списков"
+    ru_gc
+    return 0
+  fi
+  warn "Поколение не активировано; сохранено для диагностики: $stage"
+  return 1
+}
+
+ru_update() {
+  [[ $(cf RU_DIRECT 0) == 1 ]] || { note "Режим «российские сайты напрямую» выключен — обновлять нечего"; return 0; }
+  ru_download || { warn "Обновление списков не выполнено"; return 1; }
+  if (( RU_CHANGED )); then ok "Новое поколение списков проверено и применено"; else ok "Списки актуальны"; fi
+}
+
+ru_enable() {
+  systemctl is-active --quiet sing-box || die "sing-box не запущен: списки скачиваются через туннель"
+  note "Загружаю списки через туннель…"
+  ru_download RU_DIRECT 1 || die "Режим не включён — прежняя конфигурация сохранена"
+  ok "Российские сайты идут напрямую · DNS: $(ru_dns_name "$(cf RU_DNS yandex)" "$(cf RU_DNS_CUSTOM)") · списки обновляются раз в неделю"
+}
+
+ru_disable() { gw_set RU_DIRECT 0 && ok "Режим выключен: весь трафик идёт через TrustTunnel (списки и исключения сохранены)"; }
+
+norm_dom() { py domain-normalize "$1"; }
+
+ru_exc_change() {
+  local kind=$1 d=$2 bk
+  bk=$(mktemp -d) || return 1
+  snapshot_files "$bk" "$ETC" ru-direct.list ru-proxy.list || { rm -rf "${bk:?}"; return 1; }
+  if py domain-change "$kind" "$d" &&
+     { [[ $(cf RU_DIRECT 0) != 1 ]] || gw_apply >>"$LOG" 2>&1; }; then
+    rm -rf "${bk:?}"; return 0
+  fi
+  if restore_files "$bk" "$ETC" ru-direct.list ru-proxy.list &&
+     { [[ $(cf RU_DIRECT 0) != 1 ]] || gw_apply >>"$LOG" 2>&1; }; then
+    rm -rf "${bk:?}"; warn "Прежние исключения восстановлены"
+  else
+    warn "Откат исключений не подтверждён; копия: $bk"
+  fi
+  return 1
+}
+
+ru_exc_add() {
+  local kind=$1 d=${2:-}
+  [[ -n $d ]] || ask d "Домен (поддомены тоже)" "" "" ""
+  d=$(norm_dom "$d") || return 1
+  ru_exc_change "$kind" "$d" || return 1
+  ok "$d и поддомены: $([[ $kind == direct ]] && echo напрямую || echo 'через туннель')$([[ $(cf RU_DIRECT 0) == 1 ]] || echo ' (после включения режима РФ)')"
+}
+
+ru_exc_del() {
+  local d=${1:-}
+  [[ -n $d ]] || { ru_exc_list; echo; ask d "Какой домен убрать" "" "" ""; }
+  d=$(norm_dom "$d") || return 1
+  ru_exc_change del "$d" || return 1
+  ok "$d убран из исключений"
+}
+
+ru_exc_list() {
+  section "Исключения"
+  printf '  %sНапрямую (если нет более приоритетного защитного правила)%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_D ]]; then sed 's/^/    /' "$EXC_D"; else note "    —"; fi
+  printf '  %sВсегда через туннель%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_P ]]; then sed 's/^/    /' "$EXC_P"; else note "    —"; fi
+}
+
+ru_set_policy() {
+  local k=$1 v=$2
+  case $k in RU_SUFFIX|RU_GEOIP|RU_GUARD) ;; *) return 1;; esac
+  [[ $v == 0 || $v == 1 ]] || return 1
+  [[ $k == RU_GUARD && $v == 0 ]] && warn "Защитный набор выключается по явному запросу"
+  if [[ $(cf RU_DIRECT 0) != 1 ]]; then
+    conf_set "$k" "$v" || return 1
+  elif [[ $v == 1 && $k != RU_SUFFIX ]]; then
+    ru_download "$k" "$v" || die "Нужный список не скачался или не применился"
+  else
+    gw_set "$k" "$v" || die "Не удалось применить"
+  fi
+  ok "Готово"
+}
+
+ru_status() {
+  section "Российские сайты напрямую"; KV_W=23
+  if [[ $(cf RU_DIRECT 0) == 1 ]]; then kv "Режим" "${c_ok}●${c_0} включён"; else kv "Режим" "${c_dim}○${c_0} выключен — всё идёт через туннель"; fi
+  kv "DNS российских сайтов" "$(ru_dns_name "$(cf RU_DNS yandex)" "$(cf RU_DNS_CUSTOM)") · напрямую"
+  kv "Домены .ru .su .рф" "$(onoff "$(cf RU_SUFFIX 1)")"
+  kv "IP-адреса России" "$(onoff "$(cf RU_GEOIP 0)")"
+  kv "Защита заблокированных" "$(onoff "$(cf RU_GUARD 1)")"
+  local directory
+  directory=$(ru_active_dir) || return 1
+  if compgen -G "$directory/*.srs" >/dev/null; then
+    kv "Поколение" "${directory##*/}"
+    kv "Загружено SRS" "$(find "$directory" -maxdepth 1 -name '*.srs' | wc -l)"
+    kv "Поколение создано" "$(date -r "$directory" '+%d.%m %H:%M')"
+    local active
+    active=$(python3 -c 'import json,sys; print(", ".join(x["tag"] for x in json.load(open(sys.argv[1])).get("route",{}).get("rule_set",[])) or "нет")' "${SB_CONF_PATH:-/etc/sing-box/config.json}" 2>/dev/null) || active=недоступно
+    kv "Активные в конфиге" "$active"
+    kv "Последняя проверка" "$(cat "$STATE/ru-last-check" 2>/dev/null || echo неизвестно)"
+  fi
+  return 0
+}
+
+tunnel_alive() { # по IP, без DNS: любой HTTP-ответ — туннель работает
+  local u c
+  for u in https://1.1.1.1/cdn-cgi/trace https://9.9.9.9/; do
+    c=$(curl -q -s --noproxy '' -o /dev/null -w '%{http_code}' -m 12 -x "socks5h://127.0.0.1:$SOCKS_PORT" "$u" 2>/dev/null)
+    [[ -n $c && $c != 000 ]] && return 0
+  done
+  return 1
+}
+
+watchdog() { # раз в минуту по таймеру: туннель жив? нет — перезапуск клиента и уведомление
+  local st=$STATE/watchdog fails=0 since=0 now
+  now=$(date +%s)
+  [[ -r $st ]] && read -r fails since <"$st"
+  if tunnel_alive; then
+    if (( fails >= 3 )); then
+      tg_send "✅ Туннель снова работает (простой $(( (now - since) / 60 )) мин)"
+      echo "$(date '+%F %T') туннель восстановлен" >>"$LOG"
+    fi
+    echo "0 0" >"$st"; return 0
+  fi
+  fails=$((fails + 1)); (( since )) || since=$now
+  echo "$fails $since" >"$st"
+  echo "$(date '+%F %T') сторож: туннель не отвечает (попытка $fails)" >>"$LOG"
+  (( fails == 2 || fails % 10 == 0 )) && systemctl restart trusttunnel-client
+  (( fails == 3 )) && tg_send "⚠️ Туннель TrustTunnel не работает с $(date -d "@$since" '+%H:%M'). Перезапуск клиента не помог; устройства без интернета."
+  return 0
+}
+
+endpoint_rollback() {
+  local bk=$1
+  if restore_files "$bk" "$ETC" endpoint.json endpoint.ip && gw_apply >>"$LOG" 2>&1; then
+    rm -rf "${bk:?}"; warn "Прежний сервер и IP восстановлены"
+  else
+    warn "Откат не подтверждён; резервная копия: $bk"
+  fi
+  return 1
+}
+
+gw_repin() {
+  [[ $(cf PIN_MODE pin) == pin ]] || { warn "Закрепление IP выключено"; return 1; }
+  local bk; bk=$(mktemp -d) || return 1
+  snapshot_files "$bk" "$ETC" endpoint.json endpoint.ip || { rm -rf "${bk:?}"; return 1; }
+  if py ep pin >>"$LOG" 2>&1 && run "Переподключение" gw_apply; then
+    rm -rf "${bk:?}"; ok "IP сервера закреплён заново: $(cat "$ETC/endpoint.ip" | tr '\n' ' ')"; return 0
+  fi
+  endpoint_rollback "$bk"
+}
+
+udp_works() { py udp-test "$SOCKS_PORT"; }
+
+gw_udp() { # auto|tunnel|block
+  local m=${1:-auto}
+  case $m in auto|tunnel|block) ;; *) die "Режим UDP: auto, tunnel или block" ;; esac
+  if [[ $m == auto ]]; then if udp_works; then m=tunnel; else m=block; fi; fi
+  gw_set UDP_MODE "$m" || die "Не удалось применить"
+  ok "Режим UDP: $m — $([[ $m == tunnel ]] && echo 'UDP идёт через туннель' || echo 'UDP наружу не выпускается, браузеры переходят на TCP')"
+}
+
+sb_install() {
+  local v=${1#v} a tmp name digest actual
+  [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+  case $(uname -m) in x86_64) a=amd64 ;; aarch64) a=arm64 ;; *) echo "процессор не поддерживается"; return 1 ;; esac
+  name=sing-box-$v-linux-$a.tar.gz
+  case $v:$a in
+    @SB_VERSION@:amd64) digest=@SB_AMD64_SHA256@ ;;
+    @SB_VERSION@:arm64) digest=@SB_ARM64_SHA256@ ;;
+    1.14.6:amd64) digest=273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b ;;
+    1.14.6:arm64) digest=7c38264607307de3d2d715f231833b329d84720da4cfd820400ff7ec7ca0d5ea ;;
+    *) digest=$(curl -q -fsS --proto '=https' --max-time 30 "https://api.github.com/repos/SagerNet/sing-box/releases/tags/v$v" |
+      python3 -c 'import json,sys; print(next(a.get("digest","") for a in json.load(sys.stdin)["assets"] if a["name"]==sys.argv[1]))' "$name") || return 1
+      digest=${digest#sha256:} ;;
+  esac
+  [[ $digest =~ ^[a-f0-9]{64}$ ]] || { warn "Нет проверяемой SHA256 для sing-box $v"; return 1; }
+  tmp=$(mktemp -d) || return 1
+  if ! fetch "https://github.com/SagerNet/sing-box/releases/download/v$v/$name" "$tmp/sb.tgz" ||
+     ! actual=$(sha256sum "$tmp/sb.tgz") || [[ ${actual%% *} != "$digest" ]] ||
+     ! tar -xzf "$tmp/sb.tgz" -C "$tmp" ||
+     ! install -m 0755 "$tmp"/sing-box-*/sing-box "$SB_BIN.new" ||
+     ! "$SB_BIN.new" version >/dev/null ||
+     ! mv -f "$SB_BIN.new" "$SB_BIN"; then
+    rm -f "$SB_BIN.new"; rm -rf "${tmp:?}"; return 1
+  fi
+  rm -rf "${tmp:?}"
+  command -v restorecon >/dev/null 2>&1 && restorecon -F "$SB_BIN" || true
+  return 0
+}
+
+sb_version() { "$SB_BIN" version 2>/dev/null | awk 'NR==1{print "v"$3}'; }
+
+gw_update_client() {
+  if hytr_is_link; then
+    section "Клиент TrustTunnel" "HYTR: проверенная сборка с привязкой SOCKS к wg-hytr"
+    if [[ -n ${1:-} && $1 != 1.3.0-r2 ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
+    hytr_client_prepare && gw_apply || return 1
+    ok "Клиент HYTR 1.3.0-r2 проверен"
+    return 0
+  fi
+  local cur want bk
+  cur=$(bin_version "$TTC_DIR"); want=${1:-$(gh_latest TrustTunnel/TrustTunnelClient)}
+  section "Клиент TrustTunnel" "Установлен: $cur · последний: ${want:-не удалось узнать}"
+  [[ -n $want ]] || return 1; want="v${want#v}"
+  [[ $want == "$cur" ]] && { ok "Уже последняя версия"; return 0; }
+  bk=$(mktemp -d) || return 1
+  snapshot_files "$bk" "$TTC_DIR" trusttunnel_client trusttunnel_client.sig VERSION && [[ -f $bk/trusttunnel_client ]] || { rm -rf "${bk:?}"; warn "Не удалось сохранить клиент"; return 1; }
+  if run "Загрузка и проверка подписи $want" bin_install client "$want" && systemctl restart trusttunnel-client >>"$LOG" 2>&1 && gw_health && conf_set TTC_VERSION "$want"; then
+    rm -rf "${bk:?}"; ok "Клиент обновлён: $cur → $want"; return 0
+  fi
+  if restore_files "$bk" "$TTC_DIR" trusttunnel_client trusttunnel_client.sig VERSION && systemctl restart trusttunnel-client >>"$LOG" 2>&1 && gw_health; then
+    rm -rf "${bk:?}"; warn "Версия $want не заработала — возвращена $cur"
+  else warn "Откат клиента не подтверждён; копия: $bk"; fi
+  return 1
+}
+
+gw_update_singbox() {
+  local cur want bk
+  cur=$(sb_version); want=${1:-$(gh_latest SagerNet/sing-box)}
+  section "sing-box" "Установлен: $cur · последний: ${want:-не удалось узнать}"
+  [[ -n $want ]] || return 1; want="v${want#v}"
+  [[ $want == "$cur" ]] && { ok "Уже последняя версия"; return 0; }
+  bk=$(mktemp) || return 1
+  cp -a "$SB_BIN" "$bk" || { rm -f "$bk"; warn "Не удалось сохранить sing-box"; return 1; }
+  run "Загрузка sing-box $want" sb_install "$want" || { rm -f "$bk"; warn "Не удалось — оставлен $cur"; return 1; }
+  if gw_apply && systemctl restart sing-box && gw_health; then
+    rm -f "$bk"; ok "sing-box обновлён: $cur → $want"; return 0
+  fi
+  if install -m 0755 "$bk" "$SB_BIN.new" && mv -f "$SB_BIN.new" "$SB_BIN" && gw_apply && systemctl restart sing-box >>"$LOG" 2>&1 && gw_health; then
+    rm -f "$bk"; warn "sing-box $want не заработал — возвращён $cur"
+  else warn "Откат sing-box не подтверждён; копия: $bk"; fi
+  return 1
+}
+

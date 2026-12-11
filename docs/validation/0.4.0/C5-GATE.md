@@ -1,0 +1,7 @@
+# C5 — canonical gateway helpers (OPEN)
+
+Input C4 source-stage PASS `1a2d3b6699b2d4d3686386f228ad8d9fe603d105`. Preserve the exact inherited gateway helper region, including routing lists, endpoint state, gateway application and guard, component install/version and update helpers. No optimization or change to algorithms, operation order, runtime paths, CLI, error handling or security. The 453-line region is reconstructed from source and independently verified against the approved installer: Git blob `a93b0ba05d1fd5b054d311897d00140551c61985`, SHA256 `ddd0b4f986434063995701c1b69dacd7b59942f5e0d0d05763c60324ccfd2e78`.
+
+The canonical gateway template blob `b2c1b38c1e1f9e11acab58429a100462e5551869` introduces only explicit sing-box version and two architecture-specific hash tokens from the unchanged registry. Preserve the previous rejection of the legacy 1.14.6 version collision. Removed five literal overlays and one dynamic block; insert the canonical template at original boundary. Existing legacy update behavior remains until D; no new component promotion or weakening of verification. Original HYT/TT files and baseline unchanged.
+
+C5 mandatory source-only substage gate: clean assembly, exact released installer cmp and approved lock, 11 CLI/51 frozen contracts/66 PTY, comparator negative check, main preflight and native verified reuse. Any observed full CI failure blocks progression; final C gate still full native, network Direct/Link and candidate packaging at final revision. No release.
