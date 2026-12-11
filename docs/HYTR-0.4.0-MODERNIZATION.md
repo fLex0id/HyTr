@@ -255,3 +255,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — exact final source preflight PASS | 6f29d9d, main 48887905644 preflight 18+8 PASS, installer d35ae41a015c6564d3e89c584fa7f8d0d7d98f402377d53739b3a5938c6329be, lock unchanged; focused 48887905593. Direct/Link/package not accepted. b3297a6 main cancelled by newer runtime, not PASS. D2 OPEN, next verify real tests and exact packaging before D3. |
 
 | 2026-12-12 | D2b — exact Direct path diagnosis; second refusal | 48887905593 full focused PASS, artifact 16575910230. 48887905644 Direct FAIL after actual /opt and /usr/local/bin root:root 0777 were hardened on disposable runner; /opt/trusttunnel and /var/lib/tt root:root 0755. New unsafe-file refusal needs exact stat evidence; strengthened diagnostics, private sidecar modes, CI pre-install hardening, four new tests, preserve running Link evidence via non-cancelling branch CI. D2 OPEN. |
+
+| 2026-12-12 | D2b — corrective checkpoint | fc4897b, candidate 48889461456 queued, focused 48889461542 in progress; old Link 48887905644 preserved. Exact file metadata diagnostics and strict tests pending full acceptance. Protected refs unchanged. |

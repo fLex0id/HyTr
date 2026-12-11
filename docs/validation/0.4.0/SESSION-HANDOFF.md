@@ -110,3 +110,7 @@ Current product/test SHA 6f29d9d531633334544b29efcd65dc8fb2708c98; main CI 48887
 ## 14. D2b Direct diagnostic continuation
 
 Exact source 6f29d9d focused 48887905593 full PASS; 48887905644 Direct failed after runner ancestors /opt and /usr/local/bin root:root 0777 corrected only on CI. Managed dirs root:root 0755. New unsafe transaction file refusal lacks exact file metadata. New commit strengthens diagnostics, private sidecar modes and tests; no live normalization/security relaxation. Preserve current Link job evidence, then exact new CI (modernization branch concurrency queues rather than cancels). D2 not accepted, D3/E not started. See D2-GATE for exact evidence and hashes. Do not claim physical SELinux/power-loss tests. All protected refs/approved binaries remain unchanged.
+
+## 15. Current corrective source and CI
+
+fc4897ba45ffd91e364c35aeab789cf4e589294a, main 48889461456, focused 48889461542. Earlier 48887905644 Direct failed after ancestor hardening; Link preserved, not accepted. Review exact new file stat logs, fix actual predicate if failure recurs. New focused initial stages passed; no final SHA or D2 PASS yet. No D3/E runtime before gate. Main/QA/B2/stable checked unchanged; direct clone still DNS unavailable. Physical acceptance F remains mandatory.
