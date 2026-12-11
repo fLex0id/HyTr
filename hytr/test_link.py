@@ -118,6 +118,12 @@ class EgressInfrastructureTests(unittest.TestCase):
                     link.infrastructure_addresses(["vpn.example.test"], managed, consumers)
 
 class HostsTests(unittest.TestCase):
+    def test_infrastructure_reserves_both_dns_and_nss(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            with patch("link.dns_addresses", return_value={"192.0.2.9"}), patch("link.nss_addresses", return_value={"192.0.2.8"}):
+                self.assertEqual(link.infrastructure_addresses(["v.example"], root/"managed", root/"consumers"), {"192.0.2.8","192.0.2.9"})
+
     def test_corrected_hosts_preserves_unrelated(self):
         old = "# comment\n127.0.0.1 localhost\n192.0.2.8 v.example v\n192.0.2.8 v.example v other.example # keep\n192.0.2.9 v.example\n"
         new = link.corrected_hosts(old, "v.example", {"192.0.2.8"}, "v")

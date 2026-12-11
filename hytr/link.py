@@ -88,7 +88,7 @@ def nss_addresses(host):
         except socket.gaierror as e:
             if e.errno in (socket.EAI_NONAME, getattr(socket, "EAI_NODATA", -5)):
                 continue
-            raise
+            raise ValueError(f"NSS query failed: {host}") from e
         for record in records:
             addr = ipaddress.ip_address(record[4][0])
             result.add(str(getattr(addr, "ipv4_mapped", None) or addr))
@@ -136,8 +136,6 @@ def repair_hosts(host, path=pathlib.Path("/etc/hosts")):
         raise ValueError("Unsupported /etc/hosts file type; no changes made")
     original = path.read_bytes()
     text = original.decode("utf-8")
-    if "cloud-init" in text.lower():
-        raise ValueError("/etc/hosts managed by cloud-init; no changes made")
     # Avoid DNS calls when there is no relevant local IPv4 override.
     entries = set()
     for line in text.splitlines():
@@ -163,6 +161,13 @@ def repair_hosts(host, path=pathlib.Path("/etc/hosts")):
     bad = (entries & locals_) - {primary}
     if not bad:
         return
+    if "cloud-init" in text.lower():
+        raise ValueError("/etc/hosts managed by cloud-init; no changes made")
+    if path == pathlib.Path("/etc/hosts"):
+        cloud = pathlib.Path("/etc/cloud")
+        for cfg in [cloud / "cloud.cfg", *sorted((cloud / "cloud.cfg.d").glob("*.cfg"))]:
+            if cfg.is_file() and re.search(r"(?mi)^\s*manage_etc_hosts\s*:\s*['\"]?(?:true|yes|on|localhost)\b", cfg.read_text(errors="replace")):
+                raise ValueError("cloud-init manages hosts; no changes made")
     dns = dns_addresses(host)
     nss = nss_addresses(host)
     if {a for a in dns if ":" not in a} != {primary} or not dns <= locals_:

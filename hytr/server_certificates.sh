@@ -152,7 +152,7 @@ hytr_hosts_prepare() {
   local host result
   for host in "$@"; do
     [[ -n $host ]] || continue
-    if result=$(timeout 30 python3 -c "$(hytr_link_python)" repair-hosts "$host" 2>&1); then
+    if result=$(timeout --signal=INT 30 python3 -c "$(hytr_link_python)" repair-hosts "$host" 2>&1); then
       [[ -z $result ]] || ok "$result"
     else
       warn "Проверка /etc/hosts: $host. Автокоррекция не подтверждена; проверьте DNS и локальные записи."
@@ -173,7 +173,7 @@ hytr_server_dns_validate() {
     esac
   done <<<"$records"
   if (( bad )); then
-    printf '%s\n' "${summary# } (есть адрес, не принадлежащий этому VPS)"
+    printf '%s\n' "${summary# } (DNS не совпадает с основным IPv4 или назначенным IPv6 этого VPS)"
     return 1
   fi
   printf '%s\n' "${summary# }"
