@@ -221,3 +221,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-11 | C — архитектурный контракт | [C-ARCHITECTURE.md](validation/0.4.0/C-ARCHITECTURE.md): зафиксированы фактические границы сборки, минимальный lifecycle contract и владение ресурсами. Существующая общая runtime namespace и явные WG/nginx adapters сохранены намеренно ради точных байтов; не объявляется универсальный plugin framework. Документация без изменения runtime, C остаётся OPEN до полного CI. |
 
 | 2026-12-11 | D — предварительная инвентаризация (не реализация) | [D-INVENTORY.md](validation/0.4.0/D-INVENTORY.md): существующие update/rollback paths, archive vs installed hashes, единый lifecycle contract и D1–D3 последовательность. Только анализ во время C CI; runtime D не начат, ворота C обязательны. |
+
+| 2026-12-11 | C7 — Direct PASS | Final C CI 48872232464 Direct 150291852736 PASS, tested installer artifact 16568236934, unchanged exact runtime e9960e1. Remaining actual status recorded in C7-GATE; Link/package not claimed PASS. Docs-only diff verified. |
