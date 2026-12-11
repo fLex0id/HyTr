@@ -18,8 +18,6 @@ def apply(s, singbox):
     1.14.6:amd64)''')
     # UDP/443 is independent of Traefik's TCP/443.
     rep('v_port "$1" && (( 10#$1 != 443 ))', 'v_port "$1"')
-    rep('if p == 443 or not 1 <= p <= 65535: raise ValueError()', 'if not 1 <= p <= 65535: raise ValueError()')
-    rep('неверный порт Hysteria2 (443 зарезервирован)', 'неверный порт Hysteria2')
     rep('Порт 443 запрещён', 'Недопустимый UDP-порт Hysteria2')
     rep('Порт 443 зарезервирован для Teleport. По умолчанию UDP/4433.', 'Hysteria2 работает напрямую по UDP. Порт выбирается с учётом уже запущенного транспорта.')
     rep('ask port "UDP-порт (443 зарезервирован)" "$(cf HY_PORT 4433)" "" "Допустимый порт кроме 443" hy_valid_port',

@@ -18,6 +18,11 @@ def main():
         nonlocal s
         if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
         s=s.replace(old,new,1)
+    # C1: the HYTR ingress module is canonical source, not a series of edits
+    # to inherited HYT functions. Replace the exact whole module at the
+    # transitional assembly boundary; HYT and TT sources remain unchanged.
+    inherited_ingress=(ROOT/"hyt/ingress.py").read_text().replace("hyt","hytr").replace("HYT","HYTR")
+    rep(inherited_ingress, (ROOT/"hytr/ingress.py").read_text())
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
     rep("TT_PINNED=v1.3.1", "TT_PINNED="+components["trusttunnel-server"]["tag"])
     rep("TTC_PINNED=v1.3.0", "TTC_PINNED="+components["trusttunnel-client"]["tag"])
@@ -169,10 +174,6 @@ User=ttclient''')
     rep('      10|11|12) d=; local default key', '      13) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      10|11|12) d=; local default key')
     s=apply_install_overlay(s)
     # Gecko is optional and does not change existing ingress defaults or HYT.
-    rep("if m not in (\"salamander\", \"none\"):", "if m not in (\"salamander\", \"none\", \"gecko\"):")
-    rep("die(\"режим: salamander или none\")", "die(\"режим: salamander, none или gecko\")")
-    rep("if hy_mode(c)==\"salamander\":\n            q.update({\"obfs\":\"salamander\",\"obfs-password\":data[\"obfs\"]})", "if hy_mode(c)!=\"none\":\n            q.update({\"obfs\":hy_mode(c),\"obfs-password\":data[\"obfs\"]})")
-    rep("if mode==\"salamander\":\n        inbound[\"obfs\"]={\"type\":\"salamander\",\"password\":data[\"obfs\"]}", "if mode!=\"none\":\n        inbound[\"obfs\"]={\"type\":mode,\"password\":data[\"obfs\"]}")
     rep("choose mode \"Обфускация\" \"$(cf HY_MODE salamander)\" \"salamander|Salamander|\" \"none|Без обфускации|\"", "choose mode \"Обфускация\" \"$(cf HY_MODE salamander)\" \"salamander|Salamander|\" \"none|Без обфускации|\" \"gecko|Gecko (экспериментальный)|Требуется поддержка клиента\"")
     rep("choose value \"Обфускация\" \"$(cf HY_MODE)\" \"salamander|Salamander|\" \"none|Без обфускации|\"", "choose value \"Обфускация\" \"$(cf HY_MODE)\" \"salamander|Salamander|\" \"none|Без обфускации|\" \"gecko|Gecko (экспериментальный)|Требуется поддержка клиента\"")
     rep("[[ $mode == salamander || $mode == none ]] || die \"Неверный режим\"", "[[ $mode == salamander || $mode == none || $mode == gecko ]] || die \"Неверный режим\"")
@@ -181,10 +182,6 @@ User=ttclient''')
     # gw_apply already validates the generated sing-box configuration and rolls back on failure.
     # Optional outer IPv6 only; the application and all existing IPv4 routes remain unchanged.
     rep("      iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}')", "      iface=${HYTR_FW_IF:-}; if [[ -z $iface ]]; then iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); fi")
-    rep("def hy_cmd(args):", "def hy_ingress_address(c):\n    value = c.get(\"HY_LISTEN\", \"0.0.0.0\")\n    if value in (\"0.0.0.0\", \"::\"):\n        return value\n    a = ipaddress.IPv6Address(value)\n    if not a.is_global or a.is_multicast or a not in ipaddress.IPv6Network(\"2000::/3\") or a.scope_id is not None:\n        die(\"некорректный IPv6 шлюза\")\n    return str(a)\n\ndef hy_profile_host(c, domain, family):\n    import socket\n    listen = hy_ingress_address(c)\n    if family == \"auto\":\n        return domain if listen in (\"0.0.0.0\", \"::\") else \"[\"+listen+\"]\"\n    if family not in (\"ipv4\", \"ipv6\"):\n        die(\"профиль: auto, ipv4 или ipv6\")\n    if family == \"ipv4\" and listen not in (\"0.0.0.0\", \"::\"):\n        die(\"IPv4 вход отключён\")\n    if family == \"ipv6\" and listen == \"0.0.0.0\":\n        die(\"IPv6 вход отключён\")\n    if family == \"ipv6\" and listen != \"::\":\n        return \"[\"+listen+\"]\"\n    af = socket.AF_INET if family == \"ipv4\" else socket.AF_INET6\n    try:\n        records = socket.getaddrinfo(domain, None, af, socket.SOCK_DGRAM)\n    except OSError:\n        die(\"нет DNS-записи для профиля \"+family)\n    ips = sorted({ipaddress.ip_address(r[4][0]) for r in records})\n    ips = [a for a in ips if a.is_global and not a.is_multicast and (a.version == 4 or (a.scope_id is None and a in ipaddress.IPv6Network(\"2000::/3\")))]\n    if not ips:\n        die(\"нет публичного адреса для профиля \"+family)\n    return str(ips[0]) if family == \"ipv4\" else \"[\"+str(ips[0])+\"]\"\n\ndef hy_cmd(args):")
-    rep("        port, hop = str(hy_port(c)), hy_hop(c)", "        family = args[2].lower() if len(args) > 2 else \"auto\"\n        if len(args) > 3: die(\"лишние параметры профиля\")\n        host = hy_profile_host(c, host, family)\n        port, hop = str(hy_port(c)), hy_hop(c)")
-    rep("quote(name,safe=\"\")))\n        return 0\n    else: die(\"неизвестная команда\")", "quote(name if family==\"auto\" else name+\"-\"+family,safe=\"\")))\n        return 0\n    else: die(\"неизвестная команда\")")
-    rep("\"tag\":\"hy2-in\",\"listen\":\"0.0.0.0\",\"listen_port\":hy_port(c)", "\"tag\":\"hy2-in\",\"listen\":hy_ingress_address(c),\"listen_port\":hy_port(c)")
     rep("  local dns uid hop port table=''", "  local dns uid hop port table='' table6='' listen\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if [[ $listen != :: && $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned \"$listen\" || { err \"Недоступен IPv6 входа\"; return 1; }; fi")
     rep("  # Всё применяется одной транзакцией; при выключенном port hopping таблицы hytr_hop не остаётся.", "  if [[ -n $hop && $listen != 0.0.0.0 ]]; then\n    if [[ $listen == :: ]]; then\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" fib daddr type local udp dport $hop counter redirect to :$port\n  }\n}\"\n    else\n      table=''\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" ip6 daddr $listen udp dport $hop counter dnat to [$listen]:$port\n  }\n}\"\n    fi\n  fi\n  # Обе семьи обновляются одной транзакцией; чужие таблицы не затрагиваются.")
     rep("delete table ip hytr_hop\n$table", "delete table ip hytr_hop\ntable ip6 hytr_hop\ndelete table ip6 hytr_hop\n$table\n$table6")
