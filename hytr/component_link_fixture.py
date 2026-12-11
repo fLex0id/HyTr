@@ -5,6 +5,7 @@ component paths, and real native binaries. The peer and origin use the existing
 isolated check_link fixture. No production service/config or user is touched.
 """
 import base64
+import fcntl
 import hashlib
 import json
 import os
@@ -40,14 +41,18 @@ class LinkTransactionFixture:
             self.binaries += [Path("/usr/local/bin/sing-box")]
         self.unit_files = [Path("/etc/systemd/system") / unit for unit in self.executables]
         self.created_dirs, self.created_binaries, self.created_units = [], [], []
+        self.lock_fd = None
 
     def setup(self):
         for path in self.directories + self.binaries + self.unit_files:
             assert not os.path.lexists(path), "refusing to overwrite runner path " + str(path)
         # Ensure no unrelated installed unit is shadowed even by a new file.
         for unit in self.executables:
-            raw = subprocess.check_output(["systemctl", "show", unit, "-p", "LoadState", "--value"], text=True).strip()
-            assert raw == "not-found", "refusing to shadow installed unit " + unit
+            result = subprocess.run(["systemctl", "show", unit, "-p", "LoadState", "--value"],
+                                    capture_output=True, text=True, timeout=15)
+            assert result.stdout.strip() == "not-found", "refusing to shadow installed unit " + unit
+        self.lock_fd = os.open("/run/hytr.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fcntl.flock(self.lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for path in self.directories:
             path.mkdir(mode=0o755)
             self.created_dirs.append(path)
@@ -102,12 +107,19 @@ class LinkTransactionFixture:
             path.unlink(missing_ok=True)
         for path in reversed(self.created_dirs):
             shutil.rmtree(path)
+        if self.lock_fd is not None:
+            os.close(self.lock_fd)
+            self.lock_fd = None
+
+    def diagnostics(self):
+        for unit in self.created_units:
+            subprocess.run(["journalctl", "-u", unit, "-n", "30", "--no-pager"], timeout=15)
 
     @staticmethod
     def hashes(paths):
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
 
-    def exercise(self, through, through6, udp, retry, marker, protected):
+    def exercise(self, through, through6, private, udp, retry, marker, protected):
         m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
         unit = "hytr-transport.service"
         binary = self.files["hysteria2"][0]
@@ -189,3 +201,23 @@ class LinkTransactionFixture:
         assert not update() and m.service_snapshot(unit)[1] == pid
         assert health()
         print("PASS D2b real systemd " + role + " official prior -> approved binary, no-op, untouched credentials/certs/config/pairing", flush=True)
+
+        if role == "gateway":
+            # The shipped disable leaves the interserver transport running.
+            # Test this legitimate mixed lifecycle with a real private TLS
+            # request through the remaining link, not an external exit probe.
+            run("systemctl", "stop", "sing-box.service", "trusttunnel-client.service")
+            stopped = svc.capture(tuple(self.executables))
+            assert stopped[unit]["active"] and not stopped["sing-box.service"]["active"]
+            assert not stopped["trusttunnel-client.service"]["active"]
+            binary.chmod(0o700)
+            def link_only_health():
+                if not svc.verify_running():
+                    return False
+                retry(private, marker, 30)
+                return True
+            assert update(health=link_only_health)
+            assert svc.capture(tuple(self.executables)) == stopped and link_only_health()
+            assert binary.stat().st_mode & 0o777 == 0o755
+            assert self.hashes(protected) == baseline
+            print("PASS D2b real disabled gateway preserved; active link updated, private TLS healthy", flush=True)

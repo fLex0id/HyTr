@@ -296,7 +296,7 @@ class DurableComponentTransaction:
                    and set(record) == {"schema", "generation", "scope", "lock_sha256", "entries", "units"}
                    and type(record["schema"]) is int and record["schema"] == 1
                    and record["generation"] == generation and record["scope"] == self.scope
-                   and tx_sha(record["lock_sha256"]), "incompatible transaction journal")
+                   and record["lock_sha256"] == self.lock_sha, "incompatible transaction journal/lock")
         self._validate_units(record["units"])
         entries = record["entries"]
         tx_require(isinstance(entries, list) and 0 < len(entries) <= len(self.manifest),

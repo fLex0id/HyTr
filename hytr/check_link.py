@@ -302,7 +302,11 @@ gw_guard && hy_guard
             # namespaces; no test-only path or fault injection CLI in the product.
             protected=[*sec.glob("*.toml"),*etc.rglob("*"),*gw.rglob("*"),
                        *[p for n in (G,E) for p in (d/n).glob("*")]]
-            managed.exercise(through,through6,ns(G,sys.executable,"-c",send),retry,MARK,protected)
+            try:
+                managed.exercise(through,through6,private,ns(G,sys.executable,"-c",send),retry,MARK,protected)
+            except BaseException:
+                managed.diagnostics()
+                raise
             return
         stop(outer_client)
         assert subprocess.run(through,capture_output=True,timeout=8).returncode!=0,"unexpected direct fallback"

@@ -233,6 +233,15 @@ class DurableTests(unittest.TestCase):
         self.assertTrue(orphan.exists())
         self.assertTrue((self.journal / self.index()["accepted"] / "old-a").exists())
 
+    def test_pending_generation_cannot_be_reinterpreted_under_new_lock(self):
+        self.kill_child("after-replace", "a")
+        manager = self.transaction()
+        manager.lock_sha = "b"*64
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "incompatible transaction journal/lock"):
+            manager.recover()
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertIsNotNone(self.index()["pending"])
+
     def test_accepted_snapshot_is_not_implicit_rollback(self):
         self.assertTrue(self.transaction().execute(self.replacements()))
         self.assertFalse(self.transaction().recover())

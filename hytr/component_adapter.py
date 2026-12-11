@@ -100,8 +100,7 @@ class SystemdComponentServices:
             if saved[unit]["active"] and (unit in changed or not current[unit][0]["active"]):
                 if current[unit][1] in ("failed", "activating", "deactivating"):
                     component_systemctl("stop", unit)
-                    if self.state(unit, recovery=True)[1] == "failed":
-                        component_systemctl("reset-failed", unit)
+                    component_systemctl("reset-failed", unit)
                 component_systemctl("restart", unit)
 
     def verify_running(self):
