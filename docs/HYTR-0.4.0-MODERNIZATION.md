@@ -231,3 +231,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D1 — new test correction | 48876624479 preflight FAIL: new role-set expectation order typo, other 8 tests and 11 Link tests PASS. Fixed only exact expected lexical order in new unit test; no original fixtures, lock or runtime changes. Repeat CI, D1 OPEN. |
 
 | 2026-12-12 | D1 — retry preflight/native PASS | 48876624449 11/11, exact lock unchanged, full native verification/reuse. 48876765994 preflight 9/9 new + 11 Link tests, native embedded check all five components PASS; installer e486482a… . Focused retry 48876869066 and final Direct/Link/package ongoing. No D2 implementation yet. |
+
+| 2026-12-12 | D1 — focused retry PASS | 48876869066 11 CLI/51 contracts/66 PTY/9 D1 tests/negative comparator, exact clean assembly and unchanged lock; main retry 48876765994 still open until Direct/Link/package complete. [D2-DESIGN.md](validation/0.4.0/D2-DESIGN.md) prepared, no D2 runtime changes. |

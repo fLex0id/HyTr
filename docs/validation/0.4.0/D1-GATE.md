@@ -44,3 +44,19 @@ Shared component source unchanged between c925a7b and df13837 (test-only correct
 | native (hytr-client, x86_64, ubuntu-24.04) | PASS | 150307030629 |
 
 [Retry main CI 48876765994](https://github.com/fLex0id/HyTr/actions/runs/48876765994) preflight 150307590498 PASS: 9/9 embedded manager tests, 11 Link unit tests, old regressions/TP compatibility; native embedded `check` successfully fetched, verified and executed version smoke on all five approved artifacts (no system installation). Candidate SHA256 `e486482aaceaa652bdc8fcade86862f359e8ff45ee286e8669d746053079d05a`, lock unchanged `26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53`. Both approved r2 and q2048 reuse plus ARM smoke PASS. Original focused run 48876624446 failed on the same new unit-test ordering error; no frozen comparison failure. Added missing test path filters to focused workflow at 10c994f8b85b46c0cb8a21932a7064875f2599c7; no runtime or test differences from df13837. [Focused retry 48876869066](https://github.com/fLex0id/HyTr/actions/runs/48876869066) and full Direct/Link/package still require actual final results. No D2 runtime changes before D1 gate.
+
+## Focused retry — PASS, full D1 gate remains OPEN
+
+CI 48876869066 / job 150307798509: 11 exact CLI comparisons, 51 frozen contracts, negative comparator, 9/9 D1 tests, 66 complete PTY transcripts, clean canonical-only assembly with matching installer e486482aaceaa652bdc8fcade86862f359e8ff45ee286e8669d746053079d05a and unchanged lock PASS. PTY archive 16568704062, SHA256 d1c81278b737b3700cbf3d287269754dbaa9b1a038286b03a188b044a3a89fcd. The diff between main retry df13837 and current 55e2570eb15aeda0ebb98484156fce5a5e8146ca is only focused workflow test path filters and documentation; no runtime, lock or original fixture edits. Actual main retry status:
+
+| Job | Status | ID |
+|---|---|---|
+| Reuse immutable verified TTClient r2 (aarch64) | success | 150307589897 |
+| Reuse immutable published q2048 binaries | success | 150307590358 |
+| preflight | success | 150307590498 |
+| Reuse immutable verified TTClient r2 (x86_64) | success | 150307590761 |
+| hysteria-arm-smoke | success | 150307779491 |
+| integration (direct) | in_progress | 150307874709 |
+| integration (link) | in_progress | 150307874876 |
+
+D2-DESIGN.md records preparation only. Final full D1 gate requires remaining integration and packaging conclusions; not inferred from prior C. main, QA and B2 branch refs unchanged. No release.
