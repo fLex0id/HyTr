@@ -2,6 +2,9 @@
 import copy
 import hashlib
 import io
+import os
+import shutil
+import subprocess
 import json
 from pathlib import Path
 import sys
@@ -33,6 +36,56 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(reg.changed(self.lock, reg.derive(data)), [
             {"component": "hytr-client", "platform": arch} for arch in reg.PLATFORMS])
         self.assertEqual(reg.changed(self.lock, self.lock), [])
+
+
+    def test_workflow_selection_on_real_git_diff(self):
+        # Exercise the actual workflow code with local synthetic Git history.
+        # No production registry or approved digest is changed, no fetch occurs.
+        workflow = (reg.ROOT / ".github/workflows/hytr-components.yml").read_text()
+        script = workflow.split("python3 - <<'PY'\n", 1)[1].split("\n          PY", 1)[0]
+        script = "\n".join(line[10:] for line in script.splitlines()) + "\n"
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            (root / "build").mkdir()
+            shutil.copyfile(reg.ROOT / "build/component_registry.py", root / "build/component_registry.py")
+            for filename in ("components.toml", "components.lock.json"):
+                shutil.copyfile(reg.ROOT / filename, root / filename)
+
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=root, text=True, stderr=subprocess.STDOUT).strip()
+
+            def commit():
+                git("add", ".")
+                git("commit", "-qm", "synthetic selection fixture")
+                return git("rev-parse", "HEAD")
+
+            def selected(before, event="push"):
+                output = root / ".git/matrix-output"
+                output.write_text("")
+                env = dict(os.environ, BEFORE=before, EVENT=event,
+                           RUNNER_TEMP=str(root / ".git"), GITHUB_OUTPUT=str(output))
+                subprocess.run([sys.executable, "-c", script], cwd=root, env=env, check=True)
+                return json.loads(output.read_text().split("matrix=", 1)[1])
+
+            git("init", "-q")
+            git("config", "user.name", "HYTR synthetic QA")
+            git("config", "user.email", "qa@example.invalid")
+            (root / ".gitignore").write_text("__pycache__/\n")
+            before = commit()
+            self.assertEqual(len(selected(before, "workflow_dispatch")), 10)
+            self.assertEqual(selected(before), [])
+            old_hash = self.plain["components"]["sing-box"]["assets"]["linux-x86_64"]["sha256"]
+            registry_path = root / "components.toml"
+            text = registry_path.read_text()
+            self.assertEqual(text.count(old_hash), 1)
+            registry_path.write_text(text.replace(old_hash, "a" * 64))
+            (root / "components.lock.json").write_text(reg.canonical(reg.derive(reg.read_registry(registry_path))))
+            changed = commit()
+            self.assertEqual(selected(before), [{"component": "sing-box", "arch": "x86_64", "runner": "ubuntu-24.04"}])
+            self.assertEqual(selected(changed), [])
+            (root / "build/component_registry.py").write_text((root / "build/component_registry.py").read_text() + "\n# synthetic change\n")
+            commit()
+            self.assertEqual(len(selected(changed)), 10)
 
     def test_schema_rejections(self):
         variants = []
