@@ -5,7 +5,12 @@ import hashlib, re, subprocess, sys
 from install_overlay import apply as apply_install_overlay
 from traefik_overlay import apply as apply_traefik_overlay
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/"build"))
+from component_registry import load, legacy_bindings, resolve
+
 def main():
+    lock=load(ROOT)
+    components=legacy_bindings(lock)
     subprocess.run([sys.executable,str(ROOT/"hyt/build.py")],check=True)
     s=(ROOT/"dist/hyt.sh").read_text().replace("hyt","hytr").replace("HYT","HYTR")
     ver=(ROOT/"hytr/VERSION").read_text().strip()
@@ -14,6 +19,8 @@ def main():
         if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
         s=s.replace(old,new,1)
     rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
+    rep("TT_PINNED=v1.3.1", "TT_PINNED="+components["trusttunnel-server"]["tag"])
+    rep("TTC_PINNED=v1.3.0", "TTC_PINNED="+components["trusttunnel-client"]["tag"])
     rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
     rep('TT_REPO=fLex0id/trusttunnel-gateway\n', '')
     rep('# Общий для tt-endpoint.sh (ttctl) и tt-gateway.sh (ttgwctl).\n', '')
@@ -131,14 +138,7 @@ User=ttclient''')
     # A pinned upstream client is used only in link mode. A source build with
     # no CI-produced checksums must fail closed instead of silently using the
     # official client, which ignores SOCKS bound_if in v1.3.0.
-    hashes={}
-    manifest=ROOT/"hytr/client-checksums-r2.txt"
-    if manifest.exists():
-        for line in manifest.read_text().splitlines():
-            match=re.fullmatch(r"([0-9a-f]{64})  trusttunnel_client-hytr-1.3.0-r2-(x86_64|aarch64)",line)
-            if not match or match[2] in hashes: raise RuntimeError("Invalid patched client manifest")
-            hashes[match[2]]=match[1]
-        if set(hashes)!={"x86_64","aarch64"}: raise RuntimeError("Incomplete patched client manifest")
+    hashes={a: resolve(lock, "hytr-client", a)[1]["sha256"] for a in ("x86_64","aarch64")}
     rep("SELF_VERSION="+ver, "SELF_VERSION="+ver+"\nHYTR_TTC_HASH_X86_64="+hashes.get("x86_64","")+"\nHYTR_TTC_HASH_AARCH64="+hashes.get("aarch64",""))
     rep('    write_file(os.path.join(out, "trusttunnel_client.toml"), "\\n".join(lines), 0o640)', '''    if c.get("LINK_MODE") in ("direct-hy2","reverse-hy2"):
         lines.insert(-1, 'bound_if = "wg-hytr"')
@@ -205,7 +205,7 @@ User=ttclient''')
     rep("           udp auto|tunnel|block | disable | enable | renew", "           udp auto|tunnel|block | disable | enable | renew\n           ingress [status|ipv4|ipv6|dual] [IPv6]\n           show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]")
     rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
     rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
-    s=apply_traefik_overlay(s)
+    s=apply_traefik_overlay(s, components["sing-box"])
     rep('ExecStartPre=+$BIN tune-tcp\n', '$(hytr_egress_unit "${1:-}")\nExecStartPre=+$BIN tune-tcp\n')
     rep('  srv_unit >"$s/trusttunnel.service"',
         '  hytr_egress_stage "$s" || return 1\n  srv_unit "$s" >"$s/trusttunnel.service"')
@@ -231,14 +231,7 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
         '# Создано HYTR. Правила входящих подключений TrustTunnel.')
     rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
     # Use the exact binaries from successful A/B run 48814425442.
-    hy_hashes={}
-    hy_manifest=ROOT/"hytr/hysteria-checksums.txt"
-    if hy_manifest.exists():
-        for line in hy_manifest.read_text().splitlines():
-            match=re.fullmatch(r"([0-9a-f]{64})  hysteria-q2048-(amd64|arm64)",line)
-            if not match or match[2] in hy_hashes: raise RuntimeError("Invalid Hysteria2 manifest")
-            hy_hashes[match[2]]=match[1]
-        if set(hy_hashes)!={"amd64","arm64"}: raise RuntimeError("Incomplete Hysteria2 manifest")
+    hy_hashes={a: resolve(lock, "hysteria2", a)[1]["sha256"] for a in ("amd64","arm64")}
     rep("HYTR_RELEASE_REPO=fLex0id/hytr", "HYTR_RELEASE_REPO=fLex0id/hytr\nHYTR_HY_HASH_AMD64="+hy_hashes.get("amd64","")+"\nHYTR_HY_HASH_ARM64="+hy_hashes.get("arm64",""))
     # Use the measured 512 KiB stream receive window, not a global TCP tweak.
     rep('[listen_protocols.http2]\n\n[listen_protocols.quic]', '[listen_protocols.http2]\ninitial_stream_window_size = 524288\n\n[listen_protocols.quic]')
@@ -253,6 +246,10 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
     rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')
+    # These literals occur in inherited prompts, paths and version guards.
+    # Replacing the complete approved versions preserves the old bytes for 0.3.6.
+    s=s.replace("1.3.0-r2", components["hytr-client"]["version"])
+    s=s.replace("2.14.0-q2048-r1", components["hysteria2"]["version"])
     py=s.split("  cat <<'HYTR_PY_EOF'\n",1)[1].split("\nHYTR_PY_EOF\n",1)[0]+"\n"
     compile(py,"tt.py","exec")
     compile(code,"link.py","exec")
@@ -260,5 +257,8 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     p=ROOT/"dist/hytr.sh"
     p.write_text(s);p.chmod(0o755)
     subprocess.run(["bash","-n",str(p)],check=True)
+    lock_bytes=(ROOT/"components.lock.json").read_bytes()
+    (p.parent/"components.lock.json").write_bytes(lock_bytes)
+    (p.parent/"components.lock.json.sha256").write_text(hashlib.sha256(lock_bytes).hexdigest()+"  components.lock.json\n")
     print("HYTR built:",p,hashlib.sha256(p.read_bytes()).hexdigest())
 if __name__=="__main__": main()

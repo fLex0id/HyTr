@@ -1,15 +1,20 @@
 """HYTR-only TP gateway support; shared TT/HYT sources remain unchanged."""
-def apply(s):
+def apply(s, singbox):
     def rep(old, new):
         nonlocal s
         if s.count(old) != 1:
             raise RuntimeError("HYTR Traefik overlay mismatch: "+old[:100])
         s = s.replace(old, new, 1)
-    rep('SB_PINNED=v1.14.6', 'SB_PINNED=v1.14.8')
+    version = singbox["version"]
+    if version == "1.14.6":
+        raise RuntimeError("legacy sing-box compatibility branch conflicts with approved version")
+    amd64 = singbox["assets"]["linux-x86_64"]["sha256"]
+    arm64 = singbox["assets"]["linux-aarch64"]["sha256"]
+    rep('SB_PINNED=v1.14.6', 'SB_PINNED=v'+version)
     rep('  case $v:$a in\n    1.14.6:amd64)',
-        '''  case $v:$a in
-    1.14.8:amd64) digest=6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7 ;;
-    1.14.8:arm64) digest=26f6c5b2d0b5aa6d7397e55dfe594bdcd4cdb2a40e196bbe01c2acacd111fd70 ;;
+        f'''  case $v:$a in
+    {version}:amd64) digest={amd64} ;;
+    {version}:arm64) digest={arm64} ;;
     1.14.6:amd64)''')
     # UDP/443 is independent of Traefik's TCP/443.
     rep('v_port "$1" && (( 10#$1 != 443 ))', 'v_port "$1"')

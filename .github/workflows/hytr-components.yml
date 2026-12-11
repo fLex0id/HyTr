@@ -14,28 +14,59 @@ permissions:
 jobs:
   registry:
     runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.selection.outputs.matrix }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+          fetch-depth: 0
       - run: |
           python3 build/component_registry.py check
           python3 -m unittest discover -s tests -p test_component_registry.py -v
           sha256sum components.lock.json
           python3 build/component_registry.py generate
           git diff --exit-code -- components.lock.json
+      - name: Select only changed approved component identities
+        id: selection
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, subprocess, sys
+          from pathlib import Path
+          sys.path.insert(0, "build")
+          import component_registry as reg
+          lock = reg.load()
+          before = os.environ.get("BEFORE", "")
+          all_entries = [{"component": name, "platform": arch}
+                         for name in sorted(lock["components"]) for arch in reg.PLATFORMS]
+          entries = all_entries
+          if os.environ["EVENT"] == "push" and before and set(before) != {"0"}:
+              paths = subprocess.check_output(["git", "diff", "--name-only", before, "HEAD"], text=True).splitlines()
+              registry_only = set(paths) <= {"components.toml", "components.lock.json"}
+              if registry_only:
+                  previous = subprocess.run(["git", "show", before + ":components.lock.json"], capture_output=True)
+                  if previous.returncode == 0:
+                      old = Path(os.environ["RUNNER_TEMP"]) / "old-lock.json"
+                      old.write_bytes(previous.stdout)
+                      entries = reg.changed(reg.read_lock(old), lock)
+          matrix = [{"component": e["component"], "arch": e["platform"].removeprefix("linux-"),
+                     "runner": "ubuntu-24.04-arm" if e["platform"].endswith("aarch64") else "ubuntu-24.04"}
+                    for e in entries]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print("matrix=" + json.dumps(matrix, separators=(",", ":")), file=out)
+          print("Selected:", matrix)
+          PY
   native:
     needs: registry
+    if: needs.registry.outputs.matrix != '[]'
     strategy:
       fail-fast: false
       matrix:
-        component: [sing-box, trusttunnel-server, trusttunnel-client, hytr-client, hysteria2]
-        include:
-          - arch: x86_64
-            runner: ubuntu-24.04
-          - arch: aarch64
-            runner: ubuntu-24.04-arm
-        arch: [x86_64, aarch64]
+        include: ${{ fromJSON(needs.registry.outputs.matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:

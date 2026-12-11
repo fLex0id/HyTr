@@ -136,6 +136,13 @@ class RegistryTests(unittest.TestCase):
                 reg.prepare(self.lock, "hysteria2", "amd64", root / "output", downloader=wrong)
             self.assertFalse((root / "output").exists())
 
+    def test_legacy_compatibility_boundary(self):
+        self.assertEqual(len(reg.legacy_bindings(self.lock)), 5)
+        data = copy.deepcopy(self.plain)
+        data["components"]["sing-box"]["assets"]["linux-x86_64"]["name"] = "other.tar.gz"
+        with self.assertRaises(reg.RegistryError):
+            reg.legacy_bindings(reg.derive(data))
+
     def test_legacy_manifests(self):
         self.assertEqual(reg.legacy_manifest(self.lock, "hytr-client"), (reg.ROOT / "hytr/client-checksums-r2.txt").read_text())
         self.assertEqual(reg.legacy_manifest(self.lock, "hysteria2"), (reg.ROOT / "hytr/hysteria-checksums.txt").read_text())

@@ -151,8 +151,11 @@ def read_lock(path):
     raw = path.read_text(encoding="utf-8")
     obj = json.loads(raw)
     plain = copy.deepcopy(obj)
-    for c in plain.get("components", {}).values():
-        for a in c.get("assets", {}).values():
+    require(isinstance(plain, dict) and isinstance(plain.get("components"), dict), "invalid lock object")
+    for c in plain["components"].values():
+        require(isinstance(c, dict) and isinstance(c.get("assets"), dict), "invalid lock component")
+        for a in c["assets"].values():
+            require(isinstance(a, dict), "invalid lock asset")
             a.pop("url", None)
     expected = derive(plain)
     require(raw == canonical(expected), "lock is not canonical or contains an unapproved URL")
@@ -223,8 +226,11 @@ def acquire(url, expected, destination, cache=None, downloader=download):
         cached = cache / expected
         if cached.exists() or cached.is_symlink():
             verify(cached, expected)
-            shutil.copyfile(cached, destination)
-            verify(destination, expected)
+            with tempfile.TemporaryDirectory(prefix=".component-", dir=destination.parent) as work:
+                candidate = Path(work) / "cached"
+                shutil.copyfile(cached, candidate)
+                verify(candidate, expected)
+                os.replace(candidate, destination)
             return
     with tempfile.TemporaryDirectory(prefix=".component-", dir=destination.parent) as work:
         candidate = Path(work) / "download"
@@ -316,7 +322,9 @@ def prepare(lock, name, arch, output, cache=None, native=False, support=False, r
         stage = work / "prepared"
         stage.mkdir(mode=0o700)
         asset = work / a["name"]
-        acquire(a["url"], a["sha256"], asset, cache, downloader)
+        # Reuse only within the identity of this approved recipe/platform/asset.
+        component_cache = cache / identity(lock, name, arch) if cache is not None else None
+        acquire(a["url"], a["sha256"], asset, component_cache, downloader)
         binary = stage / c["binary"]
         if c["format"] == "binary":
             shutil.copyfile(asset, binary)
@@ -330,12 +338,49 @@ def prepare(lock, name, arch, output, cache=None, native=False, support=False, r
         binary.chmod(0o755)
         if support:
             for filename, checksum in c.get("support_assets", {}).items():
-                acquire(asset_url(c, filename), checksum, stage / filename, cache, downloader)
+                acquire(asset_url(c, filename), checksum, stage / filename, component_cache, downloader)
         if native:
             print(smoke(binary, c).strip())
         # No partial directory is exposed on failure.
         os.rename(stage, output)
     return output / c["binary"]
+
+
+def legacy_bindings(lock):
+    """Validate the compatibility boundary of the inherited installer template.
+
+    Nonmatching naming schemes, official Hysteria switch and repository moves
+    require the canonical installer/manager (C/D), not silent fallback.
+    """
+    c = lock["components"]
+    for name, repo, binary in (
+        ("sing-box", "SagerNet/sing-box", "sing-box"),
+        ("trusttunnel-server", "TrustTunnel/TrustTunnel", "trusttunnel_endpoint"),
+        ("trusttunnel-client", "TrustTunnel/TrustTunnelClient", "trusttunnel_client"),
+    ):
+        item = c[name]
+        require(item["release_repo"] == repo and item["binary"] == binary
+                and item["tag"] == "v" + item["version"] and item["format"] == "tar.gz",
+                f"{name}: incompatible inherited installer contract")
+    for arch, ttarch, sbarch in ((PLATFORMS[0], "x86_64", "amd64"), (PLATFORMS[1], "aarch64", "arm64")):
+        sb = c["sing-box"]
+        require(sb["assets"][arch]["name"] == f"sing-box-{sb['version']}-linux-{sbarch}.tar.gz",
+                "sing-box archive name does not match inherited installer")
+        for name, prefix in (("trusttunnel-server", "trusttunnel"), ("trusttunnel-client", "trusttunnel_client")):
+            item = c[name]
+            require(item["assets"][arch]["name"] == f"{prefix}-{item['tag']}-linux-{ttarch}.tar.gz",
+                    f"{name}: incompatible archive name")
+        client = c["hytr-client"]
+        require(client["binary"] == "trusttunnel_client-hytr-" + client["version"]
+                and client["tag"] == "hytr-client-v" + client["version"]
+                and client["assets"][arch]["name"] == client["binary"] + "-" + ttarch,
+                "HYTR client: incompatible binary layout")
+        hy = c["hysteria2"]
+        require(hy["kind"] == "patched" and hy["binary"] == "hytr-hysteria"
+                and hy["tag"] == "hytr-hysteria-v" + hy["version"]
+                and hy["assets"][arch]["name"] == "hysteria-q2048-" + sbarch,
+                "Hysteria2: incompatible inherited binary layout")
+    return c
 
 
 def legacy_manifest(lock, name):
@@ -350,7 +395,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("check")
     sub.add_parser("generate")
-    for action in ("identity", "verify-file", "prepare"):
+    for action in ("identity", "asset-name", "verify-file", "prepare"):
         p = sub.add_parser(action)
         p.add_argument("component")
         p.add_argument("arch")
@@ -375,6 +420,8 @@ def main():
             print("PASS registry and exact canonical lock; 5 components / 2 architectures")
         elif args.command == "identity":
             print(identity(lock, args.component, args.arch))
+        elif args.command == "asset-name":
+            print(resolve(lock, args.component, args.arch)[1]["name"])
         elif args.command == "changed":
             print(json.dumps(changed(read_lock(args.old), lock), separators=(",", ":")))
         elif args.command == "verify-file":
