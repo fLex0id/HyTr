@@ -47,7 +47,7 @@ jobs:
           bash tests/test_hyt.sh
           python3 tests/check_hyt_ui.py
   patched-client:
-    name: Patched network-monitor client (${{ matrix.arch }})
+    name: Reuse immutable verified TTClient r2 (${{ matrix.arch }})
     strategy:
       fail-fast: false
       matrix:
@@ -57,90 +57,76 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
-    permissions:
-      contents: read
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: TrustTunnel/TrustTunnelClient
-          ref: 232f151ea9864849a422666f1ce73ddc1bb4de3a
-          path: upstream
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.13'
-      - name: Apply exact source patch
-        run: python3 hytr/ttclient_patch.py upstream
-      - name: Public upstream build dependencies
+      - name: Fetch and verify exact previously released r2
         run: |
-          set -euxo pipefail
-          sudo apt-get update
-          sudo apt-get install -y ninja-build
-          python -m pip install -r upstream/requirements.txt 'conan~=2.12'
-          curl -fsSLo "$RUNNER_TEMP/llvm.sh" https://apt.llvm.org/llvm.sh
-          chmod 755 "$RUNNER_TEMP/llvm.sh"
-          sudo "$RUNNER_TEMP/llvm.sh" 21
-          sudo apt-get install -y libc++-21-dev libclang-rt-21-dev
-          echo /usr/lib/llvm-21/bin >> "$GITHUB_PATH"
-      - name: Build patched CLI and run configuration tests
-        working-directory: upstream
-        run: |
-          set -euxo pipefail
-          ./scripts/bootstrap_conan_deps.py
-          git clone --no-checkout https://github.com/AdguardTeam/NativeLibsCommon.git "$RUNNER_TEMP/native-libs-common"
-          git -C "$RUNNER_TEMP/native-libs-common" checkout --detach 9d05accbe1f22764350fd5dcd6726244be0b2b96
-          python3 "$GITHUB_WORKSPACE/hytr/network_monitor_patch.py" "$RUNNER_TEMP/native-libs-common"
-          conan export "$RUNNER_TEMP/native-libs-common" --user adguard --channel oss --version 8.2.1
-          # Keep the native Clang/Conan ABI; link only the LLVM C++ runtimes statically.
-          # CMake appends CXX_STANDARD_LIBRARIES after the target and transitive libraries.
-          libcxx="$(clang++ -print-file-name=libc++.a)"
-          libcxxabi="$(clang++ -print-file-name=libc++abi.a)"
-          test -f "$libcxx" && test -f "$libcxxabi"
-          libcxx="$(realpath "$libcxx")"
-          libcxxabi="$(realpath "$libcxxabi")"
-          cmake --preset clang-relwithdebinfo \
-            -DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ \
-            "-DCMAKE_CXX_STANDARD_LIBRARIES=-Wl,--start-group $libcxx $libcxxabi -Wl,--end-group -lm"
-          cmake --build cmake-build-clang-relwithdebinfo --target trusttunnel_client -j2
-          cmake --build cmake-build-clang-relwithdebinfo --target test_trusttunnel_config -j2
-          # GoogleTest discovery registers suite.case names, not the executable name.
-          config_test_regex='^TrustTunnel(ConfigTest|ExportTest|ConfigParseTest)[.]'
-          ctest --test-dir cmake-build-clang-relwithdebinfo -R "$config_test_regex" -N | tee "$RUNNER_TEMP/hytr-config-tests.txt"
-          grep -F 'TrustTunnelConfigParseTest.SocksBoundInterfaceDefaultsToAuto' "$RUNNER_TEMP/hytr-config-tests.txt"
-          grep -F 'TrustTunnelConfigParseTest.SocksBoundInterfaceIsPreserved' "$RUNNER_TEMP/hytr-config-tests.txt"
-          ctest --test-dir cmake-build-clang-relwithdebinfo -R "$config_test_regex" --output-on-failure --no-tests=error
+          set -euo pipefail
+          name=trusttunnel_client-hytr-1.3.0-r2-${{ matrix.arch }}
           mkdir -p "$RUNNER_TEMP/hytr-client"
-          name=trusttunnel_client-hytr-1.3.0-r2-${{ matrix.arch }}
-          install -m 755 cmake-build-clang-relwithdebinfo/trusttunnel/trusttunnel_client "$RUNNER_TEMP/hytr-client/$name"
-          "$RUNNER_TEMP/hytr-client/$name" --version
-          (cd "$RUNNER_TEMP/hytr-client"; sha256sum "$name" > "$name.sha256"; cp "$GITHUB_WORKSPACE/upstream/LICENSE" LICENSE)
-          # A portable candidate must not depend on LLVM runtime shared objects.
-          readelf -d "$RUNNER_TEMP/hytr-client/$name" | tee "$RUNNER_TEMP/hytr-needed.txt"
-          if grep -E 'NEEDED.*\[(libc\+\+|libc\+\+abi|libunwind|libstdc\+\+)\.so' "$RUNNER_TEMP/hytr-needed.txt"; then
-            echo "Unexpected C++ shared runtime dependency" >&2
-            exit 1
-          fi
-          ldd "$RUNNER_TEMP/hytr-client/$name" | tee "$RUNNER_TEMP/hytr-ldd.txt"
-          if grep -E 'not found|libc\+\+|libstdc\+\+|libunwind' "$RUNNER_TEMP/hytr-ldd.txt"; then exit 1; fi
-      - name: Rocky Linux 10 runtime smoke test (no extra libraries)
-        run: |
-          set -euxo pipefail
-          name=trusttunnel_client-hytr-1.3.0-r2-${{ matrix.arch }}
-          docker pull rockylinux/rockylinux:10
-          docker run --rm --network none --read-only --cap-drop ALL \
-            --security-opt no-new-privileges \
-            -v "$RUNNER_TEMP/hytr-client:/candidate:ro" \
-            rockylinux/rockylinux:10 /bin/sh -ec 'cat /etc/os-release; /candidate/"$1" --version' check "$name"
+          url=https://github.com/fLex0id/HyTr/releases/download/hytr-client-v1.3.0-r2
+          cd "$RUNNER_TEMP/hytr-client"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/$name" -o "$name"
+          grep -F "  $name" "$GITHUB_WORKSPACE/hytr/client-checksums-r2.txt" > "$name.sha256"
+          sha256sum -c "$name.sha256"
+          chmod 755 "$name"
+          "./$name" --version
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/LICENSE" -o LICENSE
       - uses: actions/upload-artifact@v4
         with:
           name: hytr-patched-client-${{ matrix.arch }}
           path: ${{ runner.temp }}/hytr-client/
           if-no-files-found: error
+  verified-hysteria:
+    name: Reuse exact successful A/B binaries
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify experimental artifact provenance and bytes
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48814425442" --jq .head_sha)" = ca39374a150e284f6209fdbb0be5fe62bca37f0e
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/48814425442" --jq .conclusion)" = success
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' \
+            -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/artifacts/16538231162/zip" -o "$RUNNER_TEMP/queue-bins.zip"
+          echo "653952548ea8b9385a7bf2dcd8130f4c0923a2ecebb16cf1708073050f0ff163  $RUNNER_TEMP/queue-bins.zip" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/queue-bins" "$RUNNER_TEMP/hysteria-candidate"
+          unzip -q "$RUNNER_TEMP/queue-bins.zip" -d "$RUNNER_TEMP/queue-bins"
+          cd "$RUNNER_TEMP/queue-bins"
+          sha256sum -c SHA256SUMS
+          for arch in amd64 arm64; do
+            name=hysteria-q2048-$arch
+            install -m 755 "$name" "$RUNNER_TEMP/hysteria-candidate/$name"
+            grep -Fx "$(sha256sum "$name")" SHA256SUMS
+          done
+          cp LICENSE QUIC-LICENSE queue.patch upstream-commit.txt quic-module.json "$RUNNER_TEMP/hysteria-candidate/"
+          cd "$RUNNER_TEMP/hysteria-candidate"
+          sha256sum hysteria-q2048-amd64 hysteria-q2048-arm64 > hysteria-checksums.txt
+          ./hysteria-q2048-amd64 version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-hysteria-q2048
+          path: ${{ runner.temp }}/hysteria-candidate/
+          if-no-files-found: error
+  hysteria-arm-smoke:
+    needs: [verified-hysteria]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-hysteria-q2048
+          path: ${{ runner.temp }}/hysteria
+      - name: Native arm64 executable smoke
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/hysteria"
+          sha256sum -c hysteria-checksums.txt
+          chmod 755 hysteria-q2048-arm64
+          ./hysteria-q2048-arm64 version
   integration:
-    needs: [patched-client]
+    needs: [patched-client, verified-hysteria, hysteria-arm-smoke]
     strategy:
       fail-fast: false
       matrix:
@@ -178,14 +164,22 @@ jobs:
         with:
           name: hytr-patched-client-aarch64
           path: ${{ runner.temp }}/components/aarch64
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-hysteria-q2048
+          path: ${{ runner.temp }}/hysteria
       - name: Bind exact component hashes for integration
         run: |
           set -euo pipefail
           for arch in x86_64 aarch64; do
             (cd "$RUNNER_TEMP/components/$arch"; sha256sum -c "trusttunnel_client-hytr-1.3.0-r2-$arch.sha256")
           done
-          cat "$RUNNER_TEMP"/components/*/*.sha256 > hytr/client-checksums-r2.txt
+          cat "$RUNNER_TEMP"/components/*/*.sha256 > "$RUNNER_TEMP/client-checksums.txt"
+          diff -u hytr/client-checksums-r2.txt "$RUNNER_TEMP/client-checksums.txt"
+          (cd "$RUNNER_TEMP/hysteria"; sha256sum -c hysteria-checksums.txt)
+          cp "$RUNNER_TEMP/hysteria/hysteria-checksums.txt" hytr/hysteria-checksums.txt
           python3 hytr/build.py
+          sha256sum dist/hytr.sh > "$RUNNER_TEMP/tested-hytr.sha256"
       - name: Native sing-box and network tools
         run: |
           set -euo pipefail
@@ -240,11 +234,18 @@ jobs:
           curl -q -fsSL --retry 3 --retry-all-errors "$url/hysteria-linux-amd64" -o hysteria-linux-amd64
           awk '$2 ~ /(^|\/)hysteria-linux-amd64$/ {print tolower($1)"  hysteria-linux-amd64"}' hashes.txt > hysteria.sha256
           sha256sum -c hysteria.sha256
-          install -m 755 hysteria-linux-amd64 hysteria
+          install -m 755 hysteria-linux-amd64 hysteria-old
+          install -m 755 "$RUNNER_TEMP/hysteria/hysteria-q2048-amd64" hysteria
           cd "$GITHUB_WORKSPACE"
+          bash hytr/check_transport_upgrade.sh "$RUNNER_TEMP/tt-bins/hysteria-old" "$RUNNER_TEMP/tt-bins/hysteria"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 hytr/check_link.py "$1"' check "$RUNNER_TEMP/tt-bins"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tested-installer-${{ matrix.mode }}
+          path: ${{ runner.temp }}/tested-hytr.sha256
+          if-no-files-found: error
   candidate:
-    needs: [preflight, patched-client, integration]
+    needs: [preflight, patched-client, verified-hysteria, hysteria-arm-smoke, integration]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -258,6 +259,18 @@ jobs:
         with:
           name: hytr-patched-client-aarch64
           path: candidate/aarch64
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-hysteria-q2048
+          path: candidate/hysteria
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-installer-link
+          path: tested/link
+      - uses: actions/download-artifact@v4
+        with:
+          name: tested-installer-direct
+          path: tested/direct
       - name: Bind exact tested component checksums to candidate
         id: package
         run: |
@@ -265,9 +278,13 @@ jobs:
           for arch in x86_64 aarch64; do
             (cd "candidate/$arch"; sha256sum -c "trusttunnel_client-hytr-1.3.0-r2-$arch.sha256")
           done
-          cat candidate/*/*.sha256 > hytr/client-checksums.txt
-          cp hytr/client-checksums.txt hytr/client-checksums-r2.txt
+          cat candidate/aarch64/*.sha256 candidate/x86_64/*.sha256 > hytr/client-checksums.txt
+          diff -u hytr/client-checksums-r2.txt hytr/client-checksums.txt
+          (cd candidate/hysteria; sha256sum -c hysteria-checksums.txt)
+          cp candidate/hysteria/hysteria-checksums.txt hytr/hysteria-checksums.txt
           python3 hytr/build.py
+          sha256sum -c tested/link/tested-hytr.sha256
+          sha256sum -c tested/direct/tested-hytr.sha256
           install -m 755 dist/hytr.sh candidate/hytr.sh
           install -m 755 tools/hytr-uninstall.sh candidate/hytr-uninstall.sh
           (cd candidate; sha256sum hytr.sh > hytr.sh.sha256; sha256sum hytr-uninstall.sh > hytr-uninstall.sh.sha256)

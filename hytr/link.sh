@@ -1,5 +1,6 @@
 # HYTR transport integration, experimental; shared HYT paths are exclusive.
 HYTR_LINK=/etc/hytr-link
+HYTR_HYSTERIA_BIN=/usr/local/bin/hytr-hysteria
 # IPv6 is only the outer transport: no changes to the kernel forwarding,
 # network manager, DNS or the protected IPv4 WireGuard/application path.
 hytr_ipv6_source() { python3 -c "$(hytr_link_python)" source6 "$@" 2>/dev/null; }
@@ -107,20 +108,68 @@ hytr_link_get() {
   python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); print(*(data[key] for key in sys.argv[2:]))' "$HYTR_LINK/meta.json" "$@"
 }
 hytr_link_check() { [[ -s $HYTR_LINK/meta.json ]] && systemctl is-active --quiet wg-quick@wg-hytr && systemctl is-active --quiet hytr-transport && nft list table inet hytr_link >/dev/null; }
+# Accept only the exact A/B-tested, release-approved transport.
+hytr_hysteria_hash() {
+  case $(uname -m) in
+    x86_64) printf '%s\n' "$HYTR_HY_HASH_AMD64";;
+    aarch64) printf '%s\n' "$HYTR_HY_HASH_ARM64";;
+    *) return 1;;
+  esac
+}
+hytr_hysteria_matches() {
+  local expected actual
+  expected=$(hytr_hysteria_hash) || return 1
+  [[ $expected =~ ^[a-f0-9]{64}$ && -f $HYTR_HYSTERIA_BIN && ! -L $HYTR_HYSTERIA_BIN && -x $HYTR_HYSTERIA_BIN ]] || return 1
+  actual=$(sha256sum "$HYTR_HYSTERIA_BIN") || return 1
+  [[ ${actual%% *} == "$expected" ]]
+}
 hytr_link_binary() {
-  local a url tmp h actual
+  local a expected tmp actual stage
   case $(uname -m) in x86_64) a=amd64;; aarch64) a=arm64;; *) return 1;; esac
-  url=https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0
+  expected=$(hytr_hysteria_hash) || return 1
+  [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет утверждённого SHA256 Hysteria2 для $a"; return 1; }
+  hytr_hysteria_matches && return 0
   tmp=$(mktemp -d) || return 1
-  if ! fetch "$url/hashes.txt" "$tmp/hashes" || ! fetch "$url/hysteria-linux-$a" "$tmp/bin"; then rm -rf "$tmp"; return 1; fi
-  # The manifest digest is pinned to the upstream release asset.
-  if ! printf '%s  %s\n' ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627 "$tmp/hashes" | sha256sum -c --status; then rm -rf "$tmp"; return 1; fi
-  h=$(awk -v n="hysteria-linux-$a" '{f=$2;sub(/^.*\//,"",f);if(f==n)print tolower($1)}' "$tmp/hashes")
-  actual=$(sha256sum "$tmp/bin"); actual=${actual%% *}
-  if [[ ! $h =~ ^[a-f0-9]{64}$ || $actual != "$h" ]]; then rm -rf "$tmp"; return 1; fi
-  install -m 755 "$tmp/bin" /usr/local/bin/hytr-hysteria || { rm -rf "$tmp"; return 1; }
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-hysteria-v2.14.0-q2048-r1/hysteria-q2048-$a" "$tmp/bin"; then
+    rm -rf "$tmp"; err "Проверенная сборка Hysteria2 недоступна"; return 1
+  fi
+  actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
+  if [[ ${actual%% *} != "$expected" ]]; then rm -rf "$tmp"; err "SHA256 Hysteria2 не совпадает"; return 1; fi
+  stage=$(mktemp "$(dirname "$HYTR_HYSTERIA_BIN")/.hytr-hysteria.XXXXXXXX") || { rm -rf "$tmp"; return 1; }
+  if ! install -m 755 "$tmp/bin" "$stage" ||
+     ! "$stage" version >>"$LOG" 2>&1 ||
+     ! mv -fT "$stage" "$HYTR_HYSTERIA_BIN"; then
+    rm -f "$stage"; rm -rf "$tmp"; return 1
+  fi
   rm -rf "$tmp"
-  /usr/local/bin/hytr-hysteria version >/dev/null
+  if command -v restorecon >/dev/null 2>&1; then restorecon "$HYTR_HYSTERIA_BIN" >>"$LOG" 2>&1 || true; fi
+  return 0
+}
+# Explicit apply/update only: retain keys, WireGuard and pairing configuration.
+hytr_link_upgrade_apply() {
+  local backup
+  if ! hytr_is_link || hytr_hysteria_matches; then role_apply; return; fi
+  [[ -f $HYTR_HYSTERIA_BIN && ! -L $HYTR_HYSTERIA_BIN && -x $HYTR_HYSTERIA_BIN ]] ||
+    { err "Сначала восстановите межсерверный транспорт"; return 1; }
+  hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }
+  backup=$(mktemp -d "$(dirname "$HYTR_HYSTERIA_BIN")/.hytr-transport-backup.XXXXXXXX") || return 1
+  cp -a -- "$HYTR_HYSTERIA_BIN" "$backup/old" || { rm -rf "$backup"; return 1; }
+  if ! hytr_link_binary; then rm -rf "$backup"; return 1; fi
+  if systemctl restart hytr-transport.service >>"$LOG" 2>&1 &&
+     unit_up hytr-transport 15 && hytr_link_check && role_apply; then
+    rm -rf "$backup"
+    ok "Hysteria2 2.14.0-q2048-r1: обновление применено"
+    return 0
+  fi
+  if cp -a "$backup/old" "$backup/restore" &&
+     mv -fT "$backup/restore" "$HYTR_HYSTERIA_BIN" &&
+     systemctl restart hytr-transport.service >>"$LOG" 2>&1 &&
+     unit_up hytr-transport 15 && hytr_link_check; then
+    rm -rf "$backup"; warn "Обновление Hysteria2 не применилось; прежний транспорт восстановлен"
+  else
+    warn "Откат Hysteria2 не подтверждён; резервная копия: $backup/old"
+  fi
+  return 1
 }
 hytr_link_pkgs() {
   os_detect
@@ -337,7 +386,7 @@ hytr_transport_cmd() {
     enable|repair) hytr_link_pkgs && hytr_link_apply;;
     stop) systemctl disable --now hytr-transport;;
     logs) journalctl -u hytr-transport -u wg-quick@wg-hytr -u hytr-link-guard -n 60 --no-pager;;
-    components) /usr/local/bin/hytr-hysteria version; wg --version;;
+    components) /usr/local/bin/hytr-hysteria version; if hytr_hysteria_matches; then ok "HYTR Hysteria2 2.14.0-q2048-r1 · SHA256 подтверждён"; else warn "Установлен другой бинарник Hysteria2"; fi; wg --version;;
     public) hytr_public_tt;;
     *) err "transport status|doctor|code|restart|enable|stop|repair|logs|components"; return 1;;
   esac

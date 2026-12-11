@@ -171,7 +171,7 @@ bash hytr-uninstall.sh
 |---|---|
 | HYTR | 0.3.3 |
 | sing-box | 1.14.8 |
-| Hysteria2 (межсерверный транспорт) | 2.14.0 |
+| Hysteria2 (межсерверный транспорт) | 2.14.0-q2048-r1 |
 | TrustTunnel Server | 1.3.1 |
 | TrustTunnelClient HYTR (link-режимы) | 1.3.0-r2 (после успешной CI-сборки) |
 
@@ -207,3 +207,5 @@ bash hytr/check_performance.sh
 HYTR 0.3.4: измеренное окно HTTP/2 512 КиБ, раздельные DNS/NSS проверки и ограниченная транзакционная коррекция `/etc/hosts`. Подробнее в [hytr/README.md](hytr/README.md).
 
 HYTR 0.3.5: отдельная сборка TrustTunnelClient r2 с исправлением начального состояния Linux NetworkMonitor. Компонент r1 остаётся неизменным.
+
+HYTR 0.3.6: увеличены две очереди QUIC межсерверного Hysteria2 до 2048; [A/B-эксперимент](https://github.com/fLex0id/HyTr/actions/runs/48814425442) показал сокращение потерь при 500 Мбит/с. Обновление с проверкой хеша и откатом. Прочие компоненты без изменений; см. [подробности](hytr/README.md).

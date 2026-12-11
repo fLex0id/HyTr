@@ -51,7 +51,7 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False):
+def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None):
     assert not (ingress6 and dual)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
@@ -95,6 +95,11 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         hy=d/"hysteria";shutil.copy2(bins/"hysteria",hy);hy.chmod(0o755)
         # The installed listener receives this capability from systemd.
         run("setcap","cap_net_bind_service+ep",str(hy))
+        oldhy=hy
+        if old_role is not None:
+            assert old_role in (G,E)
+            oldhy=d/"hysteria-old";shutil.copy2(bins/"hysteria-old",oldhy);oldhy.chmod(0o755)
+            run("setcap","cap_net_bind_service+ep",str(oldhy))
         ttclient=d/"trusttunnel_client";shutil.copy2(bins/"trusttunnel_client-hytr",ttclient);ttclient.chmod(0o755)
         sb=d/"sing-box";shutil.copy2(bins/"sing-box",sb);sb.chmod(0o755)
         run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb))
@@ -110,8 +115,8 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
             assert json.loads(subprocess.check_output(ns(n,"ip","-j","link","show","dev","wg-hytr")))[0]["mtu"]==1120
             configs[n]=hf
         # Match the shipped systemd service environment in the isolated lab.
-        server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",hy,"server","-c",configs[listener])
-        client_cmd=ns(connector,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",hy,"client","-c",configs[connector])
+        server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==listener else hy,"server","-c",configs[listener])
+        client_cmd=ns(connector,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==connector else hy,"client","-c",configs[connector])
         outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
         outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
         # Render the actual preserved application server and gateway, using only lab-specific paths.
@@ -291,3 +296,8 @@ if __name__=="__main__":
         one(bins,mode,"salamander","http2","salamander",outer6=True,ingress6=True)
         for outer6 in (False,True):
             one(bins,mode,"salamander","http2","salamander",outer6=outer6,dual=True)
+
+    # Verify both orders of a sequential upgrade against the old official binary.
+    for old_role in (G,E):
+        one(bins,"reverse-hy2","gecko","http2","gecko",outer6=True,dual=True,old_role=old_role)
+        print("PASS mixed official 2.14.0 / q2048",old_role,"old; IPv6 Gecko and Dual Stack",flush=True)

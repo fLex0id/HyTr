@@ -230,6 +230,16 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     rep('# Создано tt: сети, недоступные пользователям VPN (tt → Настройки → Запрещённые адреса).',
         '# Создано HYTR. Правила входящих подключений TrustTunnel.')
     rep('COMMANDS = {\n', 'COMMANDS = {\n    "deny-cidrs": lambda _: print("\\n".join(read_cidrs(DENY_LIST))),\n')
+    # Use the exact binaries from successful A/B run 48814425442.
+    hy_hashes={}
+    hy_manifest=ROOT/"hytr/hysteria-checksums.txt"
+    if hy_manifest.exists():
+        for line in hy_manifest.read_text().splitlines():
+            match=re.fullmatch(r"([0-9a-f]{64})  hysteria-q2048-(amd64|arm64)",line)
+            if not match or match[2] in hy_hashes: raise RuntimeError("Invalid Hysteria2 manifest")
+            hy_hashes[match[2]]=match[1]
+        if set(hy_hashes)!={"amd64","arm64"}: raise RuntimeError("Incomplete Hysteria2 manifest")
+    rep("HYTR_RELEASE_REPO=fLex0id/hytr", "HYTR_RELEASE_REPO=fLex0id/hytr\nHYTR_HY_HASH_AMD64="+hy_hashes.get("amd64","")+"\nHYTR_HY_HASH_ARM64="+hy_hashes.get("arm64",""))
     # Use the measured 512 KiB stream receive window, not a global TCP tweak.
     rep('[listen_protocols.http2]\n\n[listen_protocols.quic]', '[listen_protocols.http2]\ninitial_stream_window_size = 524288\n\n[listen_protocols.quic]')
     # Install DNS tooling before domain selection. Existing deployments get it
@@ -238,7 +248,7 @@ vpn.toml|$TT_DIR/vpn.toml|600|root:root|restart:trusttunnel''')
     rep('  DOMAIN=$(norm_domain "$DOMAIN")\n', '  DOMAIN=$(norm_domain "$DOMAIN")\n  hytr_hosts_prepare "$DOMAIN"\n')
     rep('  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n', '  DECOY_DOMAIN=$(norm_domain "$DECOY_DOMAIN"); [[ $DECOY_DOMAIN == "$DOMAIN" ]] && DECOY_DOMAIN=\n  hytr_hosts_prepare "$DECOY_DOMAIN"\n')
     rep('  host=$(norm_domain "$host") || die "Некорректный FQDN"\n', '  host=$(norm_domain "$host") || die "Некорректный FQDN"\n  hytr_hosts_prepare "$host"\n')
-    rep('    apply) role_apply ;;', '    apply) hytr_dns_dependencies || return 1\n      hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"\n      role_apply ;;')
+    rep('    apply) role_apply ;;', '    apply) hytr_dns_dependencies || return 1\n      hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"\n      hytr_link_upgrade_apply ;;')
     rep('  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"', '  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"\n  local dns_summary\n  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$(public_ip)"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi')
     code=(ROOT/"hytr/link.py").read_text().rstrip()
     link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))

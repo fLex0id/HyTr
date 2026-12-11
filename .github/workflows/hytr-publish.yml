@@ -48,6 +48,12 @@ jobs:
             grep -Fx "$hash  $name" client-checksums.txt
             grep -Fx "HYTR_TTC_HASH_${arch^^}=$hash" hytr.sh
           done
+          (cd hysteria; sha256sum -c hysteria-checksums.txt)
+          for arch in amd64 arm64; do
+            hash=$(sha256sum "hysteria/hysteria-q2048-$arch" | cut -d" " -f1)
+            grep -Fx "$hash  hysteria-q2048-$arch" hysteria/hysteria-checksums.txt
+            grep -Fx "HYTR_HY_HASH_${arch^^}=$hash" hytr.sh
+          done
       - name: Publish and verify immutable component assets
         shell: bash
         run: |
@@ -67,18 +73,44 @@ jobs:
           if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
             gh release edit "$tag" --draft=false --prerelease --latest=false
           fi
+      - name: Publish and verify exact experimental Hysteria2 promoted component
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=hytr-hysteria-v2.14.0-q2048-r1
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$SOURCE_SHA" --draft --prerelease --latest=false \
+              --title "HYTR Hysteria2 2.14.0-q2048-r1" \
+              --notes "Exact successful A/B run 48814425442 binaries, integrated in candidate run $RUN_ID. Queue limits 2048/2048; upstream 2.14.0." \
+              candidate/hysteria/hysteria-q2048-{amd64,arm64} candidate/hysteria/hysteria-checksums.txt \
+              candidate/hysteria/LICENSE candidate/hysteria/QUIC-LICENSE candidate/hysteria/queue.patch \
+              candidate/hysteria/upstream-commit.txt candidate/hysteria/quic-module.json
+          fi
+          mkdir -p hysteria-verify
+          gh release download "$tag" --pattern 'hysteria-q2048-*' --dir hysteria-verify
+          (cd hysteria-verify; sha256sum -c ../candidate/hysteria/hysteria-checksums.txt)
+          if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
+            gh release edit "$tag" --draft=false --prerelease --latest=false
+          fi
+          for arch in amd64 arm64; do
+            name=hysteria-q2048-$arch
+            curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/download/$tag/$name" -o "hysteria-verify/$name"
+            cmp "candidate/hysteria/$name" "hysteria-verify/$name"
+          done
+          (cd hysteria-verify; sha256sum -c ../candidate/hysteria/hysteria-checksums.txt)
       - name: Publish stable release from exact candidate
         shell: bash
         run: |
           set -euo pipefail
           version=$(cat hytr/VERSION)
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
           tag=v$version
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite." >&2; exit 1
           fi
           printf "HYTR %s. All required CI jobs passed (run %s). Installer and uninstaller packaged from the exact tested source commit %s. Real deployment performance must be measured independently.\n" "$version" "$RUN_ID" "$SOURCE_SHA" > release-notes.md
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
-            candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt
+            candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt candidate/hysteria/hysteria-checksums.txt
           # Verify stored draft bytes against the exact green candidate before exposing it.
           mkdir -p draft-verify
           gh release download "$tag" --pattern 'hytr*.sh*' --dir draft-verify
