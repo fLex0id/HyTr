@@ -55,3 +55,9 @@ These bytes are **not approved**. Compare amd64 Go buildinfo with exact released
 ## Safety and scope
 
 Latest stable release checked through API: `v0.3.6`. main `e19754db6668e836804e85883c326455c02c0b97`; QA `77924975f02eea5e88a47463d306371e52462062`. No changes to these branches or stable releases; no VPS access. Source-rebuild CI has contents:read and no publication job. Direct local clone remains unavailable (DNS), GitHub connector and CI used for work; local exact historical/diagnostic archives available and checked. B gate not closed; C not started. No automatic background development.
+
+## Confirmed q2048 rebuild checkpoint
+
+[Retry CI 48852517513](https://github.com/fLex0id/HyTr/actions/runs/48852517513) **PASS**; exact tested recipe SHA `d9b0c64e3b64f881e63bc7bb495f2e4f14ec840d`. [Job 150221481375](https://github.com/fLex0id/HyTr/actions/runs/48852517513/job/150221481375) shows both required VCS metadata records and two successful approved SHA256 checks: amd64 PASS, arm64 PASS. Rebuilt SHA256 matches the published approved assets for both architectures (amd64 `8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e`, arm64 `c484b682f3b1cc88241b30247ade4026a5431cf6f5d4644d7cc3200d6d36a045`). Artifact 16558274291, ZIP SHA256 `815856415e83f798bf9dbf4db2990c7eab19bf8c502d2d99379c2f2b337eca38`, expires 2027-03-11T18:54:58Z. Thus original q2048 binaries were reproduced from pinned source and the corrected historical recipe, not replaced. Native smoke of these exact bytes is already PASS in component CI. No publication or promotion.
+
+Latest main CI observations: preflight PASS; Reuse immutable published q2048 binaries PASS; Reuse immutable verified TTClient r2 (x86_64) PASS; Reuse immutable verified TTClient r2 (aarch64) PASS; hysteria-arm-smoke PASS; integration (direct) PASS; integration (link) IN_PROGRESS. Latest PTY: menu-contracts PASS. B remains open for R2 reconstruction, recipe input identities and final gate checks.
