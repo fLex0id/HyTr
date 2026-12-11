@@ -430,6 +430,30 @@ class DurableComponentTransaction:
         self._write_json(self.journal / "index.json", {**index, "pending": None})
         return True
 
+    def rollback(self, authorize):
+        """Explicit historical operation, never an emergency restoration.
+
+        Authorize the complete retained previous generation against independently
+        authenticated artifacts and compatibility policy before executing the
+        same durable update path. The current lock does not authorize arbitrary
+        legacy snapshots; missing old files cannot become a downgrade/removal.
+        """
+        self.recover()
+        index = self._index()
+        tx_require(index["accepted"] is not None, "no retained accepted generation")
+        directory, record = self._record(index["accepted"])
+        replacements = {}
+        for entry in record["entries"]:
+            key, old = entry["key"], entry["old"]
+            tx_require(old is not None, "historical generation contains absent component file")
+            path = self.manifest[key][0]
+            self._dir(path.parent)
+            tx_require(self._matches(self._metadata(path, missing=True), entry["new"]),
+                       "live component no longer matches accepted generation")
+            replacements[key] = (directory / ("old-" + key), old["sha256"])
+        tx_require(authorize(record, replacements), "historical generation is not authorized")
+        return self.execute(replacements)
+
     def execute(self, replacements):
         """Commit prepared bytes or restore the exact old generation on failure."""
         self.recover()

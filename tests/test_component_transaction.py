@@ -242,6 +242,48 @@ class DurableTests(unittest.TestCase):
         self.assertEqual(self.a.read_bytes(), b"new-a")
         self.assertIsNotNone(self.index()["pending"])
 
+    def test_explicit_rollback_requires_complete_authorization(self):
+        # Both files present in the retained generation, unlike an install.
+        self.b.write_bytes(b"old-b")
+        self.b.chmod(0o755)
+        self.assertTrue(self.transaction().execute(self.replacements()))
+        index = self.index()
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "not authorized"):
+            self.transaction().rollback(lambda record, files: False)
+        self.assertEqual(self.index(), index)
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertTrue(self.transaction().rollback(lambda record, files:
+                        set(files) == {"a", "b"} and all(
+                            hashlib.sha256(path.read_bytes()).hexdigest() == checksum
+                            for path, checksum in files.values())))
+        self.assertEqual(self.a.read_bytes(), b"old-a")
+        self.assertEqual(self.b.read_bytes(), b"old-b")
+        self.assertIsNone(self.index()["pending"])
+
+    def test_explicit_rollback_does_not_remove_initially_absent_dependency(self):
+        self.assertTrue(self.transaction().execute(self.replacements()))
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "absent component"):
+            self.transaction().rollback(lambda record, files: True)
+        self.assertEqual(self.b.read_bytes(), b"new-b")
+
+    def test_stale_staging_cleaned_only_inside_private_namespace(self):
+        base = self.root / "component-staging"
+        base.mkdir(mode=0o700)
+        stale = base / ("stage-" + "f"*32)
+        stale.mkdir(mode=0o700)
+        (stale / "fixture").write_bytes(b"stale")
+        with self.m.component_work(self.transaction()) as work:
+            self.assertFalse(stale.exists())
+            self.assertEqual(work.stat().st_mode & 0o777, 0o700)
+            (work / "fixture").write_bytes(b"new")
+        self.assertEqual(list(base.iterdir()), [])
+        unsafe = base / ("stage-" + "a"*32)
+        unsafe.symlink_to(self.live, target_is_directory=True)
+        with self.assertRaises(self.m.ComponentTransactionError):
+            with self.m.component_work(self.transaction()):
+                self.fail("unsafe staging traversed")
+        self.assertEqual(self.secret.read_bytes(), b"synthetic-keys-users-certs-pairing")
+
     def test_accepted_snapshot_is_not_implicit_rollback(self):
         self.assertTrue(self.transaction().execute(self.replacements()))
         self.assertFalse(self.transaction().recover())

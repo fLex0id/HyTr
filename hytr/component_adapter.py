@@ -3,6 +3,7 @@
 No public mutation CLI until D3. Production destinations, units and role health
 are fixed; tests may inject service/health implementations into Python only.
 """
+import contextlib
 import fcntl
 import platform
 import sys
@@ -200,8 +201,8 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager):
     names = selected_components(lock, role, mode, arch)
     requested = set(selected_components(lock, role, mode, arch, name))
     replacements = {}
-    # Recover before network access. A pending rollback never needs a download.
-    manager.recover()
+    # The operation entry has already recovered pending state under the lock.
+    # Preparation itself never mutates live paths.
     key = work / ADGUARD_KEY
     key.parent.mkdir(parents=True)
     key.write_bytes(base64.b64decode(EMBEDDED_GPG_KEY, validate=True))
@@ -250,16 +251,75 @@ def component_manager(lock, role, mode, arch, *, services=None, health=None, fau
         state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
 
 
+@contextlib.contextmanager
+def component_work(manager):
+    """Private, bounded staging namespace; caller owns global mutation lock.
+
+    No staged download is authoritative for rollback. A process killed during
+    preparation or commit leaves only this known private workspace, removable
+    after pending recovery has succeeded.
+    """
+    base = manager.journal.parent / "component-staging"
+    manager._dir(base.parent)
+    try:
+        base.mkdir(mode=0o700)
+        tx_sync_dir(base.parent)
+    except FileExistsError:
+        pass
+    manager._dir(base, private=True)
+    tx_require(shutil.rmtree.avoids_symlink_attacks, "unsafe staging cleanup implementation")
+    children = list(base.iterdir())
+    for child in children:
+        tx_require(re.fullmatch(r"stage-[a-f0-9]{32}", child.name) is not None,
+                   "unrecognized retained staging path")
+        manager._dir(child, private=True)
+    for child in children:
+        shutil.rmtree(child)
+    tx_sync_dir(base)
+    work = base / ("stage-" + secrets.token_hex(16))
+    work.mkdir(mode=0o700)
+    try:
+        yield work
+    finally:
+        try:
+            manager._dir(work, private=True)
+            shutil.rmtree(work)
+            tx_sync_dir(base)
+        except (OSError, ComponentTransactionError):
+            print("HYTR: private staging cleanup incomplete", file=sys.stderr)
+
+
 def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None):
     # Reject invalid explicit selection before any pending recovery or network I/O.
     selected_components(lock, role, mode, arch, name)
     manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault)
     manager.recover()
-    with tempfile.TemporaryDirectory(prefix="hytr-update-") as directory:
-        work = Path(directory)
+    with component_work(manager) as work:
         replacements = component_prepare_update(lock, role, mode, arch, name, work, manager)
         changed = manager.execute(replacements)
     return changed
+
+
+def component_explicit_rollback(lock, role, mode, arch, *, services=None, health=None):
+    """Authorize previous bytes against the current immutable approved set.
+
+    Historical alternate locks/versions require separate approval and migration
+    policy (D3/E). The retained emergency snapshot alone never authorizes them.
+    """
+    manager = component_manager(lock, role, mode, arch, services=services, health=health)
+    manager.recover()
+    tx_require(manager._index()["accepted"] is not None, "no retained accepted generation")
+    with component_work(manager) as work:
+        approved = component_prepare_update(lock, role, mode, arch, None, work, manager)
+        def authorize(record, replacements):
+            for entry in record["entries"]:
+                key, old = entry["key"], entry["old"]
+                _, mode_bits, uid, gid, _ = manager.manifest[key]
+                if (key not in approved or old["sha256"] != approved[key][1]
+                        or (old["mode"], old["uid"], old["gid"]) != (mode_bits, uid, gid)):
+                    return False
+            return True
+        return manager.rollback(authorize)
 
 
 def component_transaction_main(argv):

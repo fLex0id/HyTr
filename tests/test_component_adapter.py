@@ -70,7 +70,7 @@ class AdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(m, "prepare", side_effect=m.RegistryError("bad signature")):
             with self.assertRaises(m.RegistryError):
                 m.component_prepare_update(self.lock, "server", "direct-tt", "amd64", None, Path(d), manager)
-            manager.recover.assert_called_once()
+            manager.recover.assert_not_called()
             manager.execute.assert_not_called()
 
     def test_no_unknown_prior_binary_execution(self):
