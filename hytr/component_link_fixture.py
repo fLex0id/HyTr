@@ -13,6 +13,7 @@ from pathlib import Path
 import shutil
 import signal
 import subprocess
+import time
 import types
 
 from check_trusttunnel import run
@@ -138,13 +139,32 @@ class LinkTransactionFixture:
         assert all(not s["enabled"] for u, s in initial.items() if u != unit)
         other_pids = {u: m.service_snapshot(u)[1] for u in initial if u != unit}
 
+        def path_health(checks):
+            restarted = svc.take_transport_restart()
+            def probe(remaining):
+                deadline = time.monotonic() + remaining
+                if not svc.verify_running():
+                    return False
+                for command, expected in checks:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        return False
+                    try:
+                        result = subprocess.run(command, capture_output=True, timeout=min(10, left))
+                    except subprocess.TimeoutExpired:
+                        return False
+                    if result.returncode or (expected is not None and result.stdout != expected):
+                        return False
+                return True
+            start = time.monotonic()
+            ok = m.component_wait_health(probe, m.COMPONENT_LINK_CONVERGENCE if restarted else 30)
+            if restarted:
+                print("D2b real transport convergence", role, "healthy" if ok else "FAILED",
+                      "seconds=%.2f" % (time.monotonic() - start), flush=True)
+            return ok
+
         def health():
-            if not svc.verify_running():
-                return False
-            retry(through, marker, 30)
-            retry(through6, marker, 30)
-            run(*udp)
-            return True
+            return path_health(((through, marker), (through6, marker), (udp, None)))
 
         def update(**kw):
             return m.component_update(lock, role, mode, arch, "hysteria2", services=svc,
@@ -243,10 +263,7 @@ class LinkTransactionFixture:
             assert not stopped["trusttunnel-client.service"]["active"]
             binary.chmod(0o700)
             def link_only_health():
-                if not svc.verify_running():
-                    return False
-                retry(private, marker, 30)
-                return True
+                return path_health(((private, marker),))
             assert update(health=link_only_health)
             assert svc.capture(tuple(self.executables)) == stopped and link_only_health()
             assert binary.stat().st_mode & 0o777 == 0o755

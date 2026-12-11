@@ -172,6 +172,40 @@ class AdapterTests(unittest.TestCase):
             backend.restore((unit,), saved)
             ctl.assert_called_once_with("restart", unit)
 
+    def test_bounded_transport_convergence_requires_real_probe(self):
+        m = self.m
+        now = [0.0]
+        attempts = []
+        def clock():
+            return now[0]
+        def pause(seconds):
+            now[0] += seconds
+        def probe(remaining):
+            attempts.append(remaining)
+            return now[0] >= 60
+        self.assertTrue(m.component_wait_health(probe, 150, clock, pause))
+        self.assertEqual(now[0], 60)
+        self.assertGreater(len(attempts), 1)
+        self.assertTrue(all(x > 0 for x in attempts))
+        now[0] = 0
+        attempts.clear()
+        self.assertFalse(m.component_wait_health(lambda remaining: False, 150, clock, pause))
+        self.assertEqual(now[0], 150)
+
+    def test_transport_convergence_window_only_after_actual_restart(self):
+        m = self.m
+        unit = "hytr-transport.service"
+        backend = m.SystemdComponentServices({unit: Path("/usr/local/bin/hytr-hysteria")})
+        self.assertFalse(backend.take_transport_restart())
+        with patch.object(m, "component_systemctl") as ctl:
+            backend.activate((unit,), {unit: {"active": False, "enabled": False}})
+            self.assertFalse(backend.take_transport_restart())
+            ctl.assert_not_called()
+            backend.activate((unit,), {unit: {"active": True, "enabled": True}})
+            ctl.assert_called_once_with("restart", unit)
+            self.assertTrue(backend.take_transport_restart())
+            self.assertFalse(backend.take_transport_restart())
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

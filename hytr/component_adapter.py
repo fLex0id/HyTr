@@ -13,6 +13,10 @@ COMPONENT_JOURNAL = Path("/var/lib/tt/component-transactions")
 COMPONENT_INSTALLER = Path("/usr/local/sbin/hytr")
 COMPONENT_CONF = Path("/etc/tt/tt.conf")
 COMPONENT_LOCK = Path("/run/hytr.lock")
+# Existing link UDP session timeout 120s plus WireGuard keepalive 25s
+# and a small scheduling margin. Actual CI reconnect was observed at ~60s.
+# This is a synchronous acceptance deadline after an actual restart only.
+COMPONENT_LINK_CONVERGENCE = 150
 # Historical upstream 2.14.0, already exercised in both upgrade orders by CI.
 # This is a prior-state authorization, NEVER an install source or rollback target.
 LEGACY_HY_MANIFEST_URL = "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0/hashes.txt"
@@ -48,10 +52,41 @@ def component_systemctl(*args, capture=False, timeout=90):
                           stderr=subprocess.PIPE).stdout
 
 
+def component_wait_health(probe, seconds, clock=time.monotonic, pause=time.sleep):
+    """Bounded synchronous convergence; no service or network repair actions.
+
+    probe receives remaining seconds and must perform a real health check,
+    not merely a status/version check. It may return False for a transient
+    failure. The deadline is never extended by successive failures.
+    """
+    deadline = clock() + seconds
+    while True:
+        remaining = deadline - clock()
+        if remaining <= 0:
+            return False
+        if probe(remaining):
+            return clock() <= deadline
+        remaining = deadline - clock()
+        if remaining <= 0:
+            return False
+        pause(min(2.0, remaining))
+
+
 class SystemdComponentServices:
     """Only existing managed units. Never creates units or changes their commands."""
     def __init__(self, executables):
         self.executables = dict(executables)
+        self._transport_restarted = False
+
+    def restart(self, unit):
+        if unit == "hytr-transport.service":
+            self._transport_restarted = True
+        component_systemctl("restart", unit)
+
+    def take_transport_restart(self):
+        value = self._transport_restarted
+        self._transport_restarted = False
+        return value
 
     def state(self, unit, recovery=False):
         tx_require(unit in self.executables, "unmanaged unit")
@@ -81,7 +116,7 @@ class SystemdComponentServices:
     def activate(self, changed, saved):
         for unit in changed:
             if saved[unit]["active"]:
-                component_systemctl("restart", unit)
+                self.restart(unit)
 
     def restore(self, changed, saved):
         # Validate all units before changing any lifecycle state. A failed
@@ -111,7 +146,7 @@ class SystemdComponentServices:
             if activity in ("failed", "activating", "deactivating"):
                 component_systemctl("stop", unit)
                 component_systemctl("reset-failed", unit)
-            component_systemctl("restart", unit)
+            self.restart(unit)
 
     def running_matches_disk(self, unit, disk=None):
         disk = disk if disk is not None else disk_identity(self.executables[unit])
@@ -190,9 +225,20 @@ else
 fi
 exit 0
 '''
-    result = subprocess.run(["bash", "-c", code, "hytr-component-health", role, mode],
-                            timeout=125, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return result.returncode == 0 and services.verify_running()
+    def probe(remaining):
+        try:
+            result = subprocess.run(["bash", "-c", code, "hytr-component-health", role, mode],
+                                    timeout=min(125, remaining), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return False
+        return result.returncode == 0 and services.verify_running()
+
+    if services.take_transport_restart():
+        # A listener restart may leave its remote UDP client reconnecting for
+        # tens of seconds. Do not start a premature rollback while the original
+        # role/link health checks can still converge. No retries of mutations.
+        return component_wait_health(probe, COMPONENT_LINK_CONVERGENCE)
+    return probe(125)
 
 
 def component_legacy_hysteria(arch, work, checksum):
