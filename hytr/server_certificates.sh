@@ -43,7 +43,7 @@ hytr_srv_stage_cert() (
 )
 hytr_srv_choose_cert() {
   local def source existing path
-  local -a traefik_option=()
+  local -a traefik_option=() teleport_option=("teleport|Teleport ACME|использовать сертификат Teleport и синхронизировать копию")
   existing=$(cf CERT_CLIENT)
   def=$ACME_CLIENT
   source=$(hy_tp_default "$DOMAIN")
@@ -57,14 +57,14 @@ hytr_srv_choose_cert() {
     fi
   fi
   if hytr_traefik_available; then
-    traefik_option=("traefik|Traefik ACME (TP 2.3.0)|выпуск через TCP/443 и автоматическое обновление PEM")
-    if [[ -z $existing && -z ${ACME_CLIENT_OVERRIDE:-} ]]; then def=traefik; fi
+    traefik_option=("traefik|Traefik ACME|готовый сертификат или выпуск через TCP/443; автоматическое обновление PEM")
+    if [[ -z ${ACME_CLIENT_OVERRIDE:-} && ( -z $existing || $def == teleport ) ]]; then def=traefik; fi
+    if [[ $HYTR_SRV_CERT_MODE != teleport ]]; then teleport_option=(); fi
   elif [[ $HYTR_SRV_CERT_MODE == traefik || $def == traefik ]]; then
     err "Traefik недоступен; действующий источник не изменён"; return 1
   fi
   while :; do
-    choose HYTR_SRV_CERT_MODE "Источник TLS-сертификата VPS-2" "$def" "${traefik_option[@]}" \
-      "teleport|Teleport ACME|использовать сертификат Teleport и синхронизировать копию" \
+    choose HYTR_SRV_CERT_MODE "Источник TLS-сертификата VPS-2" "$def" "${traefik_option[@]}" "${teleport_option[@]}" \
       "external|Готовые PEM-файлы|внешний выпуск и продление" \
       "acme|Let's Encrypt (acme.sh)|выпуск и продление через TCP/80" \
       "certbot|Let's Encrypt (Certbot)|выпуск и продление через TCP/80"

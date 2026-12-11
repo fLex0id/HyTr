@@ -29,15 +29,16 @@ jobs:
           sed 's/hyt/hytr/g;s/HYT/HYTR/g' tests/check_hyt_ui.py > tests/check_hytr_ui.py
           python3 tests/check_hytr_ui.py
           bash dist/hytr.sh help
-      - name: Checkout TP 2.3.0 integration baseline
+      - name: Checkout TP 2.3.3 integration baseline
         uses: actions/checkout@v4
         with:
           repository: fLex0id/teleport
-          ref: ab7fa11663008f4d2ee8d30b921d981acf912f10
+          ref: 26cf37038fc1d99d9d69e10a841efc8c94a80a64
           path: tp-ci
       - name: TP certificate consumer and TCP gateway compatibility
         run: |
           sudo python3 tp-ci/tests/gateway-cert-test.py
+          bash hytr/check_traefik.sh tp-ci
       - name: Original HYT regression
         run: |
           python3 hyt/build.py
@@ -150,6 +151,8 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          # Candidate release is 0.3.2, not the former 0.3.1.
+          sed -i 's/0\.3\.1/0.3.2/g' tests/check_hytr_install.sh
           printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           mkdir -p "$RUNNER_TEMP/hytr-baseline"
           curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.3.0/hytr.sh -o "$RUNNER_TEMP/hytr-baseline/hytr.sh"
@@ -256,7 +259,7 @@ jobs:
             echo 'Candidate tag or release already exists; refusing overwrite.' >&2
             exit 1
           fi
-          printf 'HYTR 0.3.2 RC1. Exact source: %s. CI run: %s. Laboratory acceptance reported 12 PASS, 3 BLOCKED, 0 FAIL. Public IPv4 separation and public ACME remain unverified; intended for controlled deployment testing only. Stable release unchanged.\\n' "$SOURCE_SHA" "$RUN_ID" > release-notes.md
+          printf 'HYTR 0.3.2 RC1. Exact source: %s. CI run: %s. TP 2.3.3 integration revised. Public IPv4 separation and public ACME remain unverified; intended for controlled deployment testing only. Stable release unchanged.\\n' "$SOURCE_SHA" "$RUN_ID" > release-notes.md
           gh release create "$tag" --target "$SOURCE_SHA" --draft --prerelease --latest=false --title 'HYTR 0.3.2 RC1' --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt
           mkdir -p draft-verify
