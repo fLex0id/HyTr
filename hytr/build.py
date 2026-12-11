@@ -1,201 +1,100 @@
 #!/usr/bin/env python3
-"""Assemble the standalone HYTR installer from the shared gateway sources."""
+"""Compose the standalone HYTR installer from canonical source modules."""
 from pathlib import Path
-import hashlib, re, subprocess, sys
-from install_overlay import apply as apply_install_overlay
-from traefik_overlay import apply as apply_traefik_overlay
+import hashlib
+import re
+import subprocess
+import sys
+
 from python_payload import assemble as assemble_python
-from shell_payload import assemble_core, assemble_gateway
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT/"build"))
+from shell_payload import assemble_core, assemble_gateway, render_tokens
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "build"))
 from component_registry import load, legacy_bindings, resolve
 
-def main():
-    lock=load(ROOT)
-    components=legacy_bindings(lock)
-    subprocess.run([sys.executable,str(ROOT/"hyt/build.py")],check=True)
-    s=(ROOT/"dist/hyt.sh").read_text().replace("hyt","hytr").replace("HYT","HYTR")
-    ver=(ROOT/"hytr/VERSION").read_text().strip()
-    def rep(old,new):
-        nonlocal s
-        if s.count(old)!=1: raise RuntimeError("Base mismatch: "+old[:100])
-        s=s.replace(old,new,1)
-    # C2: discard the inherited Python payload before shell transformations.
-    # No HYTR Python source is produced by modifying TT/HYT anymore.
-    start="  cat <<'HYTR_PY_EOF'\n"
-    end="\nHYTR_PY_EOF\n"
-    if s.count(start)!=1 or s.count(end)!=1:
-        raise RuntimeError("Inherited Python heredoc boundary changed")
-    before, _, body = s.partition(start)
-    _, _, after = body.partition(end)
-    marker = start + "# canonical HYTR Python payload" + end
-    s = before + marker + after
-    # C3: retain the inherited server/gateway shell assembly temporarily,
-    # but the UI/core are now sourced directly from canonical modules.
-    ui_start = "# shellcheck shell=bash\n# ── Единый интерфейс:"
-    server_start = "# shellcheck shell=bash\n# ── Роль «сервер»:"
-    if s.count(ui_start)!=1 or s.count(server_start)!=1:
-        raise RuntimeError("Inherited UI/core boundary changed")
-    prefix, _, body = s.partition(ui_start)
-    _, sep, suffix = body.partition(server_start)
-    if not sep:
-        raise RuntimeError("Inherited UI/core order changed")
-    core_marker = "# canonical HYTR UI and core\n"
-    s = prefix + core_marker + sep + suffix
-    # C4: preserve the complete server role as canonical shell source.
-    gateway_start = "onoff() {"
-    if s.count(server_start)!=1 or s.count(gateway_start)!=1:
-        raise RuntimeError("Inherited server/gateway boundary changed")
-    prefix, _, body = s.partition(server_start)
-    _, sep, suffix = body.partition(gateway_start)
-    if not sep:
-        raise RuntimeError("Inherited server/gateway order changed")
-    server_marker = "# canonical HYTR server role\n"
-    s = prefix + server_marker + sep + suffix
-    # C5: canonical inherited gateway helpers and approved sing-box tokens.
-    main_start = "# shellcheck shell=bash\n# Separate edition entry point."
-    if s.count(gateway_start)!=1 or s.count(main_start)!=1:
-        raise RuntimeError("Inherited gateway/orchestration boundary changed")
-    prefix, _, body = s.partition(gateway_start)
-    _, sep, suffix = body.partition(main_start)
-    if not sep:
-        raise RuntimeError("Inherited gateway/orchestration order changed")
-    gateway_marker = "# canonical HYTR gateway helpers\n"
-    s = prefix + gateway_marker + sep + suffix
-    rep("SELF_VERSION=1.2.3","SELF_VERSION="+ver+"\nHYTR_RELEASE_REPO=fLex0id/hytr")
-    rep('main() {\n  local cmd=', 'hytr_manage() {\n  local cmd=')
-    # Scope the sing-box policy positively: kernel sockets can lack a skuid,
-    # so a negative UID comparison followed by unconditional rejects is unsafe.
-    # Preserve every existing sing-box accept/reject rule in the dedicated chain.
-    rep("    meta skuid != $uid return\n    ct state established,related accept", "    meta skuid $uid jump singbox_output\n  }\n  chain singbox_output {\n    ct state established,related accept")
-    # Keep the application layer, including the complete TrustTunnel server.
-    rep('p=${TT_PORT:-443}', 'p=${TT_PORT:-$(cf LINK_TT_PORT 443)}')
-    rep('address=; p=443; continue;', 'address=; p=$(cf LINK_TT_PORT 443); continue;')
-    rep('address=; user=; pass=; proto=; p=443', 'address=; user=; pass=; proto=; p=$(cf LINK_TT_PORT 443)')
-    # Only open public ACME in link mode. The private overlay rule is installed by link setup.
-    # Keep all server key/link operations. Exported gateway keys retain original hostname and port.
-    # Pinning redirects the client to the private overlay without changing the TLS identity.
-    rep('  gw_guard && hy_guard && gw_health','  { ! hytr_is_link || hytr_link_check; } && gw_guard && hy_guard && gw_health')
-    rep('  section "3. Сервер TrustTunnel" "Используйте готовый зарубежный сервер, tt или hytr."',
-        '  section "3. Сервер TrustTunnel" "Используйте готовый зарубежный сервер, tt или hytr."\n  if hytr_is_link; then note "Private link: 10.77.0.2:$(cf LINK_TT_PORT); TLS hostname remains unchanged."; fi')
-    rep('  hy_valid_port "$port" || die "Порт 443 запрещён"','  hy_valid_port "$port" || die "Порт 443 запрещён"\n  if hytr_is_link && [[ $(hytr_link_get listener) == True && $((10#$port)) == "$(hytr_link_get port)" ]]; then die "UDP/$port зарезервирован межсерверным транспортом; используйте другой порт"; fi')
-    # This assertion intentionally unchanged: the existing busy-port test protects the outer listener from hopping.
-    rep('  py_install || die "Не удалось установить Python-модуль"\n  conf_load',
-        '''  py_install || die "Не удалось установить Python-модуль"
-  conf_load
-  if hytr_is_link && [[ $cmd == install ]]; then
-    hytr_link_pkgs && hytr_link_apply || die "Link setup failed; retry install or use transport repair"
-  fi
-  if [[ $cmd == transport ]]; then hytr_transport_cmd "$r"; return; fi''')
-    rep('After=network-online.target firewalld.service\nWants=network-online.target\n[Service]\nUser=ttclient', '''After=network-online.target firewalld.service
-Wants=network-online.target
-$(if hytr_is_link; then printf '%s\\n' 'Requires=hytr-link-guard.service' 'After=hytr-link-guard.service wg-quick@wg-hytr.service hytr-transport.service'; fi)
-[Service]
-User=ttclient''')
-    # Preserve the original menus; append one submenu per role, including recovery.
-    rep('mi 3 "Журнал"; mi 0 "Выход"; mpick c','mi 3 "Журнал"; mi 4 "Межсерверный транспорт"; mi 0 "Выход"; mpick c')
-    rep('        3) "$BIN" logs ;;','        3) "$BIN" logs ;; 4) hytr_transport_menu ;;')
-    rep('mi 22 "Уведомления Telegram"; mi 0 "Выход"','mi 22 "Уведомления Telegram"; mi 23 "Межсерверный транспорт"; mi 0 "Выход"')
-    rep('21) "$BIN" doctor ;; 22) "$BIN" notify ;;','21) "$BIN" doctor ;; 22) "$BIN" notify ;; 23) hytr_transport_menu ;;')
-    rep('mi 16 "Диагностика"; mi 0 "Выход"','mi 16 "Диагностика"; mi 17 "Межсерверный транспорт"; mi 0 "Выход"')
-    rep('15) "$BIN" settings ;; 16) "$BIN" doctor ;;','15) "$BIN" settings ;; 16) "$BIN" doctor ;; 17) hytr_transport_menu ;;')
-    rep('      kv "TrustTunnel" "$(dot_state trusttunnel-client)"','      kv "TrustTunnel" "$(dot_state trusttunnel-client)"\n      kv "Транспорт" "$(cf LINK_MODE direct-tt)"')
-    rep('      kv "TrustTunnel" "$(dot_state trusttunnel) · $(srv_domain)"','      kv "TrustTunnel" "$(dot_state trusttunnel) · $(srv_domain):$(srv_port)"\n      kv "Транспорт" "$(cf LINK_MODE direct-tt)"')
-    rep('  note "Журнал: hytr logs. Не публикуйте ключи и необработанные журналы."','  if hytr_is_link; then hytr_link_status; fi\n  note "Журнал: hytr logs. Не публикуйте ключи и необработанные журналы."')
-    # The independent distribution uses stable GitHub Releases, not a mutable development branch.
-    rep('  if ! fetch "https://raw.githubusercontent.com/$TT_REPO/main/hytr/VERSION" "$tmp/version"; then rm -rf "$tmp"; return 1; fi\n  ver=$(cat "$tmp/version")',
-        '  local tag\n  tag=$(gh_latest "$HYTR_RELEASE_REPO")\n  ver=${tag#v}\n  if [[ -z $ver ]]; then rm -rf "$tmp"; warn "Стабильный релиз HYTR недоступен"; return 1; fi')
-    rep('https://github.com/$TT_REPO/releases/download/hytr-v$ver/hytr.sh.sha256','https://github.com/$HYTR_RELEASE_REPO/releases/download/v$ver/hytr.sh.sha256')
-    rep('https://github.com/$TT_REPO/releases/download/hytr-v$ver/hytr.sh','https://github.com/$HYTR_RELEASE_REPO/releases/download/v$ver/hytr.sh')
-    # Fresh-install rollback: do not restart units that were absent before application.
-    rep('  err "Нет выхода через TrustTunnel"; return 1','  journalctl -u trusttunnel-client -u sing-box -n 40 --no-pager >>"$LOG" 2>&1 || true\n  err "Нет выхода через TrustTunnel"; return 1')
 
-    # A pinned upstream client is used only in link mode. A source build with
-    # no CI-produced checksums must fail closed instead of silently using the
-    # official client, which ignores SOCKS bound_if in v1.3.0.
-    hashes={a: resolve(lock, "hytr-client", a)[1]["sha256"] for a in ("x86_64","aarch64")}
-    rep("SELF_VERSION="+ver, "SELF_VERSION="+ver+"\nHYTR_TTC_HASH_X86_64="+hashes.get("x86_64","")+"\nHYTR_TTC_HASH_AARCH64="+hashes.get("aarch64",""))
-    rep('gw_stage() {\n  local s=$1', '''gw_stage() {
-  local s=$1
-  if hytr_is_link; then hytr_client_prepare || return 1; fi''')
-    rep('gw_units() {\n  local d=$1', '''gw_units() {
-  local d=$1 client_bin
-  client_bin=$(hytr_client_path) || return 1''')
-    rep('ExecStart=$TTC_DIR/trusttunnel_client --config $TTC_DIR/trusttunnel_client.toml', 'ExecStart=$client_bin --config $TTC_DIR/trusttunnel_client.toml')
-    # The server hook runs before its listening TCP socket is created.
-    rep('mi 23 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 0 "Выход"')
-    rep('23) hytr_transport_menu ;;', '23) hytr_transport_menu ;; 24) hytr_network_menu ;;')
-    rep('mi 17 "Межсерверный транспорт"; mi 0 "Выход"', 'mi 17 "Межсерверный транспорт"; mi 18 "Сеть и производительность"; mi 0 "Выход"')
-    rep('17) hytr_transport_menu ;;', '17) hytr_transport_menu ;; 18) hytr_network_menu ;;')
-    rep('mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 0 "Назад"', 'mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 13 "Почему выбран маршрут домена"; mi 0 "Назад"')
-    rep('      10|11|12) d=; local default key', '      13) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      10|11|12) d=; local default key')
-    s=apply_install_overlay(s)
-    # Gecko is optional and does not change existing ingress defaults or HYT.
-    rep("choose mode \"Обфускация\" \"$(cf HY_MODE salamander)\" \"salamander|Salamander|\" \"none|Без обфускации|\"", "choose mode \"Обфускация\" \"$(cf HY_MODE salamander)\" \"salamander|Salamander|\" \"none|Без обфускации|\" \"gecko|Gecko (экспериментальный)|Требуется поддержка клиента\"")
-    rep("choose value \"Обфускация\" \"$(cf HY_MODE)\" \"salamander|Salamander|\" \"none|Без обфускации|\"", "choose value \"Обфускация\" \"$(cf HY_MODE)\" \"salamander|Salamander|\" \"none|Без обфускации|\" \"gecko|Gecko (экспериментальный)|Требуется поддержка клиента\"")
-    rep("[[ $mode == salamander || $mode == none ]] || die \"Неверный режим\"", "[[ $mode == salamander || $mode == none || $mode == gecko ]] || die \"Неверный режим\"")
-    rep("[[ $r == salamander || $r == none ]] || die \"obfs salamander|none\"", "[[ $r == salamander || $r == none || $r == gecko ]] || die \"obfs salamander|none|gecko\"")
-    rep("           obfs salamander|none | hop", "           obfs salamander|none|gecko | hop")
-    # gw_apply already validates the generated sing-box configuration and rolls back on failure.
-    # Optional outer IPv6 only; the application and all existing IPv4 routes remain unchanged.
-    rep("      iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}')", "      iface=${HYTR_FW_IF:-}; if [[ -z $iface ]]; then iface=$(ip -4 route get 1.1.1.1 | awk '{for(i=1;i<=NF;i++) if($i==\"dev\"){print $(i+1);exit}}'); fi")
-    rep("  local dns uid hop port table=''", "  local dns uid hop port table='' table6='' listen\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if [[ $listen != :: && $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned \"$listen\" || { err \"Недоступен IPv6 входа\"; return 1; }; fi")
-    rep("  # Всё применяется одной транзакцией; при выключенном port hopping таблицы hytr_hop не остаётся.", "  if [[ -n $hop && $listen != 0.0.0.0 ]]; then\n    if [[ $listen == :: ]]; then\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" fib daddr type local udp dport $hop counter redirect to :$port\n  }\n}\"\n    else\n      table=''\n      table6=\"table ip6 hytr_hop {\n  chain prerouting {\n    type nat hook prerouting priority dstnat; policy accept;\n    iifname != \\\"lo\\\" ip6 daddr $listen udp dport $hop counter dnat to [$listen]:$port\n  }\n}\"\n    fi\n  fi\n  # Обе семьи обновляются одной транзакцией; чужие таблицы не затрагиваются.")
-    rep("delete table ip hytr_hop\n$table", "delete table ip hytr_hop\ntable ip6 hytr_hop\ndelete table ip6 hytr_hop\n$table\n$table6")
-    rep("    nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"Port hopping не включился\"; return 1; }", "    local listen\n    listen=$(cf HY_LISTEN 0.0.0.0)\n    if [[ $listen == 0.0.0.0 || $listen == :: ]]; then\n      nft list table ip hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"IPv4 Port hopping не включился\"; return 1; }\n    fi\n    if [[ $listen == :: ]]; then\n      nft list table ip6 hytr_hop | grep -F \"redirect to :$(cf HY_PORT)\" >/dev/null || { err \"IPv6 Port hopping не включился\"; return 1; }\n    elif [[ $listen != 0.0.0.0 ]]; then\n      nft list table ip6 hytr_hop | grep -F \"dnat to [$listen]:$(cf HY_PORT)\" >/dev/null || { err \"IPv6 Port hopping не включился\"; return 1; }\n    fi")
-    rep("local host port mode names='' cert key cmode=external hop tp_source='' existing=0", "local host port mode names='' cert key cmode=external hop tp_source='' existing=0 listen")
-    rep("  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"", "  host=$(norm_domain \"$host\") || die \"Некорректный FQDN\"\n  listen=$(cf HY_LISTEN 0.0.0.0)\n  if (( ! existing )); then\n    listen=$(hytr_pick_ingress_address \"$listen\") || die \"IPv6 входа не готов\"\n  elif [[ $listen == :: ]]; then\n    hytr_ipv6_source >/dev/null || die \"IPv6 входа недоступен\"\n  elif [[ $listen != 0.0.0.0 ]]; then\n    hytr_ipv6_routed \"$listen\" || die \"Сохранённый IPv6 входа недоступен\"\n  fi\n  if [[ $listen == :: ]]; then note \"Вход: Dual Stack; TLS SNI $host\"; elif [[ $listen != 0.0.0.0 ]]; then note \"Вход: IPv6 $listen; TLS SNI остаётся $host\"; fi")
-    rep("conf_set ROLE gateway HY_HOST \"$host\" HY_PORT \"$port\" HY_MODE \"$mode\"", "conf_set ROLE gateway HY_HOST \"$host\" HY_PORT \"$port\" HY_MODE \"$mode\" HY_LISTEN \"$listen\"")
-    rep("  if ! gw_apply; then\n    if [[ -n $install_backup ]]; then", "  if ! hytr_ingress_apply; then\n    if [[ -n $install_backup ]]; then")
-    rep("  fw_open \"$port/udp\" || { systemctl stop sing-box; die \"Не удалось открыть UDP/$port\"; }", "")
-    rep("&& gw_apply && fw_open \"$(cf HY_PORT)/udp\" && systemctl enable", "&& gw_apply && hytr_open_ingress \"$(cf HY_PORT)/udp\" && systemctl enable")
-    rep("nft delete table ip hytr_hop 2>/dev/null || true; } && fw_close", "nft delete table ip hytr_hop 2>/dev/null || true; nft delete table ip6 hytr_hop 2>/dev/null || true; } && fw_close")
-    rep("  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"", "  kv \"Вход\" \"$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)\"\n  kv \"Адрес входа\" \"$(cf HY_LISTEN 0.0.0.0)\"")
-    rep("    install) hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"", "    install) hytr_ipv6_report\n      hytr_event INFO \"Роль: $(role); режим: $(cf LINK_MODE direct-tt)\"")
-    rep("hy_links() { # в stdout только ссылки, пояснения — в stderr\n  local uri alt\n  uri=$(py hy uri \"$1\") || return 1\n  printf '%s\\n' \"$uri\"\n  [[ -n $(cf HY_HOP) ]] || return 0\n  alt=$(py hy uri-ports \"$1\") || return 1\n  note \"Выше — ссылка с параметром mport: приложение без его поддержки подключится на основной порт без прыжков.\" >&2\n  note \"Ниже — для официального клиента Hysteria (диапазон на месте порта):\" >&2\n  printf '%s\\n' \"$alt\"\n}", "hy_links() { # в stdout только ссылки, пояснения — в stderr\n  local uri alt family=${2:-auto} f\n  if [[ $family == all ]]; then\n    hy_links \"$1\" auto || return 1\n    for f in ipv4 ipv6; do\n      if ! hy_links \"$1\" \"$f\"; then warn \"Профиль $f недоступен: проверьте DNS\" >&2; fi\n    done\n    return 0\n  fi\n  uri=$(py hy uri \"$1\" \"$family\") || return 1\n  if [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then note \"Профиль: $family\" >&2; fi\n  printf '%s\\n' \"$uri\"\n  [[ -n $(cf HY_HOP) ]] || return 0\n  alt=$(py hy uri-ports \"$1\" \"$family\") || return 1\n  note \"Выше — ссылка с параметром mport; ниже — для официального клиента Hysteria:\" >&2\n  printf '%s\\n' \"$alt\"\n}")
-    rep("  hy_links \"$1\" || return 1", "  if [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then hy_links \"$1\" all || return 1; else hy_links \"$1\" || return 1; fi")
-    rep("    show) need_role gateway; hy_links \"$r\" ;;", "    show) need_role gateway; if [[ -n ${3:-} ]]; then hy_links \"$r\" \"$3\"; elif [[ $(cf HY_LISTEN 0.0.0.0) == :: ]]; then hy_links \"$r\" all; else hy_links \"$r\"; fi ;;")
-    rep("    qr) need_role gateway; local uri; uri=$(py hy uri \"$r\")", "    qr) need_role gateway; local uri; uri=$(py hy uri \"$r\" \"${3:-auto}\")")
-    rep("           udp auto|tunnel|block | disable | enable | renew", "           udp auto|tunnel|block | disable | enable | renew\n           ingress [status|ipv4|ipv6|dual] [IPv6]\n           show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]")
-    rep("mi 24 \"Сеть и производительность\"; mi 0 \"Выход\"", "mi 24 \"Сеть и производительность\"; mi 25 \"Семейство IP входа\"; mi 0 \"Выход\"")
-    rep("24) hytr_network_menu ;;", "24) hytr_network_menu ;; 25) hytr_ingress_menu ;;")
-    s=apply_traefik_overlay(s)
-    rep('    settings) need_role server; srv_settings_menu ;;',
-        '    settings) need_role server; srv_settings_menu ;;\n    egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;')
-    rep('  server: add NAME | del NAME | users | key NAME | link NAME',
-        '  server: add NAME | del NAME | users | key NAME | link NAME\n          egress [status|menu|off|set IP]')
-    # Use the exact binaries from successful A/B run 48814425442.
-    hy_hashes={a: resolve(lock, "hysteria2", a)[1]["sha256"] for a in ("amd64","arm64")}
-    rep("HYTR_RELEASE_REPO=fLex0id/hytr", "HYTR_RELEASE_REPO=fLex0id/hytr\nHYTR_HY_HASH_AMD64="+hy_hashes.get("amd64","")+"\nHYTR_HY_HASH_ARM64="+hy_hashes.get("arm64",""))
-    # Use the measured 512 KiB stream receive window, not a global TCP tweak.
-    # Install DNS tooling before domain selection. Existing deployments get it
-    # on the explicit apply (including the existing transactional updater).
-    rep('  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"', '  pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"\n    hytr_dns_dependencies || die "Не удалось установить DNS-диагностику"')
-    rep('  host=$(norm_domain "$host") || die "Некорректный FQDN"\n', '  host=$(norm_domain "$host") || die "Некорректный FQDN"\n  hytr_hosts_prepare "$host"\n')
-    rep('    apply) role_apply ;;', '    apply) hytr_dns_dependencies || return 1\n      hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"\n      hytr_link_upgrade_apply ;;')
-    rep('  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"', '  kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"\n  local dns_summary\n  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$(public_ip)"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi')
-    code=(ROOT/"hytr/link.py").read_text().rstrip()
-    link="\n".join((ROOT/"hytr"/name).read_text() for name in ("install_ui.sh","secret_input.sh","server_certificates.sh","traefik.sh","performance.sh","routing.sh","link.sh"))
-    rep('\nmain "$@"\n','\n'+link+'\nhytr_link_python() {\n  cat <<\'HYTR_LINK_PY_EOF\'\n'+code+'\nHYTR_LINK_PY_EOF\n}\nmain "$@"\n')
-    # Canonical Python fragments share the original namespace and definition order.
-    # The single emitted heredoc is byte-for-byte compatible with the legacy runtime.
-    rep(marker, start + assemble_python(ROOT) + "HYTR_PY_EOF\n")
-    rep(core_marker, assemble_core(ROOT, components))
-    rep(server_marker, (ROOT/"src/hytr/sh/server.sh").read_text(encoding="utf-8"))
-    rep(gateway_marker, assemble_gateway(ROOT, components["sing-box"]))
-    # These literals occur in inherited prompts, paths and version guards.
-    # Replacing the complete approved versions preserves the old bytes for 0.3.6.
-    s=s.replace("1.3.0-r2", components["hytr-client"]["version"])
-    s=s.replace("2.14.0-q2048-r1", components["hysteria2"]["version"])
-    py=s.split("  cat <<'HYTR_PY_EOF'\n",1)[1].split("\nHYTR_PY_EOF\n",1)[0]+"\n"
-    compile(py,"tt.py","exec")
-    compile(code,"link.py","exec")
-    s=re.sub(r"(?m)^PY_SHA=[a-f0-9]+$", "PY_SHA="+hashlib.sha256(py.encode()).hexdigest()[:16],s,count=1)
-    p=ROOT/"dist/hytr.sh"
-    p.write_text(s);p.chmod(0o755)
-    subprocess.run(["bash","-n",str(p)],check=True)
-    lock_bytes=(ROOT/"components.lock.json").read_bytes()
-    (p.parent/"components.lock.json").write_bytes(lock_bytes)
-    (p.parent/"components.lock.json.sha256").write_text(hashlib.sha256(lock_bytes).hexdigest()+"  components.lock.json\n")
-    print("HYTR built:",p,hashlib.sha256(p.read_bytes()).hexdigest())
-if __name__=="__main__": main()
+def read(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def heredoc(name, code, tag):
+    if tag in code.splitlines():
+        raise ValueError(f"Reserved heredoc delimiter in {name}")
+    return f"{name}() {{\n  cat <<'{tag}'\n{code.rstrip()}\n{tag}\n}}\n"
+
+
+def main():
+    lock = load(ROOT)
+    components = legacy_bindings(lock)
+    version = read("hytr/VERSION").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+        raise ValueError("Invalid HYTR version")
+    py = assemble_python(ROOT)
+    code = read("hytr/link.py").rstrip()
+    compile(py, "tt.py", "exec")
+    compile(code, "link.py", "exec")
+    client = components["hytr-client"]
+    hy = components["hysteria2"]
+    hashes = {
+        arch: resolve(lock, "hytr-client", arch)[1]["sha256"]
+        for arch in ("x86_64", "aarch64")
+    }
+    hy_hashes = {
+        arch: resolve(lock, "hysteria2", arch)[1]["sha256"]
+        for arch in ("amd64", "arm64")
+    }
+    header = (
+        "#!/usr/bin/env bash\n"
+        "# hytr: standalone Hysteria2 + TrustTunnel\n"
+        "set -uo pipefail\n"
+        "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
+        "umask 022\n"
+        f"SELF_VERSION={version}\n"
+        f"HYTR_TTC_HASH_X86_64={hashes['x86_64']}\n"
+        f"HYTR_TTC_HASH_AARCH64={hashes['aarch64']}\n"
+        "HYTR_RELEASE_REPO=fLex0id/hytr\n"
+        f"HYTR_HY_HASH_AMD64={hy_hashes['amd64']}\n"
+        f"HYTR_HY_HASH_ARM64={hy_hashes['arm64']}\n"
+        f"PY_SHA={hashlib.sha256(py.encode()).hexdigest()[:16]}\n"
+    )
+    orchestration = render_tokens(read("src/hytr/sh/main.sh.in"), {
+        "@HYTR_CLIENT_VERSION@": (client["version"], 1),
+    })
+    link_template = render_tokens(read("hytr/link.sh.in"), {
+        "@HYTR_CLIENT_VERSION@": (client["version"], 3),
+        "@HYTR_HYSTERIA_VERSION@": (hy["version"], 3),
+    })
+    link = "\n".join(read("hytr/" + name) for name in (
+        "install_ui.sh", "secret_input.sh", "server_certificates.sh",
+        "traefik.sh", "performance.sh", "routing.sh",
+    )) + "\n" + link_template
+    s = "".join((
+        header, assemble_core(ROOT, components),
+        read("src/hytr/sh/server.sh"),
+        assemble_gateway(ROOT, components["sing-box"], client["version"]),
+        orchestration, read("src/hytr/sh/certificates.sh"),
+        read("src/hytr/sh/menu.sh"),
+        heredoc("py_source", py, "HYTR_PY_EOF"), "\n",
+        heredoc("gpg_key", read("src/keys/adguard-trusttunnel.asc"), "HYTR_GPG_EOF"), "\n",
+        link, "\n", heredoc("hytr_link_python", code, "HYTR_LINK_PY_EOF"),
+        'main "$@"\n',
+    ))
+    if re.search(r"@[A-Z][A-Z0-9_]+@", s):
+        raise ValueError("Unresolved canonical source token")
+    p = ROOT / "dist/hytr.sh"
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(s, encoding="utf-8")
+    p.chmod(0o755)
+    subprocess.run(["bash", "-n", str(p)], check=True)
+    lock_bytes = (ROOT / "components.lock.json").read_bytes()
+    (p.parent / "components.lock.json").write_bytes(lock_bytes)
+    (p.parent / "components.lock.json.sha256").write_text(
+        hashlib.sha256(lock_bytes).hexdigest() + "  components.lock.json\n",
+        encoding="utf-8",
+    )
+    print("HYTR built:", p, hashlib.sha256(p.read_bytes()).hexdigest())
+
+
+if __name__ == "__main__":
+    main()

@@ -45,6 +45,21 @@ jobs:
             python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
             python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
           fi
+      - name: Prove canonical HYTR build independence from legacy TT/HYT sources
+        run: |
+          set -euo pipefail
+          isolated="$RUNNER_TEMP/canonical-only"
+          mkdir -p "$isolated/src"
+          cp -a hytr build components.toml components.lock.json "$isolated/"
+          cp -a src/hytr src/keys "$isolated/src/"
+          test ! -e "$isolated/hyt"
+          test ! -e "$isolated/src/lib"
+          test ! -e "$isolated/src/py"
+          python3 "$isolated/hytr/build.py"
+          cmp dist/hytr.sh "$isolated/dist/hytr.sh"
+          cmp dist/components.lock.json "$isolated/dist/components.lock.json"
+          test ! -e "$isolated/dist/hyt.sh"
+          echo "PASS canonical-only build, no legacy TT/HYT source inputs"
       - name: Compare raw PTY transition transcripts
         run: |
           python3 .github/scripts/hytr-menu-transitions.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh \

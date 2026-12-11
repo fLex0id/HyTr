@@ -130,7 +130,7 @@ hytr_link_binary() {
   [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет утверждённого SHA256 Hysteria2 для $a"; return 1; }
   hytr_hysteria_matches && return 0
   tmp=$(mktemp -d) || return 1
-  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-hysteria-v2.14.0-q2048-r1/hysteria-q2048-$a" "$tmp/bin"; then
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-hysteria-v@HYTR_HYSTERIA_VERSION@/hysteria-q2048-$a" "$tmp/bin"; then
     rm -rf "$tmp"; err "Проверенная сборка Hysteria2 недоступна"; return 1
   fi
   actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
@@ -158,7 +158,7 @@ hytr_link_upgrade_apply() {
   if systemctl restart hytr-transport.service >>"$LOG" 2>&1 &&
      unit_up hytr-transport 15 && hytr_link_check && role_apply; then
     rm -rf "$backup"
-    ok "Hysteria2 2.14.0-q2048-r1: обновление применено"
+    ok "Hysteria2 @HYTR_HYSTERIA_VERSION@: обновление применено"
     return 0
   fi
   if cp -a "$backup/old" "$backup/restore" &&
@@ -386,7 +386,7 @@ hytr_transport_cmd() {
     enable|repair) hytr_link_pkgs && hytr_link_apply;;
     stop) systemctl disable --now hytr-transport;;
     logs) journalctl -u hytr-transport -u wg-quick@wg-hytr -u hytr-link-guard -n 60 --no-pager;;
-    components) /usr/local/bin/hytr-hysteria version; if hytr_hysteria_matches; then ok "HYTR Hysteria2 2.14.0-q2048-r1 · SHA256 подтверждён"; else warn "Установлен другой бинарник Hysteria2"; fi; wg --version;;
+    components) /usr/local/bin/hytr-hysteria version; if hytr_hysteria_matches; then ok "HYTR Hysteria2 @HYTR_HYSTERIA_VERSION@ · SHA256 подтверждён"; else warn "Установлен другой бинарник Hysteria2"; fi; wg --version;;
     public) hytr_public_tt;;
     *) err "transport status|doctor|code|restart|enable|stop|repair|logs|components"; return 1;;
   esac
@@ -429,7 +429,7 @@ hytr_inner_port_fixed() { local outer_port=$2; hytr_inner_port "$1"; }
 
 # Separate immutable executable; never overwrite the GPG-verified upstream client.
 hytr_client_path() {
-  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-1.3.0-r2"
+  if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-@HYTR_CLIENT_VERSION@"
   else printf '%s\n' "$TTC_DIR/trusttunnel_client"; fi
 }
 hytr_client_prepare() {
@@ -447,9 +447,9 @@ hytr_client_prepare() {
     actual=$(sha256sum "$target") || return 1
     [[ ${actual%% *} != "$expected" ]] || return 0
   fi
-  name=trusttunnel_client-hytr-1.3.0-r2-$a
+  name=trusttunnel_client-hytr-@HYTR_CLIENT_VERSION@-$a
   tmp=$(mktemp -d) || return 1
-  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v1.3.0-r2/$name" "$tmp/bin"; then
+  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v@HYTR_CLIENT_VERSION@/$name" "$tmp/bin"; then
     rm -rf "$tmp"; err "Проверенный компонент HYTR недоступен"; return 1
   fi
   actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }

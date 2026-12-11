@@ -412,9 +412,9 @@ sb_version() { "$SB_BIN" version 2>/dev/null | awk 'NR==1{print "v"$3}'; }
 gw_update_client() {
   if hytr_is_link; then
     section "Клиент TrustTunnel" "HYTR: проверенная сборка с привязкой SOCKS к wg-hytr"
-    if [[ -n ${1:-} && $1 != 1.3.0-r2 ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
+    if [[ -n ${1:-} && $1 != @HYTR_CLIENT_VERSION@ ]]; then err "Обновление link-клиента выполняется через проверенный релиз HYTR"; return 1; fi
     hytr_client_prepare && gw_apply || return 1
-    ok "Клиент HYTR 1.3.0-r2 проверен"
+    ok "Клиент HYTR @HYTR_CLIENT_VERSION@ проверен"
     return 0
   fi
   local cur want bk
