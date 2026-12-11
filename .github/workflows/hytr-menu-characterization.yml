@@ -9,6 +9,8 @@ on:
       - 'hyt/**'
       - 'src/**'
       - 'build/**'
+      - 'tests/baseline/**'
+      - 'tests/test_component_runtime.py'
       - 'config/**'
       - 'components/**'
       - 'components.toml'
