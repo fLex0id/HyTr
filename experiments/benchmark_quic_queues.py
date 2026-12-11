@@ -82,9 +82,14 @@ def measure(variant, rate, repetition):
             go(n,"ip","-6","addr","add",addr+"/64","dev",dev,"nodad")
             go(n,"tc","qdisc","replace","dev",dev,"root","netem","limit","20000",
                "delay","19.5ms","rate","1gbit")
-            # Match the production UDP buffer floors on each fresh namespace.
-            go(n,"sysctl","-qw","net.core.rmem_max=16777216","net.core.wmem_max=16777216",
-               "net.core.rmem_default=1048576")
+            # Some kernels expose these settings only in the initial netns.
+            # The disposable runner is configured before creating namespaces.
+            for key, value in (("rmem_max",16777216),("wmem_max",16777216),
+                               ("rmem_default",1048576),("wmem_default",212992)):
+                name="net.core."+key
+                check=subprocess.run(ns(n,"sysctl","-n",name),capture_output=True,text=True)
+                if check.returncode==0 and int(check.stdout.strip())!=value:
+                    go(n,"sysctl","-qw",f"{name}={value}")
         link.D = d / "tls"
         link.D.mkdir()
         run("openssl","req","-x509","-newkey","ec","-pkeyopt","ec_paramgen_curve:prime256v1",
