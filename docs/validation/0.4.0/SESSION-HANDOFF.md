@@ -94,3 +94,7 @@ sha256sum dist/hytr.sh components.lock.json
 ## 10. D2a checkpoint
 
 D1 PASS saved in 49c54dd. D2a implementation 94d2d07e8c0fec7b96b5fbf5a48cd30d26828921 (embedded durable transaction kernel). Focused 48881321449 and preflight 48881321411 PASS, 13/13 new Linux tests, actual SIGKILL recovery, unchanged lock and baseline. Direct PASS; Link/package not yet accepted. Details in D2-GATE.md. D2 remains OPEN; no live update adapter yet. Next D2b: fixed compatible role manifest, authenticate all dependencies, stage native config validation, systemd capture/restart/restore and existing role/link health. Gateway primary stopped + active interserver link is a valid prior state. Explicit historical version migration/rollback and old entry point unification are D3. No main/production changes.
+
+## 11. Final D2a gate
+
+Owner accepted. Main CI 48881321411 8/8, artifact 16574660305, exact installer and lock verified. D2a PASS, D2b is next; do not rerun accepted D2a separately. D2 remains open until actual adapter/service/network acceptance, then D3 and E/B2. Stop before F for independent QA. See D2-GATE.
