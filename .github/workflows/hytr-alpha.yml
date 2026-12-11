@@ -20,10 +20,22 @@ jobs:
           bash -n dist/hytr.sh
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
           python3 -m unittest discover -s hytr -p 'test_link.py' -v
+          python3 -m unittest discover -s tests -p test_component_runtime.py -v
           bash hytr/check_regressions.sh
           bash hytr/check_install_ui.sh
           python3 hytr/check_masked.py
           bash hytr/check_performance.sh
+      - name: D1 native approved-component inspection (read-only)
+        run: |
+          set -euo pipefail
+          source <(sed '$d' dist/hytr.sh)
+          # Exercise the actual embedded manager against all five approved
+          # components. These are inspection commands, not system installs.
+          hytr_component_python > "$RUNNER_TEMP/component-inspect.py"
+          python3 -I "$RUNNER_TEMP/component-inspect.py" check server direct-tt
+          python3 -I "$RUNNER_TEMP/component-inspect.py" check gateway direct-tt
+          python3 -I "$RUNNER_TEMP/component-inspect.py" check gateway reverse-hy2 hytr-client
+          python3 -I "$RUNNER_TEMP/component-inspect.py" check gateway reverse-hy2 hysteria2
       - name: HYTR inherited direct-mode regressions and PTY
         run: |
           sed 's/hyt/hytr/g;s/HYT/HYTR/g' tests/test_hyt.sh | bash
@@ -173,7 +185,8 @@ jobs:
             https://github.com/fLex0id/HyTr/releases/download/v0.3.6/hytr.sh -o "$RUNNER_TEMP/reference.sh"
           python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
           cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
-          cmp "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          # D changes installer bytes; preserve all frozen functional comparisons.
+          sha256sum dist/hytr.sh
           python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
           python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
       - name: Native sing-box and network tools

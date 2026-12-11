@@ -2,6 +2,7 @@
 """Compose the standalone HYTR installer from canonical source modules."""
 from pathlib import Path
 import hashlib
+import base64
 import re
 import subprocess
 import sys
@@ -31,10 +32,22 @@ def main():
     version = read("hytr/VERSION").strip()
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         raise ValueError("Invalid HYTR version")
+    lock_bytes = (ROOT / "components.lock.json").read_bytes()
     py = assemble_python(ROOT)
     code = read("hytr/link.py").rstrip()
     compile(py, "tt.py", "exec")
     compile(code, "link.py", "exec")
+    # Shared B1 verification code, exact canonical lock and existing GPG key.
+    # No tomllib or checkout dependency at runtime.
+    component_code = (
+        read("build/component_common.py") + "\n"
+        + "EMBEDDED_LOCK = " + repr(base64.b64encode(lock_bytes).decode("ascii")) + "\n"
+        + "EMBEDDED_LOCK_SHA256 = " + repr(hashlib.sha256(lock_bytes).hexdigest()) + "\n"
+        + "EMBEDDED_GPG_KEY = " + repr(base64.b64encode(
+            (ROOT / "src/keys/adguard-trusttunnel.asc").read_bytes()).decode("ascii")) + "\n\n"
+        + read("hytr/component_runtime.py")
+    )
+    compile(component_code, "hytr-components.py", "exec")
     client = components["hytr-client"]
     hy = components["hysteria2"]
     hashes = {
@@ -79,6 +92,8 @@ def main():
         heredoc("py_source", py, "HYTR_PY_EOF"), "\n",
         heredoc("gpg_key", read("src/keys/adguard-trusttunnel.asc"), "HYTR_GPG_EOF"), "\n",
         link, "\n", heredoc("hytr_link_python", code, "HYTR_LINK_PY_EOF"),
+        "\n", read("hytr/component_inspect.sh"), "\n",
+        heredoc("hytr_component_python", component_code, "HYTR_COMPONENT_PY_EOF"),
         'main "$@"\n',
     ))
     if re.search(r"@[A-Z][A-Z0-9_]+@", s):
@@ -88,7 +103,6 @@ def main():
     p.write_text(s, encoding="utf-8")
     p.chmod(0o755)
     subprocess.run(["bash", "-n", str(p)], check=True)
-    lock_bytes = (ROOT / "components.lock.json").read_bytes()
     (p.parent / "components.lock.json").write_bytes(lock_bytes)
     (p.parent / "components.lock.json.sha256").write_text(
         hashlib.sha256(lock_bytes).hexdigest() + "  components.lock.json\n",

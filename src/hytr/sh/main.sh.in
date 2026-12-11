@@ -583,6 +583,16 @@ hytr_manage() {
     guard) [[ $(role) == gateway && $(cf EDITION) == hytr ]] && gw_guard; return ;;
     guard-sb) [[ $(role) == gateway && $(cf EDITION) == hytr ]] && hy_guard; return ;;
   esac
+  # Explicit component inspection must precede py_install, package/service
+  # changes and the active-gateway guard. Legacy no-argument update remains
+  # until the unified transaction in D2/D3; unknown actions never update.
+  if [[ $cmd == components && -n $r ]]; then
+    case $r in
+      status|check|verify) [[ $# -le 3 ]] || return 1
+        hytr_components_inspect "$r" "${3:-}"; return ;;
+      *) err "Неизвестная или ещё неподдерживаемая операция components: $r"; return 1 ;;
+    esac
+  fi
   os_detect
   install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Не удалось подготовить каталоги"
   if [[ $cmd == install ]]; then

@@ -47,7 +47,8 @@ class RegistryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work)
             (root / "build").mkdir()
-            shutil.copyfile(reg.ROOT / "build/component_registry.py", root / "build/component_registry.py")
+            for filename in ("component_registry.py", "component_common.py"):
+                shutil.copyfile(reg.ROOT / "build" / filename, root / "build" / filename)
             for filename in ("components.toml", "components.lock.json"):
                 shutil.copyfile(reg.ROOT / filename, root / filename)
 

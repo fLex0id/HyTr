@@ -6,6 +6,7 @@ on:
       - 'components.toml'
       - 'components.lock.json'
       - 'build/component_registry.py'
+      - 'build/component_common.py'
       - 'tests/test_component_registry.py'
       - '.github/workflows/hytr-components.yml'
   workflow_dispatch:

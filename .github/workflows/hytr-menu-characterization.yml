@@ -33,18 +33,19 @@ jobs:
           echo "6ec5dd7094ade11a302736af6e49ebb66685a337ec5e3d20c42991702086bfff  $RUNNER_TEMP/reference.sh" | sha256sum -c
           python3 hytr/build.py
           bash -n dist/hytr.sh
-          if [[ $(cat hytr/VERSION) == 0.3.6 ]]; then cmp "$RUNNER_TEMP/reference.sh" dist/hytr.sh; fi
-      - name: Compare frozen CLI, renderer contracts and component lock during byte-preserving C migration
+          # C exact-byte gate was closed at 11111f9. D adds runtime features;
+          # immutable reference hashes and full functional comparisons remain mandatory.
+          sha256sum dist/hytr.sh
+      - name: Compare frozen CLI, renderer contracts and approved component lock
         run: |
           set -euo pipefail
-          if [[ $(cat hytr/VERSION) == 0.3.6 ]]; then
-            echo "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json" | sha256sum -c
-            python3 build/component_registry.py check
-            python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
-            cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
-            python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
-            python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
-          fi
+          echo "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json" | sha256sum -c
+          python3 build/component_registry.py check
+          python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
+          cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
+          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
+          python3 -m unittest discover -s tests -p test_component_runtime.py -v
       - name: Prove canonical HYTR build independence from legacy TT/HYT sources
         run: |
           set -euo pipefail
