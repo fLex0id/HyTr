@@ -47,7 +47,7 @@ class LinkTransactionFixture:
                             Path("/opt/trusttunnel") if role == "server" else Path("/opt/trusttunnel_client")]
         if role == "gateway":
             self.directories += [Path("/etc/sing-box"), Path("/var/lib/sing-box")]
-        self.binaries = [Path("/usr/local/bin/hytr-hysteria")]
+        self.binaries = [Path("/usr/local/bin/hytr-hysteria")] if mode != "direct-tt" else []
         if role == "gateway":
             self.binaries += [Path("/usr/local/bin/sing-box")]
         self.unit_files = [Path("/etc/systemd/system") / unit for unit in self.executables]
@@ -140,6 +140,22 @@ class LinkTransactionFixture:
 
     def exercise(self, through, through6, private, upstream, udp, retry, marker, protected, legacy_migration=False, bootstrap=False):
         m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
+        if mode == "direct-tt":
+            assert bootstrap and role == "gateway"
+            paths = [*protected, Path("/etc/sing-box/config.json")]
+            before = self.hashes(paths)
+            states = svc.capture(tuple(self.executables))
+            assert all(v["active"] for v in states.values())
+            pids = {u: m.service_snapshot(u)[1] for u in self.executables}
+            def health():
+                return (svc.verify_running() and all(subprocess.run(c,capture_output=True,timeout=12).stdout == marker
+                        for c in (through, through6)) and subprocess.run(udp,capture_output=True,timeout=12).returncode == 0)
+            assert health()
+            assert not m.component_update(lock,role,mode,arch,services=svc,health=health)
+            assert self.hashes(paths) == before and svc.capture(tuple(self.executables)) == states
+            assert {u: m.service_snapshot(u)[1] for u in self.executables} == pids and health()
+            print("PASS D3 actual Direct gateway bootstrap; official TT client, no transport, IPv4/IPv6 TCP+UDP and no-op",flush=True)
+            return
         unit = "hytr-transport.service"
         binary = self.files["hysteria2"][0]
         old_digest = m.digest(binary)

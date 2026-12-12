@@ -276,6 +276,11 @@ jobs:
         run: |
           python3 hytr/ci_prepare_legacy.py "$RUNNER_TEMP/tt-bins"
           sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --legacy-migration
+      - name: D3 actual clean Direct gateway bootstrap
+        if: matrix.mode == 'direct'
+        run: |
+          sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --direct-bootstrap
       - name: D3 actual clean and partial paired bootstrap
         if: matrix.mode == 'link'
         run: sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --bootstrap-transaction

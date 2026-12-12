@@ -53,6 +53,8 @@ def clean_ns(name):
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None,legacy_migration=False,bootstrap=False):
     assert not (ingress6 and dual)
+    direct = mode == "direct-tt"
+    assert not direct or (bootstrap and transaction_role == G and old_role is None)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
         for n in (G,E):
@@ -84,43 +86,13 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         else:
             assert subprocess.run(ns(G,sys.executable,ROOT/"hytr/link.py","source6"),capture_output=True,timeout=8).returncode!=0
         go(E,"ip","addr","add",ORIGIN+"/32","dev","lo")
-        # Use the actual shipped renderer and actual certificate pin.
-        link.D=d/"listener"
-        link.D.mkdir(mode=0o755)
-        certificate(link.D/"cert.pem",link.D/"key.pem","hytr.local")
-        for f in ("cert.pem","key.pem"):readable(link.D/f,"hytr-link")
-        der=subprocess.check_output(["openssl","x509","-in",str(link.D/"cert.pem"),"-outform","DER"])
-        outer_port=443 if mode=="reverse-hy2" else 4444
-        token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",outer_port,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
-        hy=d/"hysteria";shutil.copy2(bins/"hysteria",hy);hy.chmod(0o755)
-        # The installed listener receives this capability from systemd.
-        run("setcap","cap_net_bind_service+ep",str(hy))
-        oldhy=hy
-        if old_role is not None:
-            assert old_role in (G,E)
-            oldhy=d/"hysteria-old";shutil.copy2(bins/"hysteria-old",oldhy);oldhy.chmod(0o755)
-            run("setcap","cap_net_bind_service+ep",str(oldhy))
-        ttclient=d/"trusttunnel_client";shutil.copy2(bins/("trusttunnel_client-r1" if legacy_migration else "trusttunnel_client-hytr"),ttclient);ttclient.chmod(0o755)
+        ttclient=d/"trusttunnel_client";shutil.copy2(bins/("trusttunnel_client" if direct else "trusttunnel_client-r1" if legacy_migration else "trusttunnel_client-hytr"),ttclient);ttclient.chmod(0o755)
         sb=d/"sing-box";shutil.copy2(bins/"sing-box",sb);sb.chmod(0o755)
         run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb))
         sb_gateway=sb
         if legacy_migration:
             sb_gateway=d/"sing-box-old";shutil.copy2(bins/"sing-box-old",sb_gateway);sb_gateway.chmod(0o755)
             run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb_gateway))
-        configs={}
-        for n,is_listener in ((listener,True),(connector,False)):
-            meta,wg,cfg,guard=link.render(token,is_listener)
-            nd=d/n;nd.mkdir(mode=0o755)
-            wgfile=nd/"wg-hytr.conf";wgfile.write_text(wg);wgfile.chmod(0o600)
-            gf=nd/"guard.nft";gf.write_text(guard)
-            hf=nd/"hy.json";hf.write_text(json.dumps(cfg));readable(hf,"hytr-link")
-            go(n,"nft","-c","-f",gf);go(n,"nft","-f",gf)
-            go(n,"wg-quick","up",wgfile)
-            assert json.loads(subprocess.check_output(ns(n,"ip","-j","link","show","dev","wg-hytr")))[0]["mtu"]==1120
-            configs[n]=hf
-        # Match the shipped systemd service environment in the isolated lab.
-        server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==listener else hy,"server","-c",configs[listener])
-        client_cmd=ns(connector,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==connector else hy,"client","-c",configs[connector])
         managed=None
         if transaction_role is not None:
             from component_link_fixture import LinkTransactionFixture
@@ -130,18 +102,49 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
             managed.setup()
             if bootstrap:
                 managed.bootstrap_before_start()
-        if transaction_role==listener:
-            managed.start("hytr-transport.service",listener,oldhy,["server","-c",configs[listener]],"hytr-link",prepared_existing=bootstrap)
-            outer_server=None
-        else:
-            outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
-        if transaction_role==connector:
-            managed.start("hytr-transport.service",connector,oldhy,["client","-c",configs[connector]],"hytr-link",prepared_existing=bootstrap)
-            outer_client=None
-        else:
-            outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
-        if bootstrap:
-            managed.bootstrap_partial()
+        if not direct:
+            # Use the actual shipped renderer and actual certificate pin.
+            link.D=d/"listener"
+            link.D.mkdir(mode=0o755)
+            certificate(link.D/"cert.pem",link.D/"key.pem","hytr.local")
+            for f in ("cert.pem","key.pem"):readable(link.D/f,"hytr-link")
+            der=subprocess.check_output(["openssl","x509","-in",str(link.D/"cert.pem"),"-outform","DER"])
+            outer_port=443 if mode=="reverse-hy2" else 4444
+            token=link.encode(mode,obfs,(gw6 if listener==G else exit6) if outer6 else "8.8.8.8",outer_port,os.urandom(16),hashlib.sha256(der).digest(),TT_PORT)
+            hy=d/"hysteria";shutil.copy2(bins/"hysteria",hy);hy.chmod(0o755)
+            # The installed listener receives this capability from systemd.
+            run("setcap","cap_net_bind_service+ep",str(hy))
+            oldhy=hy
+            if old_role is not None:
+                assert old_role in (G,E)
+                oldhy=d/"hysteria-old";shutil.copy2(bins/"hysteria-old",oldhy);oldhy.chmod(0o755)
+                run("setcap","cap_net_bind_service+ep",str(oldhy))
+            configs={}
+            for n,is_listener in ((listener,True),(connector,False)):
+                meta,wg,cfg,guard=link.render(token,is_listener)
+                nd=d/n;nd.mkdir(mode=0o755)
+                wgfile=nd/"wg-hytr.conf";wgfile.write_text(wg);wgfile.chmod(0o600)
+                gf=nd/"guard.nft";gf.write_text(guard)
+                hf=nd/"hy.json";hf.write_text(json.dumps(cfg));readable(hf,"hytr-link")
+                go(n,"nft","-c","-f",gf);go(n,"nft","-f",gf)
+                go(n,"wg-quick","up",wgfile)
+                assert json.loads(subprocess.check_output(ns(n,"ip","-j","link","show","dev","wg-hytr")))[0]["mtu"]==1120
+                configs[n]=hf
+            # Match the shipped systemd service environment in the isolated lab.
+            server_cmd=ns(listener,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==listener else hy,"server","-c",configs[listener])
+            client_cmd=ns(connector,"runuser","-u","hytr-link","--","env","HYSTERIA_DISABLE_UPDATE_CHECK=1",oldhy if old_role==connector else hy,"client","-c",configs[connector])
+            if transaction_role==listener:
+                managed.start("hytr-transport.service",listener,oldhy,["server","-c",configs[listener]],"hytr-link",prepared_existing=bootstrap)
+                outer_server=None
+            else:
+                outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
+            if transaction_role==connector:
+                managed.start("hytr-transport.service",connector,oldhy,["client","-c",configs[connector]],"hytr-link",prepared_existing=bootstrap)
+                outer_client=None
+            else:
+                outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
+            if bootstrap:
+                managed.bootstrap_partial()
         # Render the actual preserved application server and gateway, using only lab-specific paths.
         embedded=d/"embedded.py"
         text=(ROOT/"dist/hytr.sh").read_text()
@@ -187,9 +190,9 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         elif ingress6: config["HY_LISTEN"]=gw6
         tt.write_file(tt.CONF,"".join('%s="%s"\n'%kv for kv in config.items()),0o600)
         tt.ep_save(ep);tt.ep_cmd(["pin"])
-        assert pathlib.Path(tt.PIN_FILE).read_text()=="10.77.0.2:%d\n"%TT_PORT
+        assert pathlib.Path(tt.PIN_FILE).read_text()==("%s:%d\n"%(exit_ip if direct else "10.77.0.2",TT_PORT))
         tt.render_client(str(gw))
-        assert 'bound_if = "wg-hytr"' in (gw/"trusttunnel_client.toml").read_text()
+        assert ('bound_if = "wg-hytr"' in (gw/"trusttunnel_client.toml").read_text()) == (not direct)
         readable(gw/"trusttunnel_client.toml","ttclient")
         tt.hy_cmd(["init","ci"])
         cfg=tt.build_singbox(config)
@@ -206,20 +209,24 @@ gw_guard && hy_guard
         # A normal public TT request must fail, while TLS through the overlay succeeds.
         base=["curl","-q","--noproxy","*","-fsS","--connect-timeout","2","--max-time","4","--cacert",str(cert/"fullchain.pem")]
         url="https://vpn.test:%d/marker"%TT_PORT
-        private=ns(G,*base,"--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url)
-        print("CHECK",mode,obfs,proto,"private TLS before TrustTunnelClient",flush=True)
-        try:
+        if direct:
+            private=ns(G,*base,"--resolve","vpn.test:%d:%s"%(TT_PORT,exit_ip),url)
             retry(private,MARK)
-            retry(ns(G,"runuser","-u","ttclient","--",*base,"--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url),MARK)
-        except (RuntimeError, subprocess.TimeoutExpired):
-            link_diagnostics(mode, "private TLS")
-            raise
-        # Force the old application's wrong-interface route to fail. The
-        # corrected client below must succeed with the identical firewall.
-        wrong=ns(G,"runuser","-u","ttclient","--",*base,"--interface","hytrg","--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url)
-        assert subprocess.run(wrong,capture_output=True,timeout=7).returncode!=0
-        public=ns(G,*base,"--resolve","vpn.test:%d:%s"%(TT_PORT,exit_ip),url)
-        assert subprocess.run(public,capture_output=True,timeout=7).returncode!=0
+        else:
+            private=ns(G,*base,"--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url)
+            print("CHECK",mode,obfs,proto,"private TLS before TrustTunnelClient",flush=True)
+            try:
+                retry(private,MARK)
+                retry(ns(G,"runuser","-u","ttclient","--",*base,"--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url),MARK)
+            except (RuntimeError, subprocess.TimeoutExpired):
+                link_diagnostics(mode, "private TLS")
+                raise
+            # Force the old application's wrong-interface route to fail. The
+            # corrected client below must succeed with the identical firewall.
+            wrong=ns(G,"runuser","-u","ttclient","--",*base,"--interface","hytrg","--resolve","vpn.test:%d:10.77.0.2"%TT_PORT,url)
+            assert subprocess.run(wrong,capture_output=True,timeout=7).returncode!=0
+            public=ns(G,*base,"--resolve","vpn.test:%d:%s"%(TT_PORT,exit_ip),url)
+            assert subprocess.run(public,capture_output=True,timeout=7).returncode!=0
         if transaction_role==G:
             client_config=gw/"trusttunnel_client.toml"
             if legacy_migration:
@@ -336,6 +343,10 @@ gw_guard && hy_guard
 if __name__=="__main__":
     assert os.geteuid()==0
     bins=pathlib.Path(sys.argv[1]).resolve()
+    if sys.argv[2:]==["--direct-bootstrap"]:
+        assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
+        one(bins,"direct-tt","none","http2","salamander",dual=True,transaction_role=G,bootstrap=True)
+        sys.exit(0)
     if sys.argv[2:]==["--bootstrap-transaction"]:
         assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
         for target in (G,E):
