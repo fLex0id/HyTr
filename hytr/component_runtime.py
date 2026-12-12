@@ -194,4 +194,6 @@ if __name__ == "__main__":
         raise SystemExit(component_transaction_main(sys.argv[2:]))
     if sys.argv[1:2] == ["_transaction-rollback"]:
         raise SystemExit(component_transaction_main(sys.argv[2:], "rollback"))
+    if sys.argv[1:2] == ["_transaction-bootstrap"]:
+        raise SystemExit(component_transaction_main(sys.argv[2:], "bootstrap"))
     raise SystemExit(inspect_main())

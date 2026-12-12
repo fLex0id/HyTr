@@ -24,3 +24,9 @@ hytr_components_usage() {
     'Без параметров — обновление полного совместимого набора из утверждённого реестра.' \
     'rollback — только разрешённое предыдущее поколение; аварийное восстановление выполняется автоматически при следующей операции.'
 }
+
+# Initial install/resume only, after the protected HYTR role is established.
+# The same durable manager owns all bytes; it never creates/starts units.
+hytr_components_bootstrap() {
+  python3 -I - _transaction-bootstrap "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
+}

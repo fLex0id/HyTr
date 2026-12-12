@@ -316,6 +316,49 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(version.stat().st_ino, inode)
             self.assertFalse(manager.execute(replacements))
 
+    def test_bootstrap_admits_only_clean_absent_unit_and_does_not_start_it(self):
+        m = self.m
+        unit = "hytr-ci-absent-fixture.service"
+        path = Path("/opt/trusttunnel/trusttunnel_endpoint")
+        info = ("LoadState=not-found\nActiveState=inactive\nUnitFileState=\nMainPID=0\n"
+                "FragmentPath=\nExecStart=\n")
+        backend = m.SystemdComponentServices({unit: path}, bootstrap=True)
+        with patch.object(m, "component_systemctl", return_value=info) as ctl:
+            states = backend.capture((unit,))
+            self.assertEqual(states[unit], {"active": False, "enabled": False})
+            backend.activate((unit,), states)
+            backend.restore((unit,), states)
+            self.assertTrue(all(call.args[0] == "show" for call in ctl.call_args_list))
+            with self.assertRaises(m.ComponentTransactionError):
+                m.SystemdComponentServices({unit: path}).capture((unit,))
+            ctl.return_value = info.replace("MainPID=0", "MainPID=23")
+            with self.assertRaises(m.ComponentTransactionError):
+                backend.capture((unit,))
+
+    def test_bootstrap_missing_binary_requires_absent_unit(self):
+        m = self.m
+        from unittest.mock import Mock
+        manager = Mock()
+        manager.manifest, _ = m.component_role_manifest(self.lock, "server", "direct-tt", "amd64")
+        manager._metadata.return_value = None
+        manager.services.state.return_value = ({"active": False, "enabled": False}, "not-found")
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def prepared(lock, name, arch, output, **kwargs):
+                output.mkdir()
+                p = output / "trusttunnel_endpoint"
+                p.write_bytes(b"approved fixture")
+                p.with_name(p.name + ".sig").write_bytes(b"verified fixture signature")
+                return p
+            with patch.object(m, "prepare", side_effect=prepared):
+                result = m.component_prepare_update(self.lock, "server", "direct-tt", "amd64",
+                                                    None, root / "first", manager, bootstrap=True)
+                self.assertEqual(set(result), set(manager.manifest))
+                manager.services.state.return_value = ({"active": False, "enabled": False}, "inactive")
+                with self.assertRaisesRegex(m.ComponentTransactionError, "missing installed component"):
+                    m.component_prepare_update(self.lock, "server", "direct-tt", "amd64",
+                                               None, root / "second", manager, bootstrap=True)
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

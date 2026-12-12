@@ -75,9 +75,13 @@ def component_wait_health(probe, seconds, clock=time.monotonic, pause=time.sleep
 
 
 class SystemdComponentServices:
-    """Only existing managed units. Never creates units or changes their commands."""
-    def __init__(self, executables):
+    """Managed units; installation may explicitly admit not-yet-created units.
+
+    Never creates a unit, changes its command, or starts an absent service.
+    """
+    def __init__(self, executables, bootstrap=False):
         self.executables = dict(executables)
+        self.bootstrap = bootstrap
         self._transport_restarted = False
 
     def restart(self, unit):
@@ -93,11 +97,24 @@ class SystemdComponentServices:
     def state(self, unit, recovery=False, deadline=None):
         tx_require(unit in self.executables, "unmanaged unit")
         properties = ("LoadState", "ActiveState", "UnitFileState", "MainPID", "FragmentPath", "ExecStart")
-        raw = component_systemctl("show", unit, *("--property=" + p for p in properties),
-                                  capture=True, timeout=component_remaining(deadline, 15))
+        try:
+            raw = component_systemctl("show", unit, *("--property=" + p for p in properties),
+                                      capture=True, timeout=component_remaining(deadline, 15))
+        except subprocess.CalledProcessError as exc:
+            if not self.bootstrap or not exc.stdout:
+                raise
+            raw = exc.stdout
+            tx_require("LoadState=not-found" in raw.splitlines(), "unit query failed: " + unit)
         value = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
-        tx_require(set(properties) <= set(value) and value["LoadState"] == "loaded",
-                   "unit not loaded: " + unit)
+        tx_require(set(properties) <= set(value), "incomplete unit state: " + unit)
+        if self.bootstrap and value["LoadState"] == "not-found":
+            tx_require(value["ActiveState"] == "inactive" and value["MainPID"] == "0"
+                       and value["UnitFileState"] in ("", "not-found")
+                       and not value["FragmentPath"] and not value["ExecStart"]
+                       and not os.path.lexists("/etc/systemd/system/" + unit),
+                       "not a clean absent managed unit: " + unit)
+            return {"active": False, "enabled": False}, "not-found"
+        tx_require(value["LoadState"] == "loaded", "unit not loaded: " + unit)
         tx_require(value["FragmentPath"] == "/etc/systemd/system/" + unit,
                    "unit outside managed systemd directory: " + unit)
         paths = re.findall(r"(?:\{|;)\s*path=([^;]+?)\s*;", value["ExecStart"])
@@ -126,7 +143,7 @@ class SystemdComponentServices:
         current = {unit: self.state(unit, recovery=True) for unit in saved}
         for unit in reversed(tuple(saved)):
             state, activity = current[unit]
-            if not saved[unit]["active"] and activity != "inactive":
+            if not saved[unit]["active"] and activity not in ("inactive", "not-found"):
                 component_systemctl("stop", unit)
                 if self.state(unit, recovery=True)[1] == "failed":
                     component_systemctl("reset-failed", unit)
@@ -161,8 +178,10 @@ class SystemdComponentServices:
     def verify_running(self, deadline=None):
         try:
             for unit, path in self.executables.items():
-                state, _ = self.state(unit, deadline=deadline)
+                state, activity = self.state(unit, deadline=deadline)
                 disk = disk_identity(path, deadline=deadline)
+                if self.bootstrap and activity == "not-found" and disk["state"] == "missing":
+                    continue
                 if disk["state"] != "present":
                     return False
                 if state["active"] and not self.running_matches_disk(unit, disk, deadline):
@@ -180,6 +199,15 @@ def component_new_attrs(path):
         return None
     context = subprocess.check_output(["matchpathcon", "-n", str(path)], text=True, timeout=10).strip()
     tx_require(context.count(":") >= 2 and "\n" not in context, "no SELinux context for new file")
+    # Retain historical initial bin_t label for TT executables in Enforcing.
+    # Existing labels are always retained byte-for-byte by the kernel.
+    if (Path("/sys/fs/selinux/enforce").read_text().strip() == "1"
+            and path.parent in (Path("/opt/trusttunnel"), Path("/opt/trusttunnel_client"))
+            and (path.name in ("trusttunnel_endpoint", "trusttunnel_client")
+                 or path.name.startswith("trusttunnel_client-hytr-")) and not path.name.endswith(".sig")):
+        fields = context.split(":", 3)
+        fields[2] = "bin_t"
+        context = ":".join(fields)
     return {"security.selinux": base64.b64encode(context.encode() + b"\0").decode()}
 
 
@@ -270,7 +298,7 @@ def component_legacy_hysteria(arch, work, checksum):
     return len(hashes) == 1 and tx_sha(hashes[0]) and checksum == hashes[0]
 
 
-def component_prepare_update(lock, role, mode, arch, name, work, manager):
+def component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=False):
     """Authenticate all dependencies, but mutate only the explicit selection.
 
     No arbitrary installed executable is run. Unsupported legacy identities
@@ -292,14 +320,20 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager):
         path = manager.manifest[item][0]
         manager._dir(path.parent)
         old = manager._metadata(path, missing=True)
-        tx_require(old is not None, "missing installed component; use installation/migration: " + item)
-        if old["sha256"] != expected:
+        if old is None:
+            tx_require(bootstrap and item in requested
+                       and manager.services.state(service_for(item))[1] == "not-found",
+                       "missing installed component; use installation/migration: " + item)
+        elif old["sha256"] != expected:
             tx_require(item in requested, "unapproved dependency; update complete compatible set: " + item)
             tx_require(item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]),
                        "unknown installed identity; authorized migration required: " + item)
         if item == "sing-box":
-            subprocess.run([str(binary), "-D", "/var/lib/sing-box", "check", "-c", "/etc/sing-box/config.json"],
-                           check=True, capture_output=True, timeout=60)
+            config = "/etc/sing-box/config.json"
+            if not (bootstrap and not os.path.lexists(config)
+                    and manager.services.state(service_for(item))[1] == "not-found"):
+                subprocess.run([str(binary), "-D", "/var/lib/sing-box", "check", "-c", config],
+                               check=True, capture_output=True, timeout=60)
         staged = {item: (binary, expected)}
         if component["verification"] == "sha256+gpg":
             signature = binary.with_name(binary.name + ".sig")
@@ -333,9 +367,9 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager):
     return replacements
 
 
-def component_manager(lock, role, mode, arch, *, services=None, health=None, fault=None):
+def component_manager(lock, role, mode, arch, *, services=None, health=None, fault=None, bootstrap=False):
     files, executables = component_role_manifest(lock, role, mode, arch)
-    services = services or SystemdComponentServices(executables)
+    services = services or SystemdComponentServices(executables, bootstrap=bootstrap)
     return DurableComponentTransaction(
         COMPONENT_JOURNAL, files, tuple(executables), services,
         health or (lambda: component_role_health(role, mode, services)),
@@ -456,13 +490,32 @@ def component_version_migration(manager, replacements):
         print("HYTR: regenerated authenticated historical VERSION: " + key)
 
 
-def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None, migrate=False):
+def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None, migrate=False,
+                     bootstrap=False):
     # Reject invalid explicit selection before any pending recovery or network I/O.
     selected_components(lock, role, mode, arch, name)
-    manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault)
+    tx_require(not bootstrap or name is None, "installation requires the complete compatible set")
+    manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault,
+                                bootstrap=bootstrap)
     manager.recover()
+    if bootstrap:
+        # Fixed destinations only; never chmod or adopt an unsafe ancestor.
+        # Missing directories are permitted only for not-yet-created managed units.
+        manager.services.capture(manager.units)
+        for key, (path, _, _, _, unit) in manager.manifest.items():
+            parent = path.parent
+            try:
+                manager._dir(parent)
+            except FileNotFoundError:
+                item = key.removesuffix("-sig").removesuffix("-version")
+                tx_require(manager.services.state(service_for(item))[1] == "not-found",
+                           "missing directory for existing unit")
+                manager._dir(parent.parent)
+                parent.mkdir(mode=0o755)
+                tx_sync_dir(parent.parent)
+                manager._dir(parent)
     with component_work(manager) as work:
-        replacements = component_prepare_update(lock, role, mode, arch, name, work, manager)
+        replacements = component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=bootstrap)
         if migrate:
             component_version_migration(manager, replacements)
         changed = manager.execute(replacements)
@@ -506,8 +559,9 @@ def component_transaction_main(argv, action="update"):
             tx_require(args.name is None, "rollback applies to a retained complete generation")
             changed = component_explicit_rollback(lock, args.role, args.mode, platform.machine())
         else:
-            tx_require(action == "update", "unknown component transaction")
-            changed = component_update(lock, args.role, args.mode, platform.machine(), args.name, migrate=True)
+            tx_require(action in ("update", "bootstrap"), "unknown component transaction")
+            changed = component_update(lock, args.role, args.mode, platform.machine(), args.name, migrate=True,
+                                       bootstrap=action == "bootstrap")
         print("HYTR: component transaction accepted" if changed else "HYTR: approved components unchanged")
         return 0
     except ComponentTransactionError as exc:
