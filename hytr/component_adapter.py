@@ -698,6 +698,12 @@ def component_transaction_main(argv, action="update"):
         component_require_lock()
         component_installed_scope(args.role, args.mode)
         lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
+        if action == "recover":
+            tx_require(args.name is None, "invalid recovery request")
+            manager = component_manager(lock, args.role, args.mode, platform.machine(), bootstrap=True)
+            if manager.recover():
+                print("HYTR: interrupted component transaction recovered")
+            return 0
         if action == "pending":
             tx_require(args.name is None, "invalid pending-state request")
             manager = component_manager(lock, args.role, args.mode, platform.machine())

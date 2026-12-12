@@ -36,3 +36,10 @@ hytr_components_bootstrap() {
 hytr_components_pending() {
   python3 -I - _transaction-pending "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
 }
+
+# Called under the same global lock before service/config mutation. Ordinary
+# read-only commands and service guards must not acquire/recover recursively.
+hytr_components_recover() {
+  [[ -e $STATE/component-transactions || -L $STATE/component-transactions ]] || return 0
+  python3 -I - _transaction-recover "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
+}

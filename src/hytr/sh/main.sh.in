@@ -604,6 +604,23 @@ hytr_manage() {
       *) err "Неизвестная операция components: $r"; return 1 ;;
     esac
   fi
+  if [[ $(cf EDITION) == hytr ]]; then
+    case $cmd in
+      install|apply|update|enable|disable|add|del|remove|revoke|passwd|dns|settings|egress|obfs|hop|endpoint|repin|udp|renew)
+        hytr_components_recover || return 1 ;;
+      transport)
+        case $r in repair|restart|stop|enable|disable|configure|apply|install) hytr_components_recover || return 1 ;; esac ;;
+      cert)
+        [[ $r == status ]] || { hytr_components_recover || return 1; } ;;
+      ru)
+        case ${r:-status} in status|exceptions) ;; *) hytr_components_recover || return 1 ;; esac ;;
+      watchdog)
+        # A timer never recovers an interrupted explicit operation.
+        if [[ -e $STATE/component-transactions || -L $STATE/component-transactions ]]; then
+          hytr_components_pending || return 0
+        fi ;;
+    esac
+  fi
   os_detect
   install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Не удалось подготовить каталоги"
   if [[ $cmd == install ]]; then
