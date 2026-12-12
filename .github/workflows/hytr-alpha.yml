@@ -271,6 +271,11 @@ jobs:
           # rules remain inside those namespaces. The previous matrix is unchanged.
           sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
           sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --component-transaction
+      - name: D3 actual historical component and unit migration
+        if: matrix.mode == 'link'
+        run: |
+          python3 hytr/ci_prepare_legacy.py "$RUNNER_TEMP/tt-bins"
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --legacy-migration
       - uses: actions/upload-artifact@v4
         with:
           name: tested-installer-${{ matrix.mode }}

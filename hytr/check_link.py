@@ -51,7 +51,7 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None):
+def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None,legacy_migration=False):
     assert not (ingress6 and dual)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
@@ -100,9 +100,13 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
             assert old_role in (G,E)
             oldhy=d/"hysteria-old";shutil.copy2(bins/"hysteria-old",oldhy);oldhy.chmod(0o755)
             run("setcap","cap_net_bind_service+ep",str(oldhy))
-        ttclient=d/"trusttunnel_client";shutil.copy2(bins/"trusttunnel_client-hytr",ttclient);ttclient.chmod(0o755)
+        ttclient=d/"trusttunnel_client";shutil.copy2(bins/("trusttunnel_client-r1" if legacy_migration else "trusttunnel_client-hytr"),ttclient);ttclient.chmod(0o755)
         sb=d/"sing-box";shutil.copy2(bins/"sing-box",sb);sb.chmod(0o755)
         run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb))
+        sb_gateway=sb
+        if legacy_migration:
+            sb_gateway=d/"sing-box-old";shutil.copy2(bins/"sing-box-old",sb_gateway);sb_gateway.chmod(0o755)
+            run("setcap","cap_net_admin,cap_net_bind_service+ep",str(sb_gateway))
         configs={}
         for n,is_listener in ((listener,True),(connector,False)):
             meta,wg,cfg,guard=link.render(token,is_listener)
@@ -213,15 +217,22 @@ gw_guard && hy_guard
         public=ns(G,*base,"--resolve","vpn.test:%d:%s"%(TT_PORT,exit_ip),url)
         assert subprocess.run(public,capture_output=True,timeout=7).returncode!=0
         if transaction_role==G:
-            managed.start("trusttunnel-client.service",G,ttclient,["--config",gw/"trusttunnel_client.toml"],"ttclient")
+            client_config=gw/"trusttunnel_client.toml"
+            if legacy_migration:
+                fixed=pathlib.Path(managed.m.CLIENT_CONFIG_PATH)
+                shutil.copy2(client_config,fixed)
+                readable(fixed,"ttclient")
+                client_config=fixed
+            managed.start("trusttunnel-client.service",G,ttclient,["--config",client_config],"ttclient",
+                          target_override=managed.m.LEGACY_CLIENT_PATH if legacy_migration else None)
             cli=None
         else:
             cli=stack.enter_context(process(ns(G,"runuser","-u","ttclient","--",ttclient,"--config",gw/"trusttunnel_client.toml"),d/"tt-client.log"))
         # Test actual ingress and authenticated egress, not only WG state.
-        go(G,sb,"check","-c",sbcfg)
+        go(G,sb_gateway,"check","-c",sbcfg)
         if transaction_role==G:
             config_path=managed.gateway_config(sbcfg)
-            managed.start("sing-box.service",G,sb,["run","-c",config_path],"sing-box")
+            managed.start("sing-box.service",G,sb_gateway,["run","-c",config_path],"sing-box")
             gateway=None
         else:
             gateway=stack.enter_context(process(ns(G,"runuser","-u","sing-box","--",sb,"run","-c",sbcfg),d/"sb-gateway.log"))
@@ -307,7 +318,7 @@ gw_guard && hy_guard
                 # helps distinguish a stale ingress client from a broken
                 # upstream, while full IPv4/IPv6/UDP acceptance is unchanged.
                 upstream=[arg.replace("127.0.0.1:11080","127.0.0.1:1080") for arg in through]
-                managed.exercise(through,through6,private,upstream,ns(G,sys.executable,"-c",send),retry,MARK,protected)
+                managed.exercise(through,through6,private,upstream,ns(G,sys.executable,"-c",send),retry,MARK,protected,legacy_migration=legacy_migration)
             except BaseException:
                 managed.diagnostics()
                 raise
@@ -321,6 +332,11 @@ gw_guard && hy_guard
 if __name__=="__main__":
     assert os.geteuid()==0
     bins=pathlib.Path(sys.argv[1]).resolve()
+    if sys.argv[2:]==["--legacy-migration"]:
+        assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
+        one(bins,"reverse-hy2","gecko","http2","salamander",outer6=True,dual=True,
+            old_role=G,transaction_role=G,legacy_migration=True)
+        sys.exit(0)
     if sys.argv[2:]==["--component-transaction"]:
         assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
         for target in (G,E):

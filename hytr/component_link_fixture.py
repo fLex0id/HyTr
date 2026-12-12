@@ -75,8 +75,8 @@ class LinkTransactionFixture:
         os.chown(path, st.st_uid, st.st_gid)
         return path
 
-    def start(self, unit, namespace, source, args, user=None):
-        target = self.executables[unit]
+    def start(self, unit, namespace, source, args, user=None, target_override=None):
+        target = target_override or self.executables[unit]
         if target in self.binaries:
             self.created_binaries.append(target)
         assert not os.path.lexists(target)
@@ -130,7 +130,7 @@ class LinkTransactionFixture:
     def hashes(paths):
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
 
-    def exercise(self, through, through6, private, upstream, udp, retry, marker, protected):
+    def exercise(self, through, through6, private, upstream, udp, retry, marker, protected, legacy_migration=False):
         m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
         unit = "hytr-transport.service"
         binary = self.files["hysteria2"][0]
@@ -142,6 +142,11 @@ class LinkTransactionFixture:
         protected = list(protected)
         if role == "gateway":
             protected.append(Path("/etc/sing-box/config.json"))
+        if legacy_migration:
+            assert role == "gateway"
+            m.component_manager(lock, role, mode, arch, services=svc)
+            assert svc.legacy_client_loaded()
+            protected.extend((m.LEGACY_CLIENT_PATH, Path(m.CLIENT_CONFIG_PATH)))
         baseline = self.hashes(protected)
         initial = svc.capture(tuple(self.executables))
         assert initial[unit] == {"active": True, "enabled": True}
@@ -234,6 +239,9 @@ class LinkTransactionFixture:
                                       health=kw.pop("health", health), **kw)
 
         assert health()
+        if legacy_migration:
+            self.exercise_legacy(health, protected, baseline, initial)
+            return
         # Real interruption after the durable on-disk replacement, before
         # service activation. Recovery must not require network downloads.
         if role == "gateway":
@@ -337,3 +345,78 @@ class LinkTransactionFixture:
             assert binary.stat().st_mode & 0o777 == 0o755
             assert self.hashes(protected) == baseline
             print("PASS D2b real disabled gateway preserved; active link updated, private TLS healthy", flush=True)
+
+    def exercise_legacy(self, health, protected, baseline, initial):
+        """Actual r1/1.14.6/official transport -> approved generation.
+        Verify interrupted commit, failed activation, successful migration,
+        no-op and refusal to authorize historical explicit rollback.
+        """
+        m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
+        def manager():
+            return m.component_manager(lock, role, mode, arch, services=svc, health=health)
+        def update(**kw):
+            return m.component_update(lock, role, mode, arch, services=svc,
+                                      health=kw.pop("health", health), **kw)
+        def pids():
+            return {u: m.service_snapshot(u)[1] for u in self.executables}
+        keys = ("hytr-client-unit", "sing-box", "hysteria2")
+        before = {k: manager()._metadata(self.files[k][0]) for k in keys}
+        unit_path = self.files["hytr-client-unit"][0]
+        old_unit = unit_path.read_bytes()
+        new_client = self.files["hytr-client"][0]
+        assert not new_client.exists()
+        def restored():
+            assert not new_client.exists() and svc.legacy_client_loaded()
+            assert all(manager()._metadata(self.files[k][0]) == before[k] for k in keys)
+            assert self.hashes(protected) == baseline and svc.capture(tuple(self.executables)) == initial
+            assert manager()._index()["pending"] is None and health()
+        original = pids()
+        def fault(phase, key=None):
+            if phase == "after-replace" and key == "hytr-client-unit":
+                os.kill(os.getpid(), signal.SIGKILL)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                update(fault=fault)
+            finally:
+                os._exit(10)
+        _, status = os.waitpid(pid, 0)
+        assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
+        assert new_client.exists() and manager()._index()["pending"] is not None
+        assert manager().recover()
+        restored()
+        assert pids() == original
+        print("PASS D3 actual r1 unit migration interrupted before activation; no restart", flush=True)
+        calls = 0
+        def reject():
+            nonlocal calls
+            calls += 1
+            ok = health()
+            return ok and calls != 2
+        try:
+            update(health=reject)
+            raise AssertionError("legacy activation unexpectedly accepted")
+        except m.ComponentTransactionError as exc:
+            assert "previous state restored" in str(exc), str(exc)
+        assert calls == 3
+        restored()
+        print("PASS D3 actual r1/1.14.6 migration failed health; prior unit, bytes, metadata and network restored", flush=True)
+        previous = pids()
+        assert update()
+        assert not svc.legacy_client_loaded()
+        assert unit_path.read_bytes() == old_unit.replace(str(m.LEGACY_CLIENT_PATH).encode(), str(new_client).encode(), 1)
+        for key, source in (("hytr-client", "trusttunnel_client-hytr"), ("sing-box", "sing-box"), ("hysteria2", "hysteria")):
+            assert m.digest(self.files[key][0]) == m.digest(self.bins / source)
+        assert all(pids()[u] != previous[u] for u in previous)
+        assert self.hashes(protected) == baseline and svc.capture(tuple(self.executables)) == initial and health()
+        after = pids()
+        assert not update() and pids() == after
+        accepted = manager()._index()
+        try:
+            m.component_explicit_rollback(lock, role, mode, arch, services=svc, health=health)
+            raise AssertionError("historical generation unexpectedly authorized")
+        except m.ComponentTransactionError:
+            pass
+        assert manager()._index() == accepted and pids() == after and health()
+        assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
+        print("PASS D3 actual r1/1.14.6 -> approved r2/1.14.8; exact unit transition, IPv4/IPv6 TCP+UDP, no-op, historical rollback refused", flush=True)
