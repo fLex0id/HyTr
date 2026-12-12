@@ -583,14 +583,20 @@ hytr_manage() {
     guard) [[ $(role) == gateway && $(cf EDITION) == hytr ]] && gw_guard; return ;;
     guard-sb) [[ $(role) == gateway && $(cf EDITION) == hytr ]] && hy_guard; return ;;
   esac
-  # Explicit component inspection must precede py_install, package/service
-  # changes and the active-gateway guard. Legacy no-argument update remains
-  # until the unified transaction in D2/D3; unknown actions never update.
-  if [[ $cmd == components && -n $r ]]; then
-    case $r in
+  # All component commands share the global lock and bypass the active-
+  # gateway guard: deliberately stopped services must remain stopped.
+  # Read-only operations still precede py_install and package/service changes.
+  if [[ $cmd == components ]]; then
+    case ${r:-update} in
       status|check|verify) [[ $# -le 3 ]] || return 1
         hytr_components_inspect "$r" "${3:-}"; return ;;
-      *) err "Неизвестная или ещё неподдерживаемая операция components: $r"; return 1 ;;
+      update) [[ $# -le 3 ]] || return 1
+        hytr_components_update "${3:-}"; return ;;
+      rollback) [[ $# == 2 ]] || return 1
+        hytr_components_rollback; return ;;
+      help|--help|-h) [[ $# == 2 ]] || return 1
+        hytr_components_usage; return ;;
+      *) err "Неизвестная операция components: $r"; return 1 ;;
     esac
   fi
   os_detect
@@ -646,7 +652,6 @@ hytr_manage() {
       hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"
       hytr_link_upgrade_apply ;;
     update) self_update ;;
-    components) if [[ $(role) == server ]]; then srv_update; else gw_update_client && gw_update_singbox; fi ;;
     users) need_role server; users_table ;;
     key) need_role server; creds exists "$r" || die "Нет пользователя"; gw_key "$r" ;;
     link) need_role server; show_user "$r" ;;

@@ -168,3 +168,7 @@ Current 48894130791 preflight 150379639241 and Direct 150379813854 PASS, reuse a
 ## 28. D2 FINAL PASS / start D3
 
 48942405910 8/8 SUCCESS, target 48942405940 2/2, focused 48942405947 SUCCESS. Exact D2 frozen runtime 9f86035c250210041557d97c2faa544d76490b03, actual full candidate da5af87cee911a37d9986086f5b710005a7f6a2a. Installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98, lock unchanged. Candidate 16604472253 archive df1c2b41ae01142e82cce65c4d992e152278b0ed1618e15673fed68c067d7799, exact Direct and Link manifest verification in packaging job 150537883443. All real D2b checks PASS. D2 closed. Start D3 per approved D3-INTEGRATION.md. No further D2 changes absent defect; preserve accepted core invariants and exact evidence. E/B2 only after D3 gate. No protected refs/release/production changes.
+
+## 29. D3A implementation
+
+D2 CLOSED, D3A public unified component commands and narrow authenticated VERSION migration implemented with real filesystem and actual Direct tests; D2 kernel unchanged. Remaining D3 bootstrap and all install/apply/repair routes, historical prior-version/path transition, exact gates. See D3-INTEGRATION.md. No E/B2 before D3 acceptance.

@@ -283,3 +283,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — fixture-only corrective checkpoint | 9b305f0 fixture, da5af87 exact candidate; main 48942405910 preflight/reuse/ARM PASS, Direct/Link running; targeted 48942405940 and focused 48942405947 running. Product and lock unchanged; D2 OPEN. |
 
 | 2026-12-12 | D2 — FINAL PASS | 48942405910 8/8, target 48942405940 2/2, focused 48942405947 PASS 23+15/11/51/66. Exact runtime 9f86035; candidate da5af87; installer 867c3938…, unchanged lock. Candidate 16604472253 sha256:df1c2b41ae01142e82cce65c4d992e152278b0ed1618e15673fed68c067d7799 verified both test manifests. D2 CLOSED; D3 authorized. |
+
+| 2026-12-12 | D3A — public manager and VERSION migration | Old/new components commands share existing manager, rollback authorized only, narrowly scoped authenticated historical VERSION atomic regeneration; actual Linux/Direct tests. D3 OPEN; bootstrap/old apply/repair/historical identities and full gate remain. |

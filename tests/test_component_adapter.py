@@ -1,6 +1,8 @@
 """D2b production adapter contracts, using exact embedded code."""
 import base64
 import hashlib
+import os
+import struct
 from pathlib import Path
 import tempfile
 import types
@@ -229,6 +231,90 @@ class AdapterTests(unittest.TestCase):
             ctl.assert_called_once_with("restart", unit)
             self.assertTrue(backend.take_transport_restart())
             self.assertFalse(backend.take_transport_restart())
+
+    def test_historical_version_regeneration_and_fail_closed(self):
+        m = self.m
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            live = root / "live"
+            live.mkdir(mode=0o755)
+            stage = root / "stage"
+            stage.mkdir(mode=0o700)
+            name = "trusttunnel-server"
+            binary = live / "trusttunnel_endpoint"
+            sig = live / "trusttunnel_endpoint.sig"
+            version = live / "VERSION"
+            binary.write_bytes(b"approved binary")
+            sig.write_bytes(b"verified signature")
+            binary.chmod(0o755)
+            sig.chmod(0o644)
+            version.write_bytes(b"untrusted version")
+            version.chmod(0o666)
+            owner, group = os.geteuid(), os.getegid()
+            if owner != group:
+                self.skipTest("fixture needs matching owner/group IDs")
+            manifest = {
+                name: (binary, 0o755, owner, group, None),
+                name + "-sig": (sig, 0o644, owner, group, None),
+                name + "-version": (version, 0o644, owner, group, None),
+            }
+            replacements = {}
+            for key, (path, _, _, _, _) in manifest.items():
+                target = stage / key
+                target.write_bytes(b"v1.3.1\n" if key.endswith("-version") else path.read_bytes())
+                target.chmod(0o600)
+                replacements[key] = (target, m.digest(target))
+            service = Mock()
+            service.capture.return_value = {}
+            manager = m.DurableComponentTransaction(
+                root / "journal", manifest, (), service, lambda: True,
+                "fixture", "a"*64, root=root, owner=owner)
+            # Untrusted version text is not used to identify the binary.
+            binary.write_bytes(b"unknown executable")
+            with self.assertRaisesRegex(m.ComponentTransactionError, "unknown executable"):
+                m.component_version_migration(manager, replacements)
+            self.assertEqual(version.read_bytes(), b"untrusted version")
+            self.assertEqual(version.stat().st_mode & 0o777, 0o666)
+            binary.write_bytes(b"approved binary")
+            # Refuse unsafe path types and never alter the linked target.
+            alias = live / "alias"
+            os.link(version, alias)
+            with self.assertRaises(m.ComponentTransactionError):
+                m.component_version_migration(manager, replacements)
+            alias.unlink()
+            version.unlink()
+            alias.write_bytes(b"other")
+            alias.chmod(0o666)
+            version.symlink_to(alias)
+            with self.assertRaises((OSError, m.ComponentTransactionError)):
+                m.component_version_migration(manager, replacements)
+            self.assertEqual(alias.read_bytes(), b"other")
+            version.unlink()
+            version.write_bytes(b"not a trusted version")
+            version.chmod(0o666)
+            live.chmod(0o777)
+            with self.assertRaises(m.ComponentTransactionError):
+                m.component_version_migration(manager, replacements)
+            live.chmod(0o755)
+            # Real ACL with a write-capable named user, as inherited on CI.
+            acl = struct.pack("<I", 2) + b"".join(
+                struct.pack("<HHI", tag, perm, ident) for tag, perm, ident in
+                ((1,6,0xffffffff), (2,6,12345), (4,6,0xffffffff),
+                 (16,6,0xffffffff), (32,6,0xffffffff)))
+            os.setxattr(version, "system.posix_acl_access", acl)
+            os.setxattr(version, "user.hytr-fixture", b"preserved")
+            before = version.stat().st_ino
+            m.component_version_migration(manager, replacements)
+            self.assertEqual(version.read_bytes(), b"v1.3.1\n")
+            self.assertEqual(version.stat().st_mode & 0o777, 0o644)
+            self.assertNotEqual(version.stat().st_ino, before)
+            self.assertEqual(os.getxattr(version, "user.hytr-fixture"), b"preserved")
+            self.assertFalse(manager.journal.exists())
+            inode = version.stat().st_ino
+            m.component_version_migration(manager, replacements)
+            self.assertEqual(version.stat().st_ino, inode)
+            self.assertFalse(manager.execute(replacements))
 
     def test_running_mismatch_refused(self):
         m = self.m

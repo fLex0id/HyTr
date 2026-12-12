@@ -192,4 +192,6 @@ if __name__ == "__main__":
     import sys
     if sys.argv[1:2] == ["_transaction-update"]:
         raise SystemExit(component_transaction_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["_transaction-rollback"]:
+        raise SystemExit(component_transaction_main(sys.argv[2:], "rollback"))
     raise SystemExit(inspect_main())

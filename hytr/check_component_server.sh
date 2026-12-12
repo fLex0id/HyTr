@@ -24,6 +24,17 @@ umask 077
 # All original credential/config/TLS files must remain unchanged.
 find /etc/tt /opt/trusttunnel -type f ! -name trusttunnel_endpoint ! -name trusttunnel_endpoint.sig ! -name VERSION -print0 | sort -z | xargs -0 sha256sum >"$fixture/before"
 pid=$(systemctl show -p MainPID --value trusttunnel.service)
+# Historical writable VERSION is descriptive only. Reproduce the actual old
+# mode and deliberately false text before the first accepted journal.
+printf 'untrusted historical version\n' >/opt/trusttunnel/VERSION
+chmod 0666 /opt/trusttunnel/VERSION
+old_inode=$(stat -c %i /opt/trusttunnel/VERSION)
+hytr_components_update trusttunnel-server
+[[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
+[[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
+[[ $(stat -c %i /opt/trusttunnel/VERSION) != "$old_inode" ]]
+[[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
+echo "PASS D3 actual historical VERSION regeneration; trusted executable unchanged, no restart"
 hytr_components_update trusttunnel-server
 [[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
 # Force a real atomic executable replacement without introducing unapproved bytes.

@@ -1,7 +1,8 @@
-"""D2b approved live component adapter. The canonical shell holds /run/hytr.lock.
+"""Approved live component adapter. The canonical shell holds /run/hytr.lock.
 
-No public mutation CLI until D3. Production destinations, units and role health
-are fixed; tests may inject service/health implementations into Python only.
+D2 transaction semantics remain unchanged. D3 exposes the existing manager
+and narrowly normalizes historical derived VERSION metadata before snapshot.
+Production paths are fixed; Python-only fixture injection is not a CLI option.
 """
 import contextlib
 import fcntl
@@ -380,13 +381,90 @@ def component_work(manager):
             print("HYTR: private staging cleanup incomplete", file=sys.stderr)
 
 
-def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None):
+def component_version_migration(manager, replacements):
+    """Regenerate only recognized unsafe historical VERSION sidecars.
+
+    The caller has authenticated every selected artifact/dependency and
+    recovered pending state. Never trust/read old VERSION contents, chmod an
+    old inode or relax the generic transaction file guard. This establishes
+    a safe monotonic baseline before durable executable snapshot/commit.
+    """
+    plans = []
+    for key, (source, expected) in replacements.items():
+        path, mode, uid, gid, unit = manager.manifest[key]
+        manager._dir(path.parent)
+        try:
+            st = path.lstat()
+        except FileNotFoundError:
+            continue
+        if key not in ("trusttunnel-server-version", "trusttunnel-client-version") or not st.st_mode & 0o022:
+            manager._metadata(path)
+            continue
+        tx_require(path.name == "VERSION" and mode == 0o644 and unit is None
+                   and uid == manager.owner and gid == manager.owner,
+                   "invalid historical VERSION destination")
+        # No symlink, hardlink, FIFO, foreign ownership or executable/special
+        # mode. Old contents may be arbitrary because the file was writable.
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            actual = os.fstat(fd)
+            bits = stat.S_IMODE(actual.st_mode)
+            tx_require(stat.S_ISREG(actual.st_mode) and actual.st_nlink == 1
+                       and (actual.st_uid, actual.st_gid) == (uid, gid)
+                       and bits & 0o600 == 0o600 and not bits & ~0o666
+                       and bits & 0o022 and actual.st_size <= 256,
+                       "unsafe historical VERSION metadata")
+            attrs = manager._attrs(fd)
+            tx_require(manager._stable(st) == manager._stable(actual)
+                       == manager._stable(os.fstat(fd))
+                       == manager._stable(path.lstat()), "historical VERSION changed during validation")
+        finally:
+            os.close(fd)
+        component = key.removesuffix("-version")
+        tx_require(component in replacements and component + "-sig" in replacements,
+                   "VERSION migration requires authenticated executable and signature")
+        live_binary = manager.manifest[component][0]
+        live = manager._metadata(live_binary)
+        tx_require(live["sha256"] == replacements[component][1],
+                   "historical VERSION cannot authorize unknown executable")
+        prepared = manager._metadata(source)
+        tx_require(prepared["sha256"] == expected and prepared["size"] <= 32,
+                   "invalid authenticated VERSION preparation")
+        old = {"mode": bits, "xattrs": attrs}
+        new = {**prepared, "mode": mode, "uid": uid, "gid": gid,
+               "xattrs": tx_mode_attrs(old, mode)}
+        plans.append((key, path, source, new, manager._stable(st)))
+    if not plans:
+        return
+    index = manager._index()
+    tx_require(index["pending"] is None, "recover pending transaction before VERSION migration")
+    if index["accepted"] is not None:
+        _, record = manager._record(index["accepted"])
+        tx_require(not {key for key, *_ in plans} & {e["key"] for e in record["entries"]},
+                   "unsafe VERSION conflicts with retained accepted generation")
+    states = manager.services.capture(manager.units)
+    manager._validate_units(states)
+    manager._check_health(states)
+    for key, path, source, new, identity in plans:
+        manager._dir(path.parent)
+        tx_require(manager._stable(path.lstat()) == identity,
+                   "historical VERSION changed before regeneration")
+        # Reuse the same fsync/atomic replacement/metadata verification.
+        # A fixed private temp identity permits cleanup on an explicit retry
+        # after interruption. Never snapshot or restore the unsafe old bytes.
+        manager._replace("version-migration", key, source, new)
+        print("HYTR: regenerated authenticated historical VERSION: " + key)
+
+
+def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None, migrate=False):
     # Reject invalid explicit selection before any pending recovery or network I/O.
     selected_components(lock, role, mode, arch, name)
     manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault)
     manager.recover()
     with component_work(manager) as work:
         replacements = component_prepare_update(lock, role, mode, arch, name, work, manager)
+        if migrate:
+            component_version_migration(manager, replacements)
         changed = manager.execute(replacements)
     return changed
 
@@ -413,9 +491,9 @@ def component_explicit_rollback(lock, role, mode, arch, *, services=None, health
         return manager.rollback(authorize)
 
 
-def component_transaction_main(argv):
+def component_transaction_main(argv, action="update"):
     import argparse
-    parser = argparse.ArgumentParser(description="HYTR internal approved transaction adapter")
+    parser = argparse.ArgumentParser(description="HYTR approved component transaction")
     parser.add_argument("role", choices=("server", "gateway"))
     parser.add_argument("mode", choices=MODES)
     parser.add_argument("name", nargs="?")
@@ -424,7 +502,12 @@ def component_transaction_main(argv):
         component_require_lock()
         component_installed_scope(args.role, args.mode)
         lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
-        changed = component_update(lock, args.role, args.mode, platform.machine(), args.name)
+        if action == "rollback":
+            tx_require(args.name is None, "rollback applies to a retained complete generation")
+            changed = component_explicit_rollback(lock, args.role, args.mode, platform.machine())
+        else:
+            tx_require(action == "update", "unknown component transaction")
+            changed = component_update(lock, args.role, args.mode, platform.machine(), args.name, migrate=True)
         print("HYTR: component transaction accepted" if changed else "HYTR: approved components unchanged")
         return 0
     except ComponentTransactionError as exc:

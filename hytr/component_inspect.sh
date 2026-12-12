@@ -8,11 +8,19 @@ hytr_components_inspect() {
   python3 -I - "${args[@]}" <<<"$(hytr_component_python)"
 }
 
-# D2b internal bridge. D3 will route the existing public lifecycle commands
-# through this adapter. Caller must hold the inherited global lock.
+# Common public and internal mutation bridge. Caller holds the global lock.
 hytr_components_update() {
   local name=${1:-}
   local -a args=("_transaction-update" "$(role)" "$(cf LINK_MODE direct-tt)")
   [[ -z $name ]] || args+=("$name")
   python3 -I - "${args[@]}" <<<"$(hytr_component_python)"
+}
+
+hytr_components_rollback() {
+  python3 -I - _transaction-rollback "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
+}
+hytr_components_usage() {
+  printf '%s\n' 'hytr components [update [NAME]|rollback|status [NAME]|check [NAME]|verify [NAME]]' \
+    'Без параметров — обновление полного совместимого набора из утверждённого реестра.' \
+    'rollback — только разрешённое предыдущее поколение; аварийное восстановление выполняется автоматически при следующей операции.'
 }
