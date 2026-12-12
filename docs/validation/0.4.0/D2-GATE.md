@@ -189,3 +189,17 @@ Exact UTC evidence from job 150379813781:
 - Confirmed discrepancy is insufficient fixture deadline at actual ingress restart (30 s idle expiry alone can consume its complete budget, measured data path returned after that boundary without another restart). Stale cached ingress QUIC is strongly supported by timing and exact source; old logs lacked per-probe outcome, cannot conclusively attribute which client/protocol expired first. Do not label general product regression or claim the precise per-client mechanism was observed.
 
 Correction restricted to CI fixture: track actual sing-box MainPID change; only after actual ingress restart use existing production 125 s role-health bound, with same monotonic deadline shared by identities and all required IPv4 TCP, IPv6 TCP, UDP checks. Ordinary fixture health remains 30 s; actual transport restart retains 150 s. Log named failed probe, elapsed time, last failure and whether old 30 s boundary exceeded; one diagnostic direct TrustTunnel SOCKS probe on ingress failure, never an acceptance substitute and never a service action. Do not restart or reconfigure either external ingress client or peer, no repeated transaction. Exact runtime/installer/lock/approved component bytes unchanged. Full current candidate must be repeated, no D3/E before exact gate PASS; avoid extra source changes if correction works.
+
+### Current corrective fixture-only candidate
+
+Test source 9b305f0787c2381cf24fb63704fff30fcfefb364; exact candidate/workflow head da5af87cee911a37d9986086f5b710005a7f6a2a. GitHub compare against prior tested 66258a8 confirms only two fixture Python files, targeted workflow pin and docs changed, no product source, build, lock or approved component changes. Current exact full [48942405910](https://github.com/fLex0id/HyTr/actions/runs/48942405910), target [48942405940](https://github.com/fLex0id/HyTr/actions/runs/48942405940), focused [48942405947](https://github.com/fLex0id/HyTr/actions/runs/48942405947). Preflight 150530249358 PASS, immutable reuse and ARM PASS; actual unchanged TP integration PASS. Installer SHA verified in current preflight log (same as prior):
+2026-12-12T06:35:59.2810655Z HYTR built: /home/runner/work/HyTr/HyTr/dist/hytr.sh 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98
+2026-12-12T06:36:00.1211953Z Ran 23 tests in 0.264s
+2026-12-12T06:36:00.2358818Z Ran 15 tests in 0.026s
+2026-12-12T06:36:31.7070705Z PASS: actual Traefik + Teleport + HYTR site on same hostname; removal preserves Teleport; UDP/443 independent.
+Current jobs:
+48942405910: preflight 150530249358 success; Reuse immutable verified TTClient r2 (x86_64) 150530249588 success; Reuse immutable verified TTClient r2 (aarch64) 150530249617 success; Reuse immutable published q2048 binaries 150530249743 success; hysteria-arm-smoke 150530344060 success; integration (link) 150530387759 in_progress; integration (direct) 150530387774 in_progress
+48942405940: paired-transaction 150530249070 in_progress; direct-metadata 150530249318 in_progress
+48942405947: menu-contracts 150530251552 in_progress
+
+Protected refs unchanged: main e19754db6668e836804e85883c326455c02c0b97; QA 77924975f02eea5e88a47463d306371e52462062; B2 a5785d68d1877790c58e64ae4f176837e2ea73e9. No production modification. Owner accepts D3-INTEGRATION.md; execute after exact D2 gate only. No user decision required; next check exact paired probe diagnostics including persistent ingress recovery and full package evidence. Prior results remain distinct. D2 OPEN.
