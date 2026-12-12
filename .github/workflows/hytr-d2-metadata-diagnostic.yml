@@ -76,6 +76,17 @@ jobs:
           for f in check_hyt_server.sh check_hyt_menu.py; do
             sed 's/hyt/hytr/g;s/HYT/HYTR/g' "tests/$f" >"tests/${f/hyt/hytr}"
           done
+          # Exact not-found unit shape and install failure output, not the
+          # obsolete /var/log/tt.log used by the inherited fixture.
+          sudo systemctl show trusttunnel.service -p LoadState -p ActiveState -p UnitFileState -p MainPID -p FragmentPath -p ExecStart || true
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("tests/check_hytr_server.sh")
+          text=p.read_text()
+          old="tail -n 40 /var/log/tt.log >&2"
+          assert text.count(old)==1
+          p.write_text(text.replace(old, 'tail -n 80 "$d/install.log" >&2'))
+          PY
           # Same actual server installation and D2b test as the full job,
           # without the unrelated network/PTY matrix.
           printf '\npython3 "$HYTR_METADATA_PROBE"\nsource hytr/check_component_server.sh\n' >>tests/check_hytr_server.sh
