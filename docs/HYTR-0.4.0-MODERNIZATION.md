@@ -281,3 +281,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D2b — full CI ingress health deadline defect | 48894130791 6 PASS, Link 150379813781 FAIL, package skipped. Original matrix, SIGKILL, gateway transport 87.28/85.61/87.59 s PASS. Primary commit metadata passed; persistent Gecko ingress clients recovered at ~32 s, beyond fixture 30 s, rollback PASS. Exact sing-quic defaults 30 s idle, stateless reset disabled. Correct only actual ingress-restart fixture window to existing 125 s bound, diagnostics, preserve runtime/150 s/lock. D2 OPEN. |
 
 | 2026-12-12 | D2b — fixture-only corrective checkpoint | 9b305f0 fixture, da5af87 exact candidate; main 48942405910 preflight/reuse/ARM PASS, Direct/Link running; targeted 48942405940 and focused 48942405947 running. Product and lock unchanged; D2 OPEN. |
+
+| 2026-12-12 | D2 — FINAL PASS | 48942405910 8/8, target 48942405940 2/2, focused 48942405947 PASS 23+15/11/51/66. Exact runtime 9f86035; candidate da5af87; installer 867c3938…, unchanged lock. Candidate 16604472253 sha256:df1c2b41ae01142e82cce65c4d992e152278b0ed1618e15673fed68c067d7799 verified both test manifests. D2 CLOSED; D3 authorized. |

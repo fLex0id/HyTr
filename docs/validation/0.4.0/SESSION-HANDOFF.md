@@ -164,3 +164,7 @@ Current 48894130791 preflight 150379639241 and Direct 150379813854 PASS, reuse a
 ## 27. Corrective fixture CI checkpoint
 
 9b305f0787c2381cf24fb63704fff30fcfefb364 test source, da5af87cee911a37d9986086f5b710005a7f6a2a exact CI candidate. Full 48942405910 preflight/reuse/ARM PASS, Direct 150530387774 and Link 150530387759 ongoing; targeted 48942405940 paired 150530249070 and Direct 150530249318; focused 48942405947. Product source and lock unchanged, exact prior installer bytes to be bound by current CI. Check actual stage-specific diagnostics and persistent ingress elapsed, verify full package before D2 PASS, then D3/E/B2. Protected refs unchanged. Owner approved D3 checklist. No extra production changes or protocol/150s changes.
+
+## 28. D2 FINAL PASS / start D3
+
+48942405910 8/8 SUCCESS, target 48942405940 2/2, focused 48942405947 SUCCESS. Exact D2 frozen runtime 9f86035c250210041557d97c2faa544d76490b03, actual full candidate da5af87cee911a37d9986086f5b710005a7f6a2a. Installer 867c393824905d9a0b7e047f11903d71a7913c4abe5fbb3c9cc315061e8b4b98, lock unchanged. Candidate 16604472253 archive df1c2b41ae01142e82cce65c4d992e152278b0ed1618e15673fed68c067d7799, exact Direct and Link manifest verification in packaging job 150537883443. All real D2b checks PASS. D2 closed. Start D3 per approved D3-INTEGRATION.md. No further D2 changes absent defect; preserve accepted core invariants and exact evidence. E/B2 only after D3 gate. No protected refs/release/production changes.
