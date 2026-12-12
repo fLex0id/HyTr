@@ -78,8 +78,7 @@ def main():
         "@HYTR_CLIENT_VERSION@": (client["version"], 1),
     })
     link_template = render_tokens(read("hytr/link.sh.in"), {
-        "@HYTR_CLIENT_VERSION@": (client["version"], 3),
-        "@HYTR_HYSTERIA_VERSION@": (hy["version"], 3),
+        "@HYTR_CLIENT_VERSION@": (client["version"], 1),
     })
     link = "\n".join(read("hytr/" + name) for name in (
         "install_ui.sh", "secret_input.sh", "server_certificates.sh",
@@ -88,11 +87,10 @@ def main():
     s = "".join((
         header, assemble_core(ROOT, components),
         read("src/hytr/sh/server.sh"),
-        assemble_gateway(ROOT, components["sing-box"], client["version"]),
+        assemble_gateway(ROOT),
         orchestration, read("src/hytr/sh/certificates.sh"),
         read("src/hytr/sh/menu.sh"),
         heredoc("py_source", py, "HYTR_PY_EOF"), "\n",
-        heredoc("gpg_key", read("src/keys/adguard-trusttunnel.asc"), "HYTR_GPG_EOF"), "\n",
         link, "\n", heredoc("hytr_link_python", code, "HYTR_LINK_PY_EOF"),
         "\n", read("hytr/component_inspect.sh"), "\n",
         heredoc("hytr_component_python", component_code, "HYTR_COMPONENT_PY_EOF"),

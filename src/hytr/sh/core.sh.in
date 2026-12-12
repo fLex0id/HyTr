@@ -12,7 +12,7 @@ export LOG=/var/log/tt.log
 TT_DIR=/opt/trusttunnel
 TTC_DIR=/opt/trusttunnel_client
 SB_BIN=/usr/local/bin/sing-box
-TT_PINNED=@TT_TAG@     # версии, проверяемые CI; резерв при недоступности GitHub API
+TT_PINNED=@TT_TAG@     # версии из утверждённого реестра
 TTC_PINNED=@TTC_TAG@
 SB_PINNED=@SB_TAG@
 SOCKS_PORT=1080
@@ -155,55 +155,6 @@ gh_latest() { # репозиторий → последний стабильны
   fi
   [[ $v =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]] && echo "v${v#v}"
   return 0
-}
-gpg_verify() { # файл… — у каждого рядом файл .sig; ключ AdGuard встроен в tt (сервер ключей не нужен)
-  local g f rc=0
-  command -v gpg >/dev/null 2>&1 || { echo "gpg не установлен"; return 1; }
-  g=$(mktemp -d); chmod 700 "$g"
-  gpg_key | GNUPGHOME=$g gpg --batch --quiet --import 2>/dev/null || { rm -rf "${g:?}"; return 1; }
-  for f in "$@"; do
-    if [[ ! -f $f.sig ]]; then echo "нет подписи для $f"; rc=1; continue; fi
-    GNUPGHOME=$g gpg --batch --quiet --verify "$f.sig" "$f" 2>/dev/null || { echo "ПОДПИСЬ НЕ СОВПАЛА: $f"; rc=1; }
-  done
-  rm -rf "${g:?}"
-  return "$rc"
-}
-# Write only newly generated HYTR-owned version metadata. A default ACL
-# may override umask even when the managed directory has mode 0755.
-# Do not chmod a live VERSION in place or follow an existing symlink.
-hytr_write_component_version() {
-  local dir=$1 ver=$2 staged
-  [[ $ver =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && -d $dir && ! -L $dir ]] || return 1
-  staged=$(mktemp "$dir/.hytr-version.XXXXXXXX") || return 1
-  if ! printf '%s\n' "$ver" >"$staged" ||
-     ! chown root:root "$staged" || ! chmod 0644 "$staged" ||
-     ! mv -fT -- "$staged" "$dir/VERSION"; then
-    rm -f -- "$staged"; return 1
-  fi
-}
-# bin_install server|client ВЕРСИЯ — релиз TrustTunnel с GitHub: загрузка, проверка подписи, установка
-bin_install() {
-  local kind=$1 ver=$2 a repo name dir tmp src f
-  a=$(arch) || { echo "процессор $(uname -m) не поддерживается"; return 1; }
-  case $kind in
-    server) repo=TrustTunnel/TrustTunnel; name=trusttunnel; dir=$TT_DIR; f="trusttunnel_endpoint" ;;
-    client) repo=TrustTunnel/TrustTunnelClient; name=trusttunnel_client; dir=$TTC_DIR; f="trusttunnel_client" ;;
-  esac
-  [[ $ver =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
-  tmp=$(mktemp -d) || return 1
-  fetch "https://github.com/$repo/releases/download/$ver/$name-$ver-linux-$a.tar.gz" "$tmp/r.tgz" || { rm -rf "${tmp:?}"; return 1; }
-  tar -xzf "$tmp/r.tgz" -C "$tmp" || { rm -rf "${tmp:?}"; return 1; }
-  src=$(dirname "$(find "$tmp" -type f -name "$f" | head -1)")
-  [[ -x $src/$f ]] || { echo "в архиве нет $f"; rm -rf "${tmp:?}"; return 1; }
-  gpg_verify "$src/$f" || { rm -rf "${tmp:?}"; return 1; }
-  install -d -m 755 "$dir" || { rm -rf "${tmp:?}"; return 1; }
-  if ! install -m 0755 "$src/$f" "$dir/$f.new" || ! mv -f "$dir/$f.new" "$dir/$f"; then
-    rm -f "$dir/$f.new"; rm -rf "${tmp:?}"; return 1
-  fi
-  [[ -f $src/$f.sig ]] && install -m 0644 "$src/$f.sig" "$dir/$f.sig"
-  rm -rf "${tmp:?}"
-  if command -v chcon >/dev/null 2>&1 && [[ $(getenforce 2>/dev/null) == Enforcing ]]; then chcon -t bin_t "$dir/$f" || true; fi
-  hytr_write_component_version "$dir" "$ver"
 }
 bin_version() { cat "${1}/VERSION" 2>/dev/null || echo "?"; }
 

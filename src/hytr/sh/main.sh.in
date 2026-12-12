@@ -410,10 +410,9 @@ gw_install() {
   id sing-box >/dev/null 2>&1 || useradd -r -g sing-box -d /var/lib/sing-box -s /sbin/nologin -M sing-box || die "useradd sing-box"
   getent group ttclient >/dev/null || groupadd -r ttclient || die "groupadd ttclient"
   id ttclient >/dev/null 2>&1 || useradd -r -g ttclient -d /nonexistent -s /sbin/nologin -M ttclient || die "useradd ttclient"
-  if [[ ! -x $SB_BIN ]]; then sb_install "$SB_PINNED" || die "sing-box не установлен"; fi
   [[ $(id -gn sing-box) == sing-box && $(id -gn ttclient) == ttclient ]] || die "Неверные группы сервисных пользователей"
-  if [[ ! -x $TTC_DIR/trusttunnel_client ]]; then bin_install client "$TTC_PINNED" || die "TrustTunnel client не установлен"; fi
-  ok "sing-box: $(sb_version)"
+  run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Компоненты шлюза не установлены"
+  ok "sing-box: $SB_PINNED"
   if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR @HYTR_CLIENT_VERSION@"; else ok "TrustTunnelClient: штатный компонент"; fi
   # Повторный install сохраняет ранее выбранные настройки.
   section "6. DNS и маршрутизация"
@@ -622,7 +621,7 @@ hytr_manage() {
   if hytr_is_link && [[ $cmd == install ]]; then
     section "Проверка межсерверного транспорта"
     if [[ ${HYTR_LINK_PREPARED:-0} != 1 ]] || ! hytr_link_check; then
-      hytr_link_pkgs && hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"
+      hytr_link_pkgs && hytr_components_bootstrap && hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"
     fi
     ok "Межсерверные службы готовы"
   fi

@@ -123,53 +123,13 @@ hytr_hysteria_matches() {
   actual=$(sha256sum "$HYTR_HYSTERIA_BIN") || return 1
   [[ ${actual%% *} == "$expected" ]]
 }
-hytr_link_binary() {
-  local a expected tmp actual stage
-  case $(uname -m) in x86_64) a=amd64;; aarch64) a=arm64;; *) return 1;; esac
-  expected=$(hytr_hysteria_hash) || return 1
-  [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет утверждённого SHA256 Hysteria2 для $a"; return 1; }
-  hytr_hysteria_matches && return 0
-  tmp=$(mktemp -d) || return 1
-  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-hysteria-v@HYTR_HYSTERIA_VERSION@/hysteria-q2048-$a" "$tmp/bin"; then
-    rm -rf "$tmp"; err "Проверенная сборка Hysteria2 недоступна"; return 1
-  fi
-  actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
-  if [[ ${actual%% *} != "$expected" ]]; then rm -rf "$tmp"; err "SHA256 Hysteria2 не совпадает"; return 1; fi
-  stage=$(mktemp "$(dirname "$HYTR_HYSTERIA_BIN")/.hytr-hysteria.XXXXXXXX") || { rm -rf "$tmp"; return 1; }
-  if ! install -m 755 "$tmp/bin" "$stage" ||
-     ! "$stage" version >>"$LOG" 2>&1 ||
-     ! mv -fT "$stage" "$HYTR_HYSTERIA_BIN"; then
-    rm -f "$stage"; rm -rf "$tmp"; return 1
-  fi
-  rm -rf "$tmp"
-  if command -v restorecon >/dev/null 2>&1; then restorecon "$HYTR_HYSTERIA_BIN" >>"$LOG" 2>&1 || true; fi
-  return 0
-}
-# Explicit apply/update only: retain keys, WireGuard and pairing configuration.
+# Configuration apply is a separate existing transaction. Validate/apply
+# before changing transport bytes, so a failed role apply cannot commit a
+# component upgrade. The unified manager owns actual activation/rollback.
 hytr_link_upgrade_apply() {
-  local backup
   if ! hytr_is_link || hytr_hysteria_matches; then role_apply; return; fi
-  [[ -f $HYTR_HYSTERIA_BIN && ! -L $HYTR_HYSTERIA_BIN && -x $HYTR_HYSTERIA_BIN ]] ||
-    { err "Сначала восстановите межсерверный транспорт"; return 1; }
   hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }
-  backup=$(mktemp -d "$(dirname "$HYTR_HYSTERIA_BIN")/.hytr-transport-backup.XXXXXXXX") || return 1
-  cp -a -- "$HYTR_HYSTERIA_BIN" "$backup/old" || { rm -rf "$backup"; return 1; }
-  if ! hytr_link_binary; then rm -rf "$backup"; return 1; fi
-  if systemctl restart hytr-transport.service >>"$LOG" 2>&1 &&
-     unit_up hytr-transport 15 && hytr_link_check && role_apply; then
-    rm -rf "$backup"
-    ok "Hysteria2 @HYTR_HYSTERIA_VERSION@: обновление применено"
-    return 0
-  fi
-  if cp -a "$backup/old" "$backup/restore" &&
-     mv -fT "$backup/restore" "$HYTR_HYSTERIA_BIN" &&
-     systemctl restart hytr-transport.service >>"$LOG" 2>&1 &&
-     unit_up hytr-transport 15 && hytr_link_check; then
-    rm -rf "$backup"; warn "Обновление Hysteria2 не применилось; прежний транспорт восстановлен"
-  else
-    warn "Откат Hysteria2 не подтверждён; резервная копия: $backup/old"
-  fi
-  return 1
+  role_apply && hytr_components_update hysteria2
 }
 hytr_link_pkgs() {
   os_detect
@@ -178,11 +138,8 @@ hytr_link_pkgs() {
   getent group hytr-link >/dev/null || groupadd -r hytr-link || return 1
   id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /sbin/nologin hytr-link || return 1
   [[ $(id -u hytr-link) != 0 && $(id -gn hytr-link) == hytr-link ]] || return 1
-  # New pairs always use the validated release; never silently replace the
-  # binary of an already configured pair. Gecko requires a supported binary.
-  if [[ ! -x /usr/local/bin/hytr-hysteria || ( ! -e $HYTR_LINK/meta.json && ${HYTR_LINK_NEW:-0} == 1 ) ]]; then
-    hytr_link_binary || return 1
-  fi
+  # Component files are installed only by the unified manager, after
+  # role/mode and the global lock have been established.
   return 0
 }
 hytr_link_preflight() {
@@ -221,6 +178,7 @@ hytr_overlay_firewall() {
   esac
 }
 hytr_link_apply() {
+  hytr_hysteria_matches || { err "Транспорт не соответствует утверждённому компоненту; выполните hytr components update"; return 1; }
   local meta schema listener r port tt_port action nftbin outer_ip
   meta=$(hytr_link_get schema listener role port tt_port ip) || return 1
   read -r schema listener r port tt_port outer_ip <<<"$meta"
@@ -352,11 +310,13 @@ hytr_transport_cmd() {
   hytr_is_link || { note "Direct TrustTunnel: используйте основные пункты HYTR."; return 1; }
   case $c in
     code) hytr_code;;
-    restart) systemctl restart hytr-transport;;
-    enable|repair) hytr_link_pkgs && hytr_link_apply;;
+    restart) hytr_hysteria_matches && systemctl restart hytr-transport;;
+    enable|repair) hytr_link_pkgs || return 1
+      if ! hytr_hysteria_matches; then hytr_components_bootstrap || return 1; fi
+      hytr_link_apply;;
     stop) systemctl disable --now hytr-transport;;
     logs) journalctl -u hytr-transport -u wg-quick@wg-hytr -u hytr-link-guard -n 60 --no-pager;;
-    components) /usr/local/bin/hytr-hysteria version; if hytr_hysteria_matches; then ok "HYTR Hysteria2 @HYTR_HYSTERIA_VERSION@ · SHA256 подтверждён"; else warn "Установлен другой бинарник Hysteria2"; fi; wg --version;;
+    components) hytr_components_inspect status hysteria2 && wg --version;;
     public) hytr_public_tt;;
     *) err "transport status|doctor|code|restart|enable|stop|repair|logs|components"; return 1;;
   esac
@@ -402,36 +362,21 @@ hytr_client_path() {
   if hytr_is_link; then printf '%s\n' "$TTC_DIR/trusttunnel_client-hytr-@HYTR_CLIENT_VERSION@"
   else printf '%s\n' "$TTC_DIR/trusttunnel_client"; fi
 }
+# Configuration rendering must never download or replace a component.
+# The installation/migration transaction owns the exact approved client.
 hytr_client_prepare() {
-  local a expected target actual tmp name
   hytr_is_link || return 0
+  local a expected target actual
   a=$(arch) || return 1
   case $a in
     x86_64) expected=$HYTR_TTC_HASH_X86_64;;
     aarch64) expected=$HYTR_TTC_HASH_AARCH64;;
     *) return 1;;
   esac
-  [[ $expected =~ ^[a-f0-9]{64}$ ]] || { err "Нет проверенной сборки HYTR для $a; официальный SOCKS-клиент не поддерживает bound_if"; return 1; }
   target=$(hytr_client_path) || return 1
-  if [[ -f $target && ! -L $target && -x $target ]]; then
-    actual=$(sha256sum "$target") || return 1
-    [[ ${actual%% *} != "$expected" ]] || return 0
-  fi
-  name=trusttunnel_client-hytr-@HYTR_CLIENT_VERSION@-$a
-  tmp=$(mktemp -d) || return 1
-  if ! fetch "https://github.com/$HYTR_RELEASE_REPO/releases/download/hytr-client-v@HYTR_CLIENT_VERSION@/$name" "$tmp/bin"; then
-    rm -rf "$tmp"; err "Проверенный компонент HYTR недоступен"; return 1
-  fi
-  actual=$(sha256sum "$tmp/bin") || { rm -rf "$tmp"; return 1; }
-  if [[ ${actual%% *} != "$expected" ]]; then rm -rf "$tmp"; err "SHA256 клиента HYTR не совпадает"; return 1; fi
-  install -d -m 755 "$TTC_DIR" || { rm -rf "$tmp"; return 1; }
-  if ! install -m 0755 "$tmp/bin" "$target.new" || ! mv -fT "$target.new" "$target"; then
-    rm -f "$target.new"; rm -rf "$tmp"; return 1
-  fi
-  rm -rf "$tmp"
-  if command -v restorecon >/dev/null 2>&1; then restorecon "$target" >>"$LOG" 2>&1 || true; fi
-  if command -v chcon >/dev/null 2>&1 && [[ $(getenforce 2>/dev/null) == Enforcing ]]; then chcon -t bin_t "$target" >>"$LOG" 2>&1 || true; fi
-  "$target" --version >>"$LOG" 2>&1 || { err "Не удалось запустить сборку HYTR на этой ОС"; return 1; }
+  [[ $expected =~ ^[a-f0-9]{64}$ && -f $target && ! -L $target && -x $target ]] || return 1
+  actual=$(sha256sum "$target") || return 1
+  [[ ${actual%% *} == "$expected" ]] || { err "Клиент HYTR не соответствует утверждённому компоненту"; return 1; }
 }
 
 hytr_link_prepare() {
@@ -442,6 +387,8 @@ hytr_link_prepare() {
   [[ -d /run/systemd/system ]] || die "Требуется systemd"
   exec 8>/run/hytr-link-setup.lock
   flock -n 8 || die "Настройка уже выполняется"
+  exec 9>/run/hytr.lock
+  flock -w 120 9 || die "HYTR занят"
   [[ ! -e $CONF && ! -e $HYTR_LINK ]] || die "Установка уже существует"
   os_detect
   [[ -n $PM ]] || die "Нужен apt или dnf"
@@ -482,8 +429,8 @@ hytr_link_prepare() {
   fi
   section "Подготовка компонентов транспорта"
   note "Проверка и установка компонентов транспорта..."
-  HYTR_LINK_NEW=1 HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Компоненты HYTR не установлены"
-  ok "Компоненты транспорта готовы"
+  HYTR_PKG_QUIET=1 hytr_link_pkgs || die "Системные пакеты HYTR не установлены"
+  ok "Системные пакеты транспорта готовы"
   hytr_link_preflight "$outer_port" || die "Конфликт портов, сети 10.77.0.0/30 или существующего WG"
   if [[ $action == join ]]; then
     printf '%s' "$code" | python3 -c "$(hytr_link_python)" join || die "Не удалось создать конфигурацию"
@@ -499,12 +446,14 @@ hytr_link_prepare() {
   fi
   if [[ ! ${BASH_SOURCE[0]} -ef $BIN ]]; then install -m 755 "${BASH_SOURCE[0]}" "$BIN.new" && mv -f "$BIN.new" "$BIN" || die "Установка команды"; fi
   conf_set EDITION hytr ROLE "$r" LINK_SCHEMA 2 LINK_MODE "$mode" LINK_TT_PORT "$tt_port" || die "Сохранение параметров"
+  hytr_components_bootstrap || die "Утверждённые компоненты не установлены; повторите hytr install"
   section "Запуск межсерверного транспорта"
   hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не запущен. Для повторной попытки: hytr install"
   HYTR_LINK_PREPARED=1
   hytr_event OK "Службы транспорта запущены"
   ok "Службы транспорта запущены; сквозная связь ещё не подтверждена."
   if [[ $action != join ]]; then hytr_code; note "На втором VPS выберите пункт 4 или выполните bash hytr.sh join"; fi
+  exec 9>&-
   exec 8>&-
   if [[ $r == server || $action == join ]]; then
     hytr_manage install "$r"

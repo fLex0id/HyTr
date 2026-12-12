@@ -418,24 +418,6 @@ srv_status() {
   fi
   section "Подключения"; users_table
 }
-# shellcheck disable=SC2120  # необязательный аргумент — версия
-srv_update() {
-  local cur want
-  cur=$(bin_version "$TT_DIR"); want=${1:-$(gh_latest TrustTunnel/TrustTunnel)}
-  section "Обновление TrustTunnel" "Установлено: $cur · последняя стабильная: ${want:-не удалось узнать}"
-  [[ -n $want ]] || return 1
-  want="v${want#v}"
-  [[ $want == "$cur" ]] && { ok "Уже последняя версия"; return 0; }
-  local bk; bk=$(mktemp -d) || return 1
-  snapshot_files "$bk" "$TT_DIR" trusttunnel_endpoint trusttunnel_endpoint.sig VERSION && [[ -f $bk/trusttunnel_endpoint ]] || { rm -rf "${bk:?}"; warn "Не удалось сохранить сервер"; return 1; }
-  if run "Загрузка и проверка подписи $want" bin_install server "$want" && systemctl restart trusttunnel >>"$LOG" 2>&1 && srv_health && conf_set TT_VERSION "$want"; then
-    rm -rf "${bk:?}"; ok "TrustTunnel обновлён: $cur → $want"; return 0
-  fi
-  if restore_files "$bk" "$TT_DIR" trusttunnel_endpoint trusttunnel_endpoint.sig VERSION && systemctl restart trusttunnel >>"$LOG" 2>&1 && srv_health; then
-    rm -rf "${bk:?}"; warn "Версия $want не заработала — возвращена $cur"
-  else warn "Откат сервера не подтверждён; копия: $bk"; fi
-  return 1
-}
 # ── установка ────────────────────────────────────────────────────────────────
 srv_preflight_ports() {
   local p who svc
@@ -566,14 +548,11 @@ srv_install() {
   fi
 
   step "TrustTunnel"
-  local ver=${TT_VERSION:-}
-  if [[ -x $TT_DIR/trusttunnel_endpoint && -z $ver ]]; then ok "Уже установлен: $(bin_version "$TT_DIR") (обновление — hytr components)"
-  else
-    [[ -n $ver ]] || ver=$(gh_latest TrustTunnel/TrustTunnel)
-    if [[ -n $ver ]]; then ok "Версия: ${ver}"; else ver=$TT_PINNED; warn "GitHub не ответил — ставлю проверенную $ver"; fi
-    run "Загрузка и проверка подписи" bin_install server "v${ver#v}" || die "Не удалось установить TrustTunnel"
-    conf_set TT_VERSION "v${ver#v}"
-  fi
+  local ver=${TT_VERSION:-$TT_PINNED}
+  [[ "v${ver#v}" == "$TT_PINNED" ]] || die "Версия TrustTunnel не утверждена реестром"
+  run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
+  conf_set TT_VERSION "$TT_PINNED" || die "Не удалось сохранить версию"
+  ok "TrustTunnel: $TT_PINNED"
 
   step "Сайт-заглушка"
   install -d -m 755 "$STATE" "$ACME_ROOT"

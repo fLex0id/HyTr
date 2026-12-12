@@ -21,21 +21,8 @@ def assemble_core(root: Path, components: dict) -> str:
     return ui + core
 
 
-def assemble_gateway(root: Path, singbox: dict, client_version: str) -> str:
-    version = singbox["version"]
-    if version == "1.14.6":
-        raise RuntimeError("legacy sing-box compatibility branch conflicts with approved version")
+def assemble_gateway(root: Path) -> str:
     gateway = read_source(root, "src/hytr/sh/gateway.sh.in")
-    tokens = {
-        "@SB_VERSION@": (version, 2),
-        "@SB_AMD64_SHA256@": (singbox["assets"]["linux-x86_64"]["sha256"], 1),
-        "@SB_ARM64_SHA256@": (singbox["assets"]["linux-aarch64"]["sha256"], 1),
-        "@HYTR_CLIENT_VERSION@": (client_version, 2),
-    }
-    for token, (value, count) in tokens.items():
-        if gateway.count(token) != count:
-            raise ValueError(f"Unexpected gateway template token count: {token}")
-        gateway = gateway.replace(token, value)
     if not gateway.endswith("\n\n"):
         raise ValueError("Unexpected gateway fragment boundary")
     return gateway
