@@ -384,7 +384,8 @@ hytr_client_prepare() {
   actual=$(sha256sum "$target") || return 1
   [[ ${actual%% *} == "$expected" ]] || { err "Клиент HYTR не соответствует утверждённому компоненту"; return 1; }
   local loaded command
-  loaded=$(systemctl show trusttunnel-client.service -p LoadState --value 2>/dev/null) || return 1
+  # A genuinely absent unit can return not-found with a nonzero status.
+  loaded=$(systemctl show trusttunnel-client.service -p LoadState --value 2>/dev/null) || [[ $loaded == not-found ]] || return 1
   case $loaded in
     loaded)
       command=$(systemctl show trusttunnel-client.service -p ExecStart --value) || return 1
@@ -492,6 +493,7 @@ main() {
       exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
       conf_load
       if [[ ${2:-status} != status ]]; then
+        hytr_components_recover || return 1
         systemctl is-active --quiet sing-box || die "Сначала hytr enable"
         py_install || return 1
       fi
@@ -515,6 +517,7 @@ main() {
       [[ $EUID == 0 ]] && hytr_is_link || die "Нужны root и межсерверный режим"
       exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
       conf_load
+      hytr_components_recover || return 1
       hytr_link_mtu "${3:-}"; return
     fi
     if [[ $cmd == ping || $cmd == tcp ]]; then

@@ -609,7 +609,7 @@ hytr_manage() {
       install|apply|update|enable|disable|add|del|remove|revoke|passwd|dns|settings|egress|obfs|hop|endpoint|repin|udp|renew)
         hytr_components_recover || return 1 ;;
       transport)
-        case $r in repair|restart|stop|enable|disable|configure|apply|install) hytr_components_recover || return 1 ;; esac ;;
+        case $r in repair|restart|stop|enable|disable|configure|apply|install|public) hytr_components_recover || return 1 ;; esac ;;
       cert)
         [[ $r == status ]] || { hytr_components_recover || return 1; } ;;
       ru)

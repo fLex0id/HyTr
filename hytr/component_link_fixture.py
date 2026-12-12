@@ -489,6 +489,13 @@ class LinkTransactionFixture:
         assert svc.capture(tuple(self.executables)) == absent
         assert manager()._index()["pending"] is None
         assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
+        # Exercise the actual shell gate used by gw_stage before the first
+        # primary unit exists. No mock of systemctl or executable identity.
+        if role == "gateway" and mode != "direct-tt":
+            script = 'source <(sed "$d" "$1"); CFG[LINK_MODE]="$2"; hytr_client_prepare'
+            # sed removes only the final main entry; protect the literal $d.
+            script = script.replace('sed "$d"', "sed '$d'")
+            subprocess.run(["bash","-c",script,"fixture",str(m.__file__),mode],check=True,timeout=30)
         print("PASS D3 real absent-unit bootstrap", role, "SIGKILL before first unit, recovered and resumed without activation", flush=True)
 
     def bootstrap_partial(self):
