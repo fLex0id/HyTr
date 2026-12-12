@@ -123,13 +123,19 @@ hytr_hysteria_matches() {
   actual=$(sha256sum "$HYTR_HYSTERIA_BIN") || return 1
   [[ ${actual%% *} == "$expected" ]]
 }
-# Configuration apply is a separate existing transaction. Validate/apply
-# before changing transport bytes, so a failed role apply cannot commit a
-# component upgrade. The unified manager owns actual activation/rollback.
+# No configuration renderer may silently replace a historical client path.
+# Migrate its executable+unit through one durable transaction before rendering
+# the current config. For transport-only migration, config apply goes first.
 hytr_link_upgrade_apply() {
-  if ! hytr_is_link || hytr_hysteria_matches; then role_apply; return; fi
+  if ! hytr_is_link; then role_apply; return; fi
+  if [[ $(role) == gateway ]] && ! hytr_client_prepare; then
+    hytr_link_check || { err "Для миграции требуется работающий межсерверный транспорт"; return 1; }
+    hytr_components_update && role_apply
+    return
+  fi
+  if hytr_hysteria_matches; then role_apply; return; fi
   hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }
-  role_apply && hytr_components_update hysteria2
+  role_apply && hytr_components_update
 }
 hytr_link_pkgs() {
   os_detect
@@ -377,6 +383,16 @@ hytr_client_prepare() {
   [[ $expected =~ ^[a-f0-9]{64}$ && -f $target && ! -L $target && -x $target ]] || return 1
   actual=$(sha256sum "$target") || return 1
   [[ ${actual%% *} == "$expected" ]] || { err "Клиент HYTR не соответствует утверждённому компоненту"; return 1; }
+  local loaded command
+  loaded=$(systemctl show trusttunnel-client.service -p LoadState --value 2>/dev/null) || return 1
+  case $loaded in
+    loaded)
+      command=$(systemctl show trusttunnel-client.service -p ExecStart --value) || return 1
+      python3 -c 'import re,sys; sys.exit(re.findall(r"(?:\{|;)\s*path=([^;]+?)\s*;",sys.stdin.read()) != [sys.argv[1]])' "$target" <<<"$command" ||
+        { err "Требуется миграция клиента через hytr components"; return 1; } ;;
+    not-found) [[ ! -e /etc/systemd/system/trusttunnel-client.service && ! -L /etc/systemd/system/trusttunnel-client.service ]] || return 1 ;;
+    *) return 1 ;;
+  esac
 }
 
 hytr_link_prepare() {

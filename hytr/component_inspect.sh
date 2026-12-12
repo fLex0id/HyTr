@@ -30,3 +30,9 @@ hytr_components_usage() {
 hytr_components_bootstrap() {
   python3 -I - _transaction-bootstrap "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
 }
+
+# A failed apply must not make an older installer overwrite pending component
+# recovery evidence. Nonzero (pending or unreadable) is always fail-closed.
+hytr_components_pending() {
+  python3 -I - _transaction-pending "$(role)" "$(cf LINK_MODE direct-tt)" <<<"$(hytr_component_python)"
+}

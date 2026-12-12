@@ -173,6 +173,10 @@ class SystemdComponentServices:
         # merely because another service was updated or recovery was requested.
         if self.legacy_client is None or CLIENT_UNIT not in changed:
             return
+        if not os.path.lexists(CLIENT_UNIT_PATH) and self.bootstrap:
+            tx_require(self.state(CLIENT_UNIT, recovery=True)[1] == "not-found",
+                       "missing existing managed client unit")
+            return
         with os.fdopen(os.open(CLIENT_UNIT_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
             st = os.fstat(stream.fileno())
             tx_require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_nlink == 1
@@ -694,6 +698,10 @@ def component_transaction_main(argv, action="update"):
         component_require_lock()
         component_installed_scope(args.role, args.mode)
         lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
+        if action == "pending":
+            tx_require(args.name is None, "invalid pending-state request")
+            manager = component_manager(lock, args.role, args.mode, platform.machine())
+            return 2 if manager._index()["pending"] is not None else 0
         if action == "rollback":
             tx_require(args.name is None, "rollback applies to a retained complete generation")
             changed = component_explicit_rollback(lock, args.role, args.mode, platform.machine())

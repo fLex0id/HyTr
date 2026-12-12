@@ -506,6 +506,12 @@ self_update() {
     if [[ $(role) == gateway ]] && systemctl is-active --quiet hytr-cert.timer; then systemctl restart hytr-cert.timer || warn "Проверьте hytr-cert.timer"; fi
     rm -rf "$tmp"; SELF_UPDATED=1; ok "Обновлено: $ver"; return 0
   fi
+  # Do not let an installer rollback overwrite the manager needed for
+  # a retained pending component recovery. Keep the candidate and evidence.
+  if ! hytr_components_pending; then
+    warn "Компонентная транзакция не завершена; установленный менеджер и резервная копия сохранены: $tmp"
+    return 1
+  fi
   if install -m 755 "$tmp/old" "$BIN.new" && mv -f "$BIN.new" "$BIN" && py_install && conf_load && role_apply; then
     rm -rf "$tmp"; warn "Обновление не применилось, откат подтверждён"
   else warn "Откат не подтверждён; резервная копия $tmp"; fi
