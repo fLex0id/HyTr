@@ -303,7 +303,11 @@ gw_guard && hy_guard
             protected=[*sec.glob("*.toml"),*etc.rglob("*"),*gw.rglob("*"),
                        *[p for n in (G,E) for p in (d/n).glob("*")]]
             try:
-                managed.exercise(through,through6,private,ns(G,sys.executable,"-c",send),retry,MARK,protected)
+                # The direct TrustTunnel SOCKS probe is diagnostic only: it
+                # helps distinguish a stale ingress client from a broken
+                # upstream, while full IPv4/IPv6/UDP acceptance is unchanged.
+                upstream=[arg.replace("127.0.0.1:11080","127.0.0.1:1080") for arg in through]
+                managed.exercise(through,through6,private,upstream,ns(G,sys.executable,"-c",send),retry,MARK,protected)
             except BaseException:
                 managed.diagnostics()
                 raise

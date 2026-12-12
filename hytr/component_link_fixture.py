@@ -19,6 +19,16 @@ import types
 from check_trusttunnel import run
 
 
+# The pinned sing-box 1.14.8 uses sing-quic 9b628e33ef1b:
+# Gecko/SAL disable stateless reset and its default QUIC idle timeout is 30 s.
+# Long-lived test ingress clients can need that entire interval before dialing
+# the newly restarted listener. Use the existing production role health budget
+# (125 s) only for the actual ingress PID transition; ordinary probes remain
+# 30 s, and the 150 s interserver-transport budget remains untouched.
+FIXTURE_INGRESS_RECOVERY = 125
+FIXTURE_ORDINARY_HEALTH = 30
+
+
 class LinkTransactionFixture:
     def __init__(self, root, bins, mode, role):
         assert os.geteuid() == 0 and os.environ.get("GITHUB_ACTIONS") == "true"
@@ -120,7 +130,7 @@ class LinkTransactionFixture:
     def hashes(paths):
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
 
-    def exercise(self, through, through6, private, udp, retry, marker, protected):
+    def exercise(self, through, through6, private, upstream, udp, retry, marker, protected):
         m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
         unit = "hytr-transport.service"
         binary = self.files["hysteria2"][0]
@@ -139,32 +149,85 @@ class LinkTransactionFixture:
         assert all(not s["enabled"] for u, s in initial.items() if u != unit)
         other_pids = {u: m.service_snapshot(u)[1] for u in initial if u != unit}
 
+        ingress_pid = m.service_snapshot("sing-box.service")[1] if role == "gateway" else None
+
         def path_health(checks):
+            nonlocal ingress_pid
             restarted = svc.take_transport_restart()
+            ingress_restarted = False
+            if role == "gateway":
+                pid = m.service_snapshot("sing-box.service")[1]
+                ingress_restarted = pid != ingress_pid and pid > 0
+                ingress_pid = pid
+            budget = (m.COMPONENT_LINK_CONVERGENCE if restarted else
+                      FIXTURE_INGRESS_RECOVERY if ingress_restarted else FIXTURE_ORDINARY_HEALTH)
+            start = time.monotonic()
+            last_failure = None
+            upstream_checked = False
+
+            def check(command, expected, deadline):
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return "deadline"
+                try:
+                    result = subprocess.run(command, capture_output=True, timeout=min(10, left))
+                except subprocess.TimeoutExpired:
+                    return "timeout"
+                if result.returncode:
+                    return "exit=%d" % result.returncode
+                if expected is not None and result.stdout != expected:
+                    return "unexpected response"
+                return None
+
+            def report_failure(stage, failure, deadline):
+                nonlocal last_failure, upstream_checked
+                key = (stage, failure)
+                if key != last_failure:
+                    print("D2b health probe", role, stage, failure,
+                          "elapsed=%.2f" % (time.monotonic() - start),
+                          "budget=%d" % budget, flush=True)
+                    last_failure = key
+                if ingress_restarted and not upstream_checked and stage.startswith("ingress"):
+                    # Diagnostic only. Prove the private TT/SOCKS path separately
+                    # from the persistent ingress sessions. Never substitute this
+                    # check for the required IPv4/IPv6/UDP end-to-end checks.
+                    upstream_checked = True
+                    failure = check(upstream, marker, deadline)
+                    print("D2b ingress diagnostic direct TT SOCKS",
+                          "healthy" if failure is None else failure,
+                          "elapsed=%.2f" % (time.monotonic() - start), flush=True)
+
             def probe(remaining):
                 deadline = time.monotonic() + remaining
                 if not svc.verify_running(deadline=deadline):
+                    report_failure("running identity", "not verified", deadline)
                     return False
-                for command, expected in checks:
-                    left = deadline - time.monotonic()
-                    if left <= 0:
-                        return False
-                    try:
-                        result = subprocess.run(command, capture_output=True, timeout=min(10, left))
-                    except subprocess.TimeoutExpired:
-                        return False
-                    if result.returncode or (expected is not None and result.stdout != expected):
+                for stage, command, expected in checks:
+                    failure = check(command, expected, deadline)
+                    if failure is not None:
+                        report_failure(stage, failure, deadline)
                         return False
                 return True
-            start = time.monotonic()
-            ok = m.component_wait_health(probe, m.COMPONENT_LINK_CONVERGENCE if restarted else 30)
+
+            ok = m.component_wait_health(probe, budget)
+            elapsed = time.monotonic() - start
             if restarted:
                 print("D2b real transport convergence", role, "healthy" if ok else "FAILED",
-                      "seconds=%.2f" % (time.monotonic() - start), flush=True)
+                      "seconds=%.2f" % elapsed, flush=True)
+            if ingress_restarted:
+                print("D2b persistent ingress convergence", role, "healthy" if ok else "FAILED",
+                      "seconds=%.2f" % elapsed, "budget=%d" % budget,
+                      "old-30s-boundary=%s" % ("exceeded" if elapsed > 30 else "within"),
+                      flush=True)
+            if not ok:
+                print("D2b health deadline exhausted", role, "last=%r" % (last_failure,),
+                      "seconds=%.2f" % elapsed, flush=True)
             return ok
 
         def health():
-            return path_health(((through, marker), (through6, marker), (udp, None)))
+            return path_health((("ingress IPv4 TCP", through, marker),
+                                ("ingress IPv6 TCP", through6, marker),
+                                ("ingress UDP", udp, None)))
 
         def update(**kw):
             return m.component_update(lock, role, mode, arch, "hysteria2", services=svc,
@@ -268,7 +331,7 @@ class LinkTransactionFixture:
             assert not stopped["trusttunnel-client.service"]["active"]
             binary.chmod(0o700)
             def link_only_health():
-                return path_health(((private, marker),))
+                return path_health((("private TLS", private, marker),))
             assert update(health=link_only_health)
             assert svc.capture(tuple(self.executables)) == stopped and link_only_health()
             assert binary.stat().st_mode & 0o777 == 0o755
