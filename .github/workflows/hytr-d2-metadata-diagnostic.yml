@@ -152,3 +152,5 @@ jobs:
         run: |
           python3 hytr/ci_prepare_legacy.py "$RUNNER_TEMP/tt-bins"
           sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --legacy-migration
+      - name: D3 actual clean and partial paired bootstrap
+        run: sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --bootstrap-transaction

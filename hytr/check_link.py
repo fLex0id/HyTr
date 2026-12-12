@@ -51,7 +51,7 @@ def clean_ns(name):
         try: os.kill(int(pid),15)
         except ProcessLookupError: pass
     subprocess.run(["ip","netns","del",name],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
-def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None,legacy_migration=False):
+def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,dual=False,old_role=None,transaction_role=None,legacy_migration=False,bootstrap=False):
     assert not (ingress6 and dual)
     with tempfile.TemporaryDirectory(prefix="hytr-real-") as path, contextlib.ExitStack() as stack:
         d=pathlib.Path(path);d.chmod(0o755)
@@ -124,20 +124,24 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         managed=None
         if transaction_role is not None:
             from component_link_fixture import LinkTransactionFixture
-            assert old_role==transaction_role and transaction_role in (G,E) and dual
+            assert transaction_role in (G,E) and dual and (bootstrap or old_role==transaction_role)
             managed=LinkTransactionFixture(ROOT,bins,mode,"gateway" if transaction_role==G else "server")
             stack.callback(managed.cleanup)
             managed.setup()
+            if bootstrap:
+                managed.bootstrap_before_start()
         if transaction_role==listener:
-            managed.start("hytr-transport.service",listener,oldhy,["server","-c",configs[listener]],"hytr-link")
+            managed.start("hytr-transport.service",listener,oldhy,["server","-c",configs[listener]],"hytr-link",prepared_existing=bootstrap)
             outer_server=None
         else:
             outer_server=stack.enter_context(process(server_cmd,d/"outer-server.log"))
         if transaction_role==connector:
-            managed.start("hytr-transport.service",connector,oldhy,["client","-c",configs[connector]],"hytr-link")
+            managed.start("hytr-transport.service",connector,oldhy,["client","-c",configs[connector]],"hytr-link",prepared_existing=bootstrap)
             outer_client=None
         else:
             outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
+        if bootstrap:
+            managed.bootstrap_partial()
         # Render the actual preserved application server and gateway, using only lab-specific paths.
         embedded=d/"embedded.py"
         text=(ROOT/"dist/hytr.sh").read_text()
@@ -171,7 +175,7 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
         ep=tt.endpoint_from_toml(exported);ep["upstream_protocol"]=proto
         assert ep["hostname"]=="vpn.test" and ep.get("certificate") and not ep.get("skip_verification",False)
         if transaction_role==E:
-            managed.start("trusttunnel.service",E,pathlib.Path(endpoint),[fixture,sec/"hosts.toml"])
+            managed.start("trusttunnel.service",E,pathlib.Path(endpoint),[fixture,sec/"hosts.toml"],prepared_existing=bootstrap)
             ttserver=None
         else:
             ttserver=stack.enter_context(process(ns(E,endpoint,fixture,sec/"hosts.toml"),d/"tt-server.log"))
@@ -224,7 +228,7 @@ gw_guard && hy_guard
                 readable(fixed,"ttclient")
                 client_config=fixed
             managed.start("trusttunnel-client.service",G,ttclient,["--config",client_config],"ttclient",
-                          target_override=managed.m.LEGACY_CLIENT_PATH if legacy_migration else None)
+                          target_override=managed.m.LEGACY_CLIENT_PATH if legacy_migration else None,prepared_existing=bootstrap)
             cli=None
         else:
             cli=stack.enter_context(process(ns(G,"runuser","-u","ttclient","--",ttclient,"--config",gw/"trusttunnel_client.toml"),d/"tt-client.log"))
@@ -232,7 +236,7 @@ gw_guard && hy_guard
         go(G,sb_gateway,"check","-c",sbcfg)
         if transaction_role==G:
             config_path=managed.gateway_config(sbcfg)
-            managed.start("sing-box.service",G,sb_gateway,["run","-c",config_path],"sing-box")
+            managed.start("sing-box.service",G,sb_gateway,["run","-c",config_path],"sing-box",prepared_existing=bootstrap)
             gateway=None
         else:
             gateway=stack.enter_context(process(ns(G,"runuser","-u","sing-box","--",sb,"run","-c",sbcfg),d/"sb-gateway.log"))
@@ -318,7 +322,7 @@ gw_guard && hy_guard
                 # helps distinguish a stale ingress client from a broken
                 # upstream, while full IPv4/IPv6/UDP acceptance is unchanged.
                 upstream=[arg.replace("127.0.0.1:11080","127.0.0.1:1080") for arg in through]
-                managed.exercise(through,through6,private,upstream,ns(G,sys.executable,"-c",send),retry,MARK,protected,legacy_migration=legacy_migration)
+                managed.exercise(through,through6,private,upstream,ns(G,sys.executable,"-c",send),retry,MARK,protected,legacy_migration=legacy_migration,bootstrap=bootstrap)
             except BaseException:
                 managed.diagnostics()
                 raise
@@ -332,6 +336,12 @@ gw_guard && hy_guard
 if __name__=="__main__":
     assert os.geteuid()==0
     bins=pathlib.Path(sys.argv[1]).resolve()
+    if sys.argv[2:]==["--bootstrap-transaction"]:
+        assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
+        for target in (G,E):
+            one(bins,"reverse-hy2","gecko","http2","salamander",outer6=True,dual=True,
+                transaction_role=target,bootstrap=True)
+        sys.exit(0)
     if sys.argv[2:]==["--legacy-migration"]:
         assert os.environ.get("GITHUB_ACTIONS")=="true", "disposable CI runner required"
         one(bins,"reverse-hy2","gecko","http2","salamander",outer6=True,dual=True,

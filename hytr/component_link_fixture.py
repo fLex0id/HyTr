@@ -75,14 +75,17 @@ class LinkTransactionFixture:
         os.chown(path, st.st_uid, st.st_gid)
         return path
 
-    def start(self, unit, namespace, source, args, user=None, target_override=None):
+    def start(self, unit, namespace, source, args, user=None, target_override=None, prepared_existing=False):
         target = target_override or self.executables[unit]
         if target in self.binaries:
             self.created_binaries.append(target)
-        assert not os.path.lexists(target)
-        shutil.copy2(source, target)
-        target.chmod(0o755)
-        if unit == "trusttunnel.service":
+        if prepared_existing:
+            assert self.m.digest(target) == self.m.digest(source)
+        else:
+            assert not os.path.lexists(target)
+            shutil.copy2(source, target)
+            target.chmod(0o755)
+        if unit == "trusttunnel.service" and not prepared_existing:
             _, _ = self.m.resolve(self.lock, "trusttunnel-server", self.arch)
             signature = self.bins.parent / "tt-server" / "trusttunnel_endpoint.sig"
             shutil.copyfile(signature, target.with_name(target.name + ".sig"))
@@ -98,6 +101,11 @@ class LinkTransactionFixture:
         content += "Type=exec\nNetworkNamespacePath=/run/netns/" + namespace + "\n"
         if user:
             content += "User=" + user + "\n"
+        if prepared_existing:
+            if unit == "hytr-transport.service":
+                content += "AmbientCapabilities=CAP_NET_BIND_SERVICE\n"
+            elif unit == "sing-box.service":
+                content += "AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE\n"
         content += "Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1\n"
         content += "ExecStart=" + " ".join(values) + "\nRestart=on-failure\nRestartSec=1\n"
         content += "[Install]\nWantedBy=multi-user.target\n"
@@ -130,13 +138,13 @@ class LinkTransactionFixture:
     def hashes(paths):
         return {str(p): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
 
-    def exercise(self, through, through6, private, upstream, udp, retry, marker, protected, legacy_migration=False):
+    def exercise(self, through, through6, private, upstream, udp, retry, marker, protected, legacy_migration=False, bootstrap=False):
         m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
         unit = "hytr-transport.service"
         binary = self.files["hysteria2"][0]
         old_digest = m.digest(binary)
         new_digest = m.resolve(lock, "hysteria2", arch)[1]["sha256"]
-        assert old_digest != new_digest
+        assert (old_digest == new_digest) if bootstrap else (old_digest != new_digest)
         old_meta = (binary.stat().st_mode, binary.stat().st_uid, binary.stat().st_gid,
                     {n: os.getxattr(binary, n) for n in os.listxattr(binary)})
         protected = list(protected)
@@ -239,6 +247,13 @@ class LinkTransactionFixture:
                                       health=kw.pop("health", health), **kw)
 
         assert health()
+        if bootstrap:
+            pids = {u: m.service_snapshot(u)[1] for u in self.executables}
+            assert not m.component_update(lock, role, mode, arch, services=svc, health=health)
+            assert self.hashes(protected) == baseline and svc.capture(tuple(self.executables)) == initial and health()
+            assert {u: m.service_snapshot(u)[1] for u in self.executables} == pids
+            print("PASS D3 actual clean paired bootstrap", role, "all services active; approved no-op, full TCP/IPv4+IPv6/UDP", flush=True)
+            return
         if legacy_migration:
             self.exercise_legacy(health, protected, baseline, initial)
             return
@@ -420,3 +435,58 @@ class LinkTransactionFixture:
         assert manager()._index() == accepted and pids() == after and health()
         assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
         print("PASS D3 actual r1/1.14.6 -> approved r2/1.14.8; exact unit transition, IPv4/IPv6 TCP+UDP, no-op, historical rollback refused", flush=True)
+
+    def bootstrap_before_start(self):
+        m, lock, role, mode, arch = self.m, self.lock, self.role, self.mode, self.arch
+        svc = m.SystemdComponentServices(self.executables, bootstrap=True)
+        self.services = svc
+        for path in self.binaries:
+            self.created_binaries.append(path)
+        # No service can be activated by preparing component bytes.
+        def unexpected_health():
+            raise AssertionError("all-absent bootstrap must not claim network health")
+        def manager():
+            return m.component_manager(lock, role, mode, arch, services=svc,
+                                       health=unexpected_health, bootstrap=True)
+        def update(**kw):
+            return m.component_update(lock, role, mode, arch, services=svc,
+                                      health=unexpected_health, bootstrap=True, **kw)
+        absent = {u: {"active": False, "enabled": False} for u in self.executables}
+        assert svc.capture(tuple(self.executables)) == absent
+        assert all(not path.exists() for path, *_ in self.files.values())
+        def fault(phase, key=None):
+            if phase == "after-replace":
+                os.kill(os.getpid(), signal.SIGKILL)
+        pid = os.fork()
+        if pid == 0:
+            try:
+                update(fault=fault)
+            finally:
+                os._exit(10)
+        _, status = os.waitpid(pid, 0)
+        assert os.WIFSIGNALED(status) and os.WTERMSIG(status) == signal.SIGKILL
+        assert manager()._index()["pending"] is not None
+        assert manager().recover()
+        assert all(not path.exists() for path, *_ in self.files.values())
+        assert svc.capture(tuple(self.executables)) == absent
+        assert update()
+        assert svc.capture(tuple(self.executables)) == absent
+        assert manager()._index()["pending"] is None
+        assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
+        print("PASS D3 real absent-unit bootstrap", role, "SIGKILL before first unit, recovered and resumed without activation", flush=True)
+
+    def bootstrap_partial(self):
+        m, lock, role, mode, arch, svc = self.m, self.lock, self.role, self.mode, self.arch, self.services
+        unit = "hytr-transport.service"
+        states = svc.capture(tuple(self.executables))
+        assert states[unit] == {"active": True, "enabled": True}
+        assert all(not v["active"] and not v["enabled"] for u, v in states.items() if u != unit)
+        pid = m.service_snapshot(unit)[1]
+        # At first pairing only local transport identity is observable. The
+        # subsequent real peer+primary data-path test is the end-to-end gate.
+        def partial():
+            return m.component_wait_health(lambda left: svc.verify_running(time.monotonic() + left), 30)
+        assert not m.component_update(lock, role, mode, arch, services=svc, health=partial, bootstrap=True)
+        assert svc.capture(tuple(self.executables)) == states
+        assert m.service_snapshot(unit)[1] == pid
+        print("PASS D3 real partial pairing", role, "active transport preserved, primary units absent", flush=True)
