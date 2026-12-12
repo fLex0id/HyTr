@@ -291,3 +291,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D3B — precise systemd bootstrap defect | Target Direct FAIL, diagnostic 48946893316 confirmed not-found omits ExecStart. Correct only explicit clean absent-unit parser, loaded-unit checks unchanged. D3A target/focused PASS; D3B focused PASS, exact new actual install required. |
 
 | 2026-12-12 | D3B corrective PASS / D3C implemented | Focused 48947165473 and actual Direct 150545624439 PASS. Historical r1 + pinned sing-box 1.14.6, durable unit transition, pending guard, actual paired migration fixture committed. D3 OPEN until real/full gates. |
+
+| 2026-12-12 | D3 real bootstrap coverage | D3A full PASS, corrected D3B both roles PASS, D3C focused/Direct PASS; actual legacy migration and all-absent/partial/Direct bootstrap added, pending exact final CI. D3 OPEN. |
