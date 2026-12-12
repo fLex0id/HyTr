@@ -176,3 +176,7 @@ D2 CLOSED, D3A public unified component commands and narrow authenticated VERSIO
 ## 30. D3B bootstrap and old path integration
 
 D3A targeted Direct and preflight PASS. D3B uses unified manager for clean install/resume and first pairing; validates absent unit, no foreign unit adoption, all compatible artifacts and same durable journal, existing unit activation preserved. Legacy binary download/update shell paths removed, config-only render verifies approved patched client, Link apply config transaction then unified transport update. New exact fresh Direct/legacy separate tests, default ACL and common transport fixture. Need exact D3B verification and remaining historical prior-version/r1 path migration, complete existing-install/repair/clean pairing and final gate before E/B2. No D2 core edits.
+
+## 31. D3B actual clean-unit diagnosis
+
+D3A target 48945514945 2/2 and focused 48945515073 PASS. D3B initial fbc2a1c installer 5f9ef291…, focused 48946628763 PASS; actual Direct 48946628761 FAIL. Diagnostic 48946893316 job 150544736256 shows systemd not-found omits ExecStart, all other properties present, explicit incomplete unit error. Correct only bootstrap not-found shape, preserve exact loaded-state checks. Retest real fresh/historical Direct and remaining D3C prior-version migration. D2 frozen.

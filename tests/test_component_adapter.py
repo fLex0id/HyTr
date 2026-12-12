@@ -320,8 +320,10 @@ class AdapterTests(unittest.TestCase):
         m = self.m
         unit = "hytr-ci-absent-fixture.service"
         path = Path("/opt/trusttunnel/trusttunnel_endpoint")
-        info = ("LoadState=not-found\nActiveState=inactive\nUnitFileState=\nMainPID=0\n"
-                "FragmentPath=\nExecStart=\n")
+        # Exact Ubuntu systemd output in 48946893316: no ExecStart field
+        # whatsoever for a nonexistent unit, not an empty assignment.
+        info = ("MainPID=0\nLoadState=not-found\nActiveState=inactive\nFragmentPath=\n"
+                "UnitFileState=\n")
         backend = m.SystemdComponentServices({unit: path}, bootstrap=True)
         with patch.object(m, "component_systemctl", return_value=info) as ctl:
             states = backend.capture((unit,))
@@ -331,9 +333,13 @@ class AdapterTests(unittest.TestCase):
             self.assertTrue(all(call.args[0] == "show" for call in ctl.call_args_list))
             with self.assertRaises(m.ComponentTransactionError):
                 m.SystemdComponentServices({unit: path}).capture((unit,))
-            ctl.return_value = info.replace("MainPID=0", "MainPID=23")
-            with self.assertRaises(m.ComponentTransactionError):
-                backend.capture((unit,))
+            for invalid in (info.replace("MainPID=0", "MainPID=23"),
+                            info.replace("LoadState=not-found", "LoadState=loaded"),
+                            info + "ExecStart={ path=/bin/false ; }\n",
+                            info.replace("FragmentPath=\n", "")):
+                ctl.return_value = invalid
+                with self.assertRaises(m.ComponentTransactionError):
+                    backend.capture((unit,))
 
     def test_bootstrap_missing_binary_requires_absent_unit(self):
         m = self.m

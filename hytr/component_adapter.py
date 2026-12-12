@@ -106,15 +106,18 @@ class SystemdComponentServices:
             raw = exc.stdout
             tx_require("LoadState=not-found" in raw.splitlines(), "unit query failed: " + unit)
         value = dict(line.split("=", 1) for line in raw.splitlines() if "=" in line)
-        tx_require(set(properties) <= set(value), "incomplete unit state: " + unit)
+        # Actual systemd omits ExecStart entirely for LoadState=not-found.
+        # Only that explicit clean bootstrap state may omit the property.
+        tx_require(set(properties) - {"ExecStart"} <= set(value), "incomplete unit state: " + unit)
         if self.bootstrap and value["LoadState"] == "not-found":
             tx_require(value["ActiveState"] == "inactive" and value["MainPID"] == "0"
                        and value["UnitFileState"] in ("", "not-found")
-                       and not value["FragmentPath"] and not value["ExecStart"]
+                       and not value["FragmentPath"] and not value.get("ExecStart", "")
                        and not os.path.lexists("/etc/systemd/system/" + unit),
                        "not a clean absent managed unit: " + unit)
             return {"active": False, "enabled": False}, "not-found"
-        tx_require(value["LoadState"] == "loaded", "unit not loaded: " + unit)
+        tx_require(set(properties) <= set(value) and value["LoadState"] == "loaded",
+                   "unit not loaded or incomplete: " + unit)
         tx_require(value["FragmentPath"] == "/etc/systemd/system/" + unit,
                    "unit outside managed systemd directory: " + unit)
         paths = re.findall(r"(?:\{|;)\s*path=([^;]+?)\s*;", value["ExecStart"])

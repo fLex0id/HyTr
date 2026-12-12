@@ -287,3 +287,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D3A — public manager and VERSION migration | Old/new components commands share existing manager, rollback authorized only, narrowly scoped authenticated historical VERSION atomic regeneration; actual Linux/Direct tests. D3 OPEN; bootstrap/old apply/repair/historical identities and full gate remain. |
 
 | 2026-12-12 | D3B — unified authenticated bootstrap | Clean missing-unit support, fixed directories, initial role/mode + global lock, remove legacy shell mutators, fresh Direct and exact stable VERSION fixtures. D3A actual Direct/preflight PASS; D3B unaccepted until CI. Historical prior-version/r1 migration and all final gates remain. |
+
+| 2026-12-12 | D3B — precise systemd bootstrap defect | Target Direct FAIL, diagnostic 48946893316 confirmed not-found omits ExecStart. Correct only explicit clean absent-unit parser, loaded-unit checks unchanged. D3A target/focused PASS; D3B focused PASS, exact new actual install required. |
