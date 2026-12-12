@@ -1,32 +1,29 @@
 #!/usr/bin/env python3
-"""Real POSIX ACL reproduction of the legacy VERSION creation defect.
-
-No network or component execution. Use the actual canonical function
-extracted from the built installer, in a temporary directory only.
-"""
+"""Real default-ACL regression through the exact durable installation kernel."""
 import os
 from pathlib import Path
 import stat
 import struct
-import subprocess
 import tempfile
+import types
 import unittest
-
-ROOT = Path(__file__).resolve().parents[1]
+from unittest.mock import Mock
+from test_component_runtime import payload
 
 
 class ComponentMetadataTests(unittest.TestCase):
     def test_default_acl_does_not_make_new_version_writable(self):
-        source = (ROOT / "dist/hytr.sh").read_text()
-        body = source.split("hytr_write_component_version() {", 1)[1].split("\n}\n", 1)[0]
-        shell = "hytr_write_component_version() {" + body + "\n}\n"
+        m = types.ModuleType("hytr_metadata_test")
+        m.__file__ = __file__
+        exec(compile(payload(), __file__, "exec"), m.__dict__)
         acl = struct.pack("<I", 2) + b"".join(
             struct.pack("<HHI", tag, 7, 0xffffffff) for tag in (1, 4, 32))
+        self.assertEqual(os.geteuid(), 0)
         with tempfile.TemporaryDirectory(prefix="hytr-metadata-ci-") as raw:
             root = Path(raw)
             os.setxattr(root, "system.posix_acl_default", acl)
             directory = root / "managed"
-            subprocess.run(["install", "-d", "-m", "755", str(directory)], check=True)
+            directory.mkdir(mode=0o755)
             old_umask = os.umask(0o022)
             try:
                 legacy = directory / "legacy"
@@ -34,27 +31,41 @@ class ComponentMetadataTests(unittest.TestCase):
                 self.assertEqual(stat.S_IMODE(legacy.stat().st_mode), 0o666)
             finally:
                 os.umask(old_umask)
-            # Root is required by the real installation. Hosted CI runs this
-            # test under sudo (no system path mutation).
-            self.assertEqual(os.geteuid(), 0)
-            for mask in ("022", "000", "077"):
-                subprocess.run(["bash", "-c", shell + 'umask "$2"; hytr_write_component_version "$1" v1.3.1',
-                                "test", str(directory), mask], check=True)
-                path = directory / "VERSION"
+            prepared = root / "prepared"
+            prepared.write_bytes(b"v1.3.1\n")
+            prepared.chmod(0o600)
+            service = Mock()
+            service.capture.return_value = {}
+            for mask in (0o022, 0o000, 0o077):
+                sub = directory / str(mask)
+                sub.mkdir(mode=0o755)
+                path = sub / "VERSION"
+                manager = m.DurableComponentTransaction(
+                    root / ("journal-" + str(mask)), {"version": (path, 0o644, 0, 0, None)},
+                    (), service, lambda: True, "fixture", "a"*64, root=root)
+                previous = os.umask(mask)
+                try:
+                    self.assertTrue(manager.execute({"version": (prepared, m.digest(prepared))}))
+                finally:
+                    os.umask(previous)
                 meta = path.lstat()
                 self.assertEqual(stat.S_IMODE(meta.st_mode), 0o644)
                 self.assertEqual((meta.st_uid, meta.st_gid, meta.st_nlink), (0, 0, 1))
                 self.assertEqual(path.read_bytes(), b"v1.3.1\n")
-            # Atomic replacement never writes through a prior VERSION symlink.
+                self.assertFalse(manager.execute({"version": (prepared, m.digest(prepared))}))
+            # The stronger common manager refuses an existing symlink.
             external = root / "unrelated"
             external.write_bytes(b"untouched")
-            (directory / "VERSION").unlink()
-            (directory / "VERSION").symlink_to(external)
-            subprocess.run(["bash", "-c", shell + 'hytr_write_component_version "$1" v1.3.1',
-                            "test", str(directory)], check=True)
-            self.assertFalse((directory / "VERSION").is_symlink())
+            target = directory / "VERSION"
+            target.symlink_to(external)
+            manager = m.DurableComponentTransaction(
+                root / "link-journal", {"version": (target, 0o644, 0, 0, None)},
+                (), service, lambda: True, "fixture", "a"*64, root=root)
+            with self.assertRaises((OSError, m.ComponentTransactionError)):
+                manager.execute({"version": (prepared, m.digest(prepared))})
+            self.assertTrue(target.is_symlink())
             self.assertEqual(external.read_bytes(), b"untouched")
-            self.assertEqual(list(directory.glob(".hytr-version.*")), [])
+            self.assertEqual(list(directory.rglob(".hytr-component-*")), [])
 
 
 if __name__ == "__main__":

@@ -26,15 +26,39 @@ find /etc/tt /opt/trusttunnel -type f ! -name trusttunnel_endpoint ! -name trust
 pid=$(systemctl show -p MainPID --value trusttunnel.service)
 # Historical writable VERSION is descriptive only. Reproduce the actual old
 # mode and deliberately false text before the first accepted journal.
-printf 'untrusted historical version\n' >/opt/trusttunnel/VERSION
-chmod 0666 /opt/trusttunnel/VERSION
-old_inode=$(stat -c %i /opt/trusttunnel/VERSION)
-hytr_components_update trusttunnel-server
-[[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
-[[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
-[[ $(stat -c %i /opt/trusttunnel/VERSION) != "$old_inode" ]]
-[[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
-echo "PASS D3 actual historical VERSION regeneration; trusted executable unchanged, no restart"
+if [[ ! -e /var/lib/tt/component-transactions/index.json ]]; then
+  printf 'untrusted historical version\n' >/opt/trusttunnel/VERSION
+  chmod 0666 /opt/trusttunnel/VERSION
+  old_inode=$(stat -c %i /opt/trusttunnel/VERSION)
+  hytr_components_update trusttunnel-server
+  [[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
+  [[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
+  [[ $(stat -c %i /opt/trusttunnel/VERSION) != "$old_inode" ]]
+  [[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
+  echo "PASS D3 actual historical VERSION regeneration; trusted executable unchanged, no restart"
+else
+  [[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
+  [[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
+  python3 - <<'PY'
+import json
+from pathlib import Path
+base=Path("/var/lib/tt/component-transactions")
+index=json.loads((base/"index.json").read_text())
+assert index["pending"] is None and index["accepted"]
+record=json.loads((base/index["accepted"]/"manifest.json").read_text())
+assert all(e["old"] is None for e in record["entries"])
+assert record["units"] == {"trusttunnel.service":{"active":False,"enabled":False}}
+PY
+  echo "PASS D3 actual Direct bootstrap via durable transaction before first service start"
+fi
+# Exercise real public dispatch under its own global lock.
+exec 9>&-
+hytr components update trusttunnel-server
+hytr components
+hytr components help >/dev/null
+! hytr components update invalid-component
+exec 9>/run/hytr.lock
+flock -w 120 9
 hytr_components_update trusttunnel-server
 [[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
 # Force a real atomic executable replacement without introducing unapproved bytes.
