@@ -15,11 +15,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Reproduce exact corrective source, independently of the docs/workflow commit.
-          ref: 9b305f0787c2381cf24fb63704fff30fcfefb364
+          ref: 7cf1597c618f74b4f4b6e69a4cacb48fab3693e6
       - name: Build exact corrective candidate and bind lock
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 9b305f0787c2381cf24fb63704fff30fcfefb364
+          test "$(git rev-parse HEAD)" = 7cf1597c618f74b4f4b6e69a4cacb48fab3693e6
           python3 build/component_registry.py check
           python3 hytr/build.py
           sha256sum dist/hytr.sh | tee "$RUNNER_TEMP/exact-installer.sha256"
@@ -88,11 +88,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9b305f0787c2381cf24fb63704fff30fcfefb364
+          ref: 7cf1597c618f74b4f4b6e69a4cacb48fab3693e6
       - name: Prepare exact approved binaries and historical prior
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 9b305f0787c2381cf24fb63704fff30fcfefb364
+          test "$(git rev-parse HEAD)" = 7cf1597c618f74b4f4b6e69a4cacb48fab3693e6
           python3 build/component_registry.py check
           python3 hytr/build.py
           sha256sum dist/hytr.sh components.lock.json
