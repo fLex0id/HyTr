@@ -28,7 +28,7 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(tuple(units), ("trusttunnel.service",))
             self.assertEqual(files["trusttunnel-server"][0], Path("/opt/trusttunnel/trusttunnel_endpoint"))
             files, units = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", arch)
-            self.assertEqual(set(files), {"hytr-client", "sing-box", "hysteria2"})
+            self.assertEqual(set(files), {"hytr-client", "sing-box", "hysteria2", "hytr-client-unit"})
             self.assertEqual(tuple(units), ("hytr-transport.service", "trusttunnel-client.service", "sing-box.service"))
             self.assertEqual(files["hytr-client"][0], Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2"))
 
@@ -364,6 +364,66 @@ class AdapterTests(unittest.TestCase):
                 with self.assertRaisesRegex(m.ComponentTransactionError, "missing installed component"):
                     m.component_prepare_update(self.lock, "server", "direct-tt", "amd64",
                                                None, root / "second", manager, bootstrap=True)
+
+    def test_historical_client_unit_stage_is_exact_token_transition(self):
+        m = self.m
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            unit = root / "trusttunnel-client.service"
+            new = Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2")
+            raw = ("[Service]\nUser=ttclient\nExecStart=" + str(m.LEGACY_CLIENT_PATH)
+                   + " --config " + m.CLIENT_CONFIG_PATH + "\nRestart=on-failure\n").encode()
+            unit.write_bytes(raw)
+            unit.chmod(0o644)
+            owner, group = os.geteuid(), os.getegid()
+            service = Mock()
+            manager = m.DurableComponentTransaction(
+                root / "journal", {"hytr-client-unit": (unit, 0o644, owner, group, None)},
+                (), service, lambda: True, "fixture", "a"*64, root=root, owner=owner)
+            stage = root / "stage"
+            stage.mkdir(mode=0o700)
+            target, checksum = m.component_stage_client_unit(manager, new, stage)
+            self.assertEqual(target.read_bytes(), raw.replace(str(m.LEGACY_CLIENT_PATH).encode(),
+                                                              str(new).encode()))
+            self.assertEqual(m.digest(target), checksum)
+            self.assertEqual(unit.read_bytes(), raw)
+            unit.write_bytes(raw + b"ExecStart=/bin/false\n")
+            with self.assertRaisesRegex(m.ComponentTransactionError, "unrecognized historical"):
+                m.component_stage_client_unit(manager, new, stage)
+
+    def test_historical_client_running_identity_requires_exact_prior_hash(self):
+        m = self.m
+        unit = m.CLIENT_UNIT
+        new = Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2")
+        backend = m.SystemdComponentServices({unit: new})
+        info = ("LoadState=loaded\nActiveState=active\nUnitFileState=enabled\nMainPID=23\n"
+                "FragmentPath=/etc/systemd/system/" + unit + "\nExecStart={ path="
+                + str(m.LEGACY_CLIENT_PATH) + " ; argv[]=ignored ; }\n")
+        with patch.object(m, "component_systemctl", return_value=info):
+            with self.assertRaisesRegex(m.ComponentTransactionError, "unexpected ExecStart"):
+                backend.capture((unit,))
+            backend.legacy_client = (m.LEGACY_CLIENT_PATH, "a"*64)
+            self.assertTrue(backend.legacy_client_loaded())
+            with patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}) as disk, \
+                    patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"a"*64}):
+                self.assertTrue(backend.verify_running())
+                disk.assert_called_with(m.LEGACY_CLIENT_PATH, deadline=None)
+                disk.return_value = {"state":"present","sha256":"b"*64}
+                self.assertFalse(backend.verify_running())
+
+    def test_historical_singbox_archive_is_prior_only(self):
+        m = self.m
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def extract(archive, directory, names):
+                self.assertEqual(names, ["sing-box"])
+                (directory / "sing-box").write_bytes(b"historical")
+            with patch.object(m, "acquire") as acquire, patch.object(m, "extract_selected", side_effect=extract):
+                self.assertTrue(m.component_legacy_singbox("amd64", root, hashlib.sha256(b"historical").hexdigest()))
+                self.assertEqual(acquire.call_args.args[1], m.LEGACY_SB_SHA["linux-x86_64"])
+                self.assertIn("/v1.14.6/", acquire.call_args.args[0])
+            self.assertEqual(self.lock["components"]["sing-box"]["version"], "1.14.8")
 
     def test_running_mismatch_refused(self):
         m = self.m

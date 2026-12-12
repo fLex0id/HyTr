@@ -23,6 +23,20 @@ COMPONENT_LINK_CONVERGENCE = 150
 # This is a prior-state authorization, NEVER an install source or rollback target.
 LEGACY_HY_MANIFEST_URL = "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.0/hashes.txt"
 LEGACY_HY_MANIFEST_SHA = "ab844879a3323b948c2fcd338c4d06a888255e44963b985ac98cd4b32e8a5627"
+# Frozen historical v0.3.0 source 4a225ddecfd5f21aa130388a6be6dda6c5dfc6ee:
+# hytr/client-checksums.txt and src/lib/gateway.sh. Prior state only.
+LEGACY_CLIENT_PATH = Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r1")
+LEGACY_CLIENT_SHA = {
+    "linux-x86_64": "8a1c256d70264d64e6cc37b56db0a3fba21c197f5bc6cf4916da775c582001c7",
+    "linux-aarch64": "f420e49865be094bec3b8a1effa3c4f697d6512f8e73a9e6a9e8fcd44c5d8b33",
+}
+LEGACY_SB_SHA = {
+    "linux-x86_64": "273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b",
+    "linux-aarch64": "7c38264607307de3d2d715f231833b329d84720da4cfd820400ff7ec7ca0d5ea",
+}
+CLIENT_UNIT = "trusttunnel-client.service"
+CLIENT_UNIT_PATH = Path("/etc/systemd/system") / CLIENT_UNIT
+CLIENT_CONFIG_PATH = "/opt/trusttunnel_client/trusttunnel_client.toml"
 
 
 def component_role_manifest(lock, role, mode, arch):
@@ -36,6 +50,11 @@ def component_role_manifest(lock, role, mode, arch):
         if component["verification"] == "sha256+gpg":
             files[name + "-sig"] = (path.with_name(path.name + ".sig"), 0o644, 0, 0, None)
             files[name + "-version"] = (path.parent / "VERSION", 0o644, 0, 0, None)
+    # The versioned r1 -> r2 ExecStart transition is a managed journal
+    # member, not an independent configuration rewrite. Keep this key in
+    # subsequent manifests so retained generations remain recoverable.
+    if "hytr-client" in names:
+        files["hytr-client-unit"] = (CLIENT_UNIT_PATH, 0o644, 0, 0, CLIENT_UNIT)
     order = ("hytr-transport.service", "trusttunnel.service", "trusttunnel-client.service", "sing-box.service")
     return files, {unit: executables[unit] for unit in order if unit in executables}
 
@@ -82,6 +101,8 @@ class SystemdComponentServices:
     def __init__(self, executables, bootstrap=False):
         self.executables = dict(executables)
         self.bootstrap = bootstrap
+        self.legacy_client = None
+        self._loaded_exec = {}
         self._transport_restarted = False
 
     def restart(self, unit):
@@ -115,13 +136,18 @@ class SystemdComponentServices:
                        and not value["FragmentPath"] and not value.get("ExecStart", "")
                        and not os.path.lexists("/etc/systemd/system/" + unit),
                        "not a clean absent managed unit: " + unit)
+            self._loaded_exec.pop(unit, None)
             return {"active": False, "enabled": False}, "not-found"
         tx_require(set(properties) <= set(value) and value["LoadState"] == "loaded",
                    "unit not loaded or incomplete: " + unit)
         tx_require(value["FragmentPath"] == "/etc/systemd/system/" + unit,
                    "unit outside managed systemd directory: " + unit)
         paths = re.findall(r"(?:\{|;)\s*path=([^;]+?)\s*;", value["ExecStart"])
-        tx_require(paths == [str(self.executables[unit])], "unexpected ExecStart: " + unit)
+        allowed = [str(self.executables[unit])]
+        if unit == CLIENT_UNIT and self.legacy_client is not None:
+            allowed.append(str(self.legacy_client[0]))
+        tx_require(len(paths) == 1 and paths[0] in allowed, "unexpected ExecStart: " + unit)
+        self._loaded_exec[unit] = Path(paths[0])
         tx_require(value["UnitFileState"] in ("enabled", "disabled"), "ambiguous unit enable state: " + unit)
         active = value["ActiveState"]
         pid = int(value["MainPID"])
@@ -135,7 +161,42 @@ class SystemdComponentServices:
     def capture(self, units):
         return {unit: self.state(unit)[0] for unit in units}
 
+    def legacy_client_loaded(self):
+        if self.legacy_client is None or CLIENT_UNIT not in self.executables:
+            return False
+        self.state(CLIENT_UNIT)
+        return self._loaded_exec.get(CLIENT_UNIT) == self.legacy_client[0]
+
+    def _sync_legacy_client_unit(self, changed):
+        # The kernel has already atomically committed/restored the unit file.
+        # Reload PID1 only for the actual versioned path transition, never
+        # merely because another service was updated or recovery was requested.
+        if self.legacy_client is None or CLIENT_UNIT not in changed:
+            return
+        with os.fdopen(os.open(CLIENT_UNIT_PATH, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+            st = os.fstat(stream.fileno())
+            tx_require(stat.S_ISREG(st.st_mode) and st.st_uid == 0 and st.st_nlink == 1
+                       and not st.st_mode & 0o7022 and st.st_size <= 65536,
+                       "unsafe managed client unit")
+            raw = stream.read(65537)
+            tx_require(DurableComponentTransaction._stable(st)
+                       == DurableComponentTransaction._stable(os.fstat(stream.fileno()))
+                       == DurableComponentTransaction._stable(CLIENT_UNIT_PATH.lstat()),
+                       "managed unit changed during read")
+        paths = re.findall(rb"(?m)^ExecStart=([^\s]+)(?:[ \t]|$)", raw)
+        tx_require(len(paths) == 1, "ambiguous managed client unit command")
+        desired = Path(os.fsdecode(paths[0]))
+        tx_require(desired in (self.legacy_client[0], self.executables[CLIENT_UNIT]),
+                   "unexpected managed client unit destination")
+        self.state(CLIENT_UNIT, recovery=True)
+        if self._loaded_exec.get(CLIENT_UNIT) != desired:
+            component_systemctl("daemon-reload")
+            self.state(CLIENT_UNIT, recovery=True)
+            tx_require(self._loaded_exec.get(CLIENT_UNIT) == desired,
+                       "managed client unit reload did not apply")
+
     def activate(self, changed, saved):
+        self._sync_legacy_client_unit(changed)
         for unit in changed:
             if saved[unit]["active"]:
                 self.restart(unit)
@@ -143,6 +204,7 @@ class SystemdComponentServices:
     def restore(self, changed, saved):
         # Validate all units before changing any lifecycle state. A failed
         # component restart may leave a failed unit; this is recoverable.
+        self._sync_legacy_client_unit(changed)
         current = {unit: self.state(unit, recovery=True) for unit in saved}
         for unit in reversed(tuple(saved)):
             state, activity = current[unit]
@@ -171,9 +233,13 @@ class SystemdComponentServices:
             self.restart(unit)
 
     def running_matches_disk(self, unit, disk=None, deadline=None):
-        disk = disk if disk is not None else disk_identity(self.executables[unit], deadline=deadline)
+        path = self._loaded_exec.get(unit, self.executables[unit])
+        disk = disk if disk is not None else disk_identity(path, deadline=deadline)
         if disk["state"] != "present":
             return False
+        if unit == CLIENT_UNIT and self.legacy_client is not None and path == self.legacy_client[0]:
+            if disk["sha256"] != self.legacy_client[1]:
+                return False
         running = running_identity(unit, deadline=deadline)
         return (running["state"] == "running" and running.get("service_state") == "active"
                 and running["sha256"] == disk["sha256"])
@@ -182,11 +248,15 @@ class SystemdComponentServices:
         try:
             for unit, path in self.executables.items():
                 state, activity = self.state(unit, deadline=deadline)
+                path = self._loaded_exec.get(unit, path)
                 disk = disk_identity(path, deadline=deadline)
                 if self.bootstrap and activity == "not-found" and disk["state"] == "missing":
                     continue
                 if disk["state"] != "present":
                     return False
+                if unit == CLIENT_UNIT and self.legacy_client is not None and path == self.legacy_client[0]:
+                    if disk["sha256"] != self.legacy_client[1]:
+                        return False
                 if state["active"] and not self.running_matches_disk(unit, disk, deadline):
                     return False
             component_remaining(deadline)
@@ -301,6 +371,59 @@ def component_legacy_hysteria(arch, work, checksum):
     return len(hashes) == 1 and tx_sha(hashes[0]) and checksum == hashes[0]
 
 
+def component_legacy_singbox(arch, work, checksum):
+    """Pinned historical archive, not a selectable install or rollback target."""
+    platform_name = platform_of(arch)
+    suffix = "amd64" if platform_name == "linux-x86_64" else "arm64"
+    filename = "sing-box-1.14.6-linux-" + suffix + ".tar.gz"
+    archive = work / filename
+    acquire("https://github.com/SagerNet/sing-box/releases/download/v1.14.6/" + filename,
+            LEGACY_SB_SHA[platform_name], archive)
+    extracted = work / "legacy-sing-box"
+    extracted.mkdir(mode=0o700)
+    extract_selected(archive, extracted, ["sing-box"])
+    return digest(extracted / "sing-box") == checksum
+
+
+def component_legacy_client(manager, arch):
+    """Authorize only the immutable r1 prior path, without executing it."""
+    try:
+        manager._dir(LEGACY_CLIENT_PATH.parent)
+        old = manager._metadata(LEGACY_CLIENT_PATH, missing=True)
+    except (OSError, ComponentTransactionError):
+        return None
+    expected = LEGACY_CLIENT_SHA[platform_of(arch)]
+    if (old is not None and old["sha256"] == expected
+            and (old["mode"], old["uid"], old["gid"]) == (0o755, 0, 0)):
+        return LEGACY_CLIENT_PATH, expected
+    return None
+
+
+def component_stage_client_unit(manager, binary, work):
+    """Stage only the approved r1 -> r2 ExecStart token, preserving all else."""
+    path = manager.manifest["hytr-client-unit"][0]
+    manager._dir(path.parent)
+    old = manager._metadata(path)
+    tx_require(old["size"] <= 65536, "oversized managed client unit")
+    with os.fdopen(manager._open(path), "rb") as stream:
+        raw = stream.read(65537)
+    tx_require(hashlib.sha256(raw).hexdigest() == old["sha256"]
+               and manager._matches(manager._metadata(path), old),
+               "managed client unit changed during preparation")
+    legacy = ("ExecStart=" + str(LEGACY_CLIENT_PATH) + " --config " + CLIENT_CONFIG_PATH).encode()
+    desired = ("ExecStart=" + str(binary) + " --config " + CLIENT_CONFIG_PATH).encode()
+    lines = raw.splitlines(keepends=True)
+    tx_require(sum(line.startswith(b"ExecStart=") for line in lines) == 1
+               and lines.count(legacy + b"\n") == 1,
+               "unrecognized historical client unit command")
+    staged = work / CLIENT_UNIT
+    fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "wb") as stream:
+        os.fchmod(stream.fileno(), 0o600)
+        stream.write(b"".join(desired + b"\n" if line == legacy + b"\n" else line for line in lines))
+    return staged, digest(staged)
+
+
 def component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=False):
     """Authenticate all dependencies, but mutate only the explicit selection.
 
@@ -323,14 +446,22 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
         path = manager.manifest[item][0]
         manager._dir(path.parent)
         old = manager._metadata(path, missing=True)
-        if old is None:
+        legacy_transition = (item == "hytr-client"
+                             and isinstance(manager.services, SystemdComponentServices)
+                             and manager.services.legacy_client_loaded())
+        if legacy_transition:
+            tx_require(item in requested, "historical client dependency; update complete compatible set")
+            tx_require(old is None or old["sha256"] == expected,
+                       "unapproved executable at new client path")
+        elif old is None:
             tx_require(bootstrap and item in requested
                        and manager.services.state(service_for(item))[1] == "not-found",
                        "missing installed component; use installation/migration: " + item)
         elif old["sha256"] != expected:
             tx_require(item in requested, "unapproved dependency; update complete compatible set: " + item)
-            tx_require(item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]),
-                       "unknown installed identity; authorized migration required: " + item)
+            authorized = ((item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]))
+                          or (item == "sing-box" and component_legacy_singbox(arch, work, old["sha256"])))
+            tx_require(authorized, "unknown installed identity; authorized migration required: " + item)
         if item == "sing-box":
             config = "/etc/sing-box/config.json"
             if not (bootstrap and not os.path.lexists(config)
@@ -338,6 +469,8 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
                 subprocess.run([str(binary), "-D", "/var/lib/sing-box", "check", "-c", config],
                                check=True, capture_output=True, timeout=60)
         staged = {item: (binary, expected)}
+        if legacy_transition:
+            staged["hytr-client-unit"] = component_stage_client_unit(manager, path, work)
         if component["verification"] == "sha256+gpg":
             signature = binary.with_name(binary.name + ".sig")
             # The verified extractor owns this private staged sidecar. Do not
@@ -373,11 +506,14 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
 def component_manager(lock, role, mode, arch, *, services=None, health=None, fault=None, bootstrap=False):
     files, executables = component_role_manifest(lock, role, mode, arch)
     services = services or SystemdComponentServices(executables, bootstrap=bootstrap)
-    return DurableComponentTransaction(
+    manager = DurableComponentTransaction(
         COMPONENT_JOURNAL, files, tuple(executables), services,
         health or (lambda: component_role_health(role, mode, services)),
         role + ":" + mode + ":" + platform_of(arch), EMBEDDED_LOCK_SHA256,
         state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
+    if "hytr-client-unit" in files and isinstance(services, SystemdComponentServices):
+        services.legacy_client = component_legacy_client(manager, arch)
+    return manager
 
 
 @contextlib.contextmanager
