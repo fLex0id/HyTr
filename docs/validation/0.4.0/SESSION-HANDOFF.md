@@ -180,3 +180,10 @@ D3A targeted Direct and preflight PASS. D3B uses unified manager for clean insta
 ## 31. D3B actual clean-unit diagnosis
 
 D3A target 48945514945 2/2 and focused 48945515073 PASS. D3B initial fbc2a1c installer 5f9ef291…, focused 48946628763 PASS; actual Direct 48946628761 FAIL. Diagnostic 48946893316 job 150544736256 shows systemd not-found omits ExecStart, all other properties present, explicit incomplete unit error. Correct only bootstrap not-found shape, preserve exact loaded-state checks. Retest real fresh/historical Direct and remaining D3C prior-version migration. D2 frozen.
+
+
+### D3B corrective verification and D3C implementation checkpoint
+
+- Exact D3B corrective runtime `5fbee5e57bdfb2f4aad2e53a692d72b36794cc5b`, installer `01f153094175c8f2bf50837f9ec7ad19f22c7594a2ca86e003ea5b301e1599a5`: focused 48947165473 PASS; targeted Direct job 150545624439 PASS (fresh bootstrap, pinned stable migration, VERSION normalization without PID change, real public CLI and rollback). D3B is not the final D3 candidate.
+- D3C `7db7a8e` authenticates historical r1 fixed path from the frozen v0.3.0 checksum and sing-box 1.14.6 from its pinned archive; prior identity only, not a rollback/install authorization. Exact legacy ExecStart token is replaced as a journal member, original r1 retained, daemon-reload only for the unit path transition. `fa7866d` routes historical apply through the manager and protects pending recovery from current self-update rollback. `66c87a9` adds real paired migration fixture with interrupted unit commit, failed activation, successful migration, no-op and historical rollback refusal. `0accfc3` recovers pending journal under global lock before explicit service mutations, without timer/guard recovery. All D2 kernel bytes, lock and approved assets remain frozen.
+- D3C real CI and full package are pending, not accepted; clean paired bootstrap and partial lifecycle acceptance must also be verified before closing D3. E/B2 must not start before D3 gate. No production changes.
