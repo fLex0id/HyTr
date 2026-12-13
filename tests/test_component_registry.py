@@ -1,5 +1,6 @@
 """Registry, component-scoped identities and failure-closed acquisition."""
 import copy
+import fnmatch
 import hashlib
 import io
 import os
@@ -84,9 +85,54 @@ class RegistryTests(unittest.TestCase):
             changed = commit()
             self.assertEqual(selected(before), [{"component": "sing-box", "arch": "x86_64", "runner": "ubuntu-24.04"}])
             self.assertEqual(selected(changed), [])
+            # Model actual GitHub push paths using the checked-in literal path
+            # filters for these concrete paths, not a fabricated changed lock.
+            def trigger_paths(filename):
+                source = (reg.ROOT / ".github/workflows" / filename).read_text()
+                # These workflows express paths as an inline JSON-compatible
+                # quoted array or a sequence of quoted string literals.
+                import re
+                match = re.search(r"(?m)^    paths:\s*(\[[^\n]+\]|\n(?:      - '[^'\n]+'\n)+)", source)
+                self.assertIsNotNone(match, filename)
+                return re.findall(r"'([^']+)'", match.group(1))
+            def triggered(filename, parent):
+                paths = git("diff", "--name-only", parent, "HEAD").splitlines()
+                return any(fnmatch.fnmatchcase(p, rule)
+                           for p in paths for rule in trigger_paths(filename))
+            menu = root / "src/hytr/sh/menu.sh"
+            menu.parent.mkdir(parents=True)
+            menu.write_text("# synthetic menu-only edit\n")
+            menu_commit = commit()
+            self.assertTrue(triggered("hytr-alpha.yml", changed))
+            self.assertFalse(triggered("hytr-components.yml", changed))
+            self.assertFalse(triggered("hytr-component-sources.yml", changed))
+            self.assertFalse(triggered("hytr-r2-rebuild.yml", changed))
+            self.assertEqual(reg.changed(self.lock, self.lock), [])
+            patch_path = root / "components/trusttunnel-client/patches/socks-bound-if.patch"
+            patch_path.parent.mkdir(parents=True)
+            patch_path.write_text("# synthetic patch-only edit\n")
+            patch_commit = commit()
+            self.assertTrue(triggered("hytr-component-sources.yml", menu_commit))
+            self.assertTrue(triggered("hytr-r2-rebuild.yml", menu_commit))
+            self.assertFalse(triggered("hytr-components.yml", menu_commit))
+            self.assertFalse(triggered("hytr-alpha.yml", menu_commit))
+            self.assertIn("branches: [engineering/hytr-r2-b2]", (reg.ROOT / ".github/workflows/hytr-r2-rebuild.yml").read_text())
+            self.assertEqual(git("diff", "--name-only", menu_commit, patch_commit), str(patch_path.relative_to(root)))
+            # A changed recipe identity, unlike editing an unapproved source
+            # patch, must select both architectures of that one component.
+            old_text = registry_path.read_text()
+            marker = 'source_inputs = ["AdguardTeam/NativeLibsCommon@9d05accbe1f22764350fd5dcd6726244be0b2b96"]'
+            self.assertEqual(old_text.count(marker), 1)
+            registry_path.write_text(old_text.replace(marker, marker[:-1] + ', "synthetic-patch-identity"]'))
+            (root / "components.lock.json").write_text(reg.canonical(reg.derive(reg.read_registry(registry_path))))
+            recipe_commit = commit()
+            self.assertEqual(selected(patch_commit), [
+                {"component":"hytr-client","arch":"x86_64","runner":"ubuntu-24.04"},
+                {"component":"hytr-client","arch":"aarch64","runner":"ubuntu-24.04-arm"}
+            ])
             (root / "build/component_registry.py").write_text((root / "build/component_registry.py").read_text() + "\n# synthetic change\n")
             commit()
-            self.assertEqual(len(selected(changed)), 10)
+            self.assertEqual(len(selected(recipe_commit)), 10)
 
     def test_schema_rejections(self):
         variants = []
@@ -156,6 +202,23 @@ class RegistryTests(unittest.TestCase):
             with self.assertRaises(reg.RegistryError):
                 reg.acquire("https://example.test", "a" * 64, root / "bad", None, fake)
             self.assertFalse((root / "bad").exists())
+
+    def test_interrupted_download_no_published_output_or_cache(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            urls = []
+            def disconnected(url, target):
+                urls.append(url)
+                target.write_bytes(b"partial untrusted response")
+                raise reg.RegistryError("simulated transport disconnect")
+            with self.assertRaisesRegex(reg.RegistryError, "transport disconnect"):
+                reg.prepare(self.lock, "hytr-client", "amd64", root / "output",
+                            cache=root / "cache", downloader=disconnected)
+            _, asset = reg.resolve(self.lock, "hytr-client", "amd64")
+            self.assertEqual(urls, [asset["url"]])
+            self.assertFalse((root / "output").exists())
+            self.assertFalse(any(p.is_file() for p in (root / "cache").rglob("*")))
+            self.assertFalse(list(root.glob(".prepare-*")))
 
     def test_extract_paths_and_duplicates(self):
         with tempfile.TemporaryDirectory() as work:

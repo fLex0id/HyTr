@@ -85,6 +85,7 @@ if __name__ == "__main__":
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("--save-baseline", type=Path)
+    parser.add_argument("--version", default="0.3.6", help="exact expected candidate version")
     args = parser.parse_args()
     if hashlib.sha256(args.baseline.read_bytes()).hexdigest() != BASE:
         parser.error("baseline must be the published installer")
@@ -92,7 +93,21 @@ if __name__ == "__main__":
     if args.save_baseline:
         args.save_baseline.write_text(json.dumps(original, ensure_ascii=False, indent=2) + "\n")
     actual = capture(args.candidate.resolve())
+    # Only the version banner is an approved E difference. Never rewrite the
+    # frozen reference, and require the expected literal version, not a regex
+    # matching any version or a global replacement.
+    for key, value in actual.items():
+        if isinstance(value, list):
+            token = "hytr " + args.version + (" ·" if key in ("help", "--help", "-h") else "\n")
+            if not value[1].startswith(token):
+                raise SystemExit(f"Unexpected candidate version in {key}")
+            value[1] = "hytr 0.3.6" + value[1][len("hytr " + args.version):]
+        else:
+            token = "HYTR " + args.version
+            if value.count(token) != 1:
+                raise SystemExit(f"Unexpected candidate version in {key}")
+            actual[key] = value.replace(token, "HYTR 0.3.6", 1)
     differences = [key for key in original if original[key] != actual[key]]
     if differences:
         raise SystemExit(f"CLI differences: {differences}")
-    print(f"PASS {len(original)} exact CLI and PTY comparisons")
+    print(f"PASS {len(original)} CLI and PTY comparisons (only approved version token normalized)")

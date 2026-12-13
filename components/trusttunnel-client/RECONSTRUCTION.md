@@ -51,3 +51,47 @@ correctly rejected reentry. Both build and replay now use an isolated
 conan2 directory to preserve the original upstream CMake contract. No lock,
 patch or production code change; compilation and offline replay still require
 verification.
+
+## B2 — two independently restored offline builds
+
+D3 closed on exact CI 49124349663; owner accepted the new comparison method
+on 2026-12-13. Prior archives 16561518718 and 16561144749 show actual
+Conan build-vs-restored layout differences (UUID vs reference-hash path),
+including DT_RUNPATH and DWARF; see modernization branch B2-ELF-ANALYSIS.md.
+
+Acquisition is not one of the two comparison builds. It verifies the
+original graph, exact source and toolchain, builds dependencies and captures
+the complete resolved cache archive and package references. Two subsequent
+separate unprivileged network namespaces each clone the immutable original
+source into the same empty path, restore a fresh Conan cache at the same
+absolute path, and use only the exact archived graph with --no-remote and
+--build=never. Neither reuses the other's source/build/cache. They bind the
+same source snapshot archives, wheels, package inventory, compiler binaries,
+resolved cache and graph identity; fix locale, timezone, umask and source
+epoch; record absolute paths and full compile/link commands. Each must pass
+33 tests, native version and linkage checks. Compare complete unstripped
+ELF bytes, not normalized ELF or just debug sections. Historical approved
+r2 digest comparison is independent and never authorizes promotion.
+
+Reproduction conditions: exact architecture and hosted image inventory in
+locks/environment.json, exact tool paths/hashes, source commit objects,
+archived source snapshots, exact wheels/provider/cache/graph, identical
+absolute source/cache paths, unprivileged build UID and offline network
+namespace. The inventory and artifact allow controlled replay; the hosted
+image is not a permanent exported VM image, so do not claim portable
+reproduction on an arbitrary future runner. Archive and retain the evidence
+before expiry. Neither approved asset nor its lock is changed.
+
+
+## B2 FINAL PASS — 2026-12-13
+
+Exact tested recipe a4c80a6d2284dd84291b2995c73e7c031ba85022, [run 49130806303](https://github.com/fLex0id/HyTr/actions/runs/49130806303), 3/3 SUCCESS. Native jobs 151133222594 (x86_64), 151133222599 (aarch64). Two separately clean offline source trees and restored caches in separate network namespaces, same paths, exact graph of 25 packages, identical compile/link command files and environment, 33/33 tests per build. Whole unstripped ELF cmp PASS on each architecture. Initial acquisition build is not a comparator.
+
+| Arch | Artifact id | ZIP SHA256 | Both offline ELF SHA256 | Bytes |
+|---|---|---|---|---|
+| x86_64 | 16682734848 | e1d357482d939e4bca06c0ee9cde3dea401545137e5541912ef512b1130162d2 | 535a3f3f7aa67d2b29f718417f3cc59f37032498fe3c5284ea5018bf96b48029 | 120106016 |
+| aarch64 | 16683494549 | c86fce15daba1425f73185642d97db429473556d4e7f44faa16d6b93a826e588 | 486747186640c458ebf6aa225cd5baaebd467145bf58cf7f7b5f19d7754ce80b | 119153680 |
+
+Independently downloaded both ZIP archives; verified actual ZIP SHA256, every resolved-input digest, source archive manifests, acquisition and both offline binary manifests, cache SHA, exact identity/refs/compile/link/environment equality, and streamed whole binary byte comparison. All PASS. Both offline historical comparisons: HISTORICAL_BYTES_DIFFER_UNAPPROVED. No approval or promotion of these rebuilt assets. Approved r2 and components.lock.json remain unchanged.
+
+Build identity x86_64 9dcb38330ea1c39fb773cef26fd089fdc682dd7cc93a785821933f88c7b89c76; aarch64 c37164697b91c1a1a37920508f8d1546b1d95bb60d20823eb0127918134e1768. Exact restored cache SHA256 x86_64 25f15abdd004d56df9de72107948ee35f125eea58f96dc106074c306603c3f74; aarch64 fe7ab58204ac3600763d659cbf62e239805b8a64fc282956192fcc533f6f2359. Source snapshots (both): client f031e095ee3027906271360e74b7be70fda7bc3495f95b3d5089c373a9503796; native b6dfb7c4e96081b096caab1e2ead4154aeb1ad51464f11cd91a48cc496315008; DNS 6469b5f264e40a428ea31d2e18ea07e250e4c23ec73c994e16e8669372fcb3d4. Hosted images ubuntu24/20261129.29.1 and ubuntu24-arm64/20261207.207.1. Source /home/runner/work/HyTr/HyTr/upstream; cache /home/runner/work/_temp/r2/conan2; LC_ALL=C, TZ=UTC, SOURCE_DATE_EPOCH=1795103134, umask 0022. Exact tool inventory, wheel locks, provider, source archives, resolved cache/graph, commands and full binaries retained in CI artifacts (90 days); preserve offline copies before expiry. No permanent VM image was captured; reproducibility demonstrated for the controlled identical environment and dependency archive, not arbitrary future hosted images or historical full dependency rebuild. This is the owner-approved B2 gate. B2 CLOSED, proceed E. Historical byte identity remains unproven, not a blocking criterion under the approved comparison method.

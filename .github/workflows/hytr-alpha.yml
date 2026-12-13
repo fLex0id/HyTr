@@ -16,9 +16,12 @@ jobs:
   preflight:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - run: |
           python3 build/component_registry.py check
+          python3 -m unittest discover -s tests -p test_component_registry.py -v
           python3 hytr/build.py
           bash -n dist/hytr.sh
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
@@ -49,7 +52,7 @@ jobs:
           python3 tests/check_hytr_ui.py
           bash dist/hytr.sh help
       - name: Checkout TP 2.3.3 integration baseline
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: fLex0id/teleport
           ref: 26cf37038fc1d99d9d69e10a841efc8c94a80a64
@@ -84,7 +87,9 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Fetch and verify exact previously released r2
         env:
           ARCH: ${{ matrix.arch }}
@@ -97,7 +102,7 @@ jobs:
           cp "$RUNNER_TEMP/r2-prepared/LICENSE" "$RUNNER_TEMP/hytr-client/LICENSE"
           python3 build/component_registry.py manifest hytr-client | grep -F "  $name" > "$RUNNER_TEMP/hytr-client/$name.sha256"
           (cd "$RUNNER_TEMP/hytr-client"; sha256sum -c "$name.sha256")
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hytr-patched-client-${{ matrix.arch }}
           path: ${{ runner.temp }}/hytr-client/
@@ -108,7 +113,9 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Verify published release artifacts and provenance files against lock
         run: |
           set -euo pipefail
@@ -123,7 +130,7 @@ jobs:
           cp "$RUNNER_TEMP/hysteria-amd64"/{LICENSE,QUIC-LICENSE,queue.patch,upstream-commit.txt,quic-module.json} "$RUNNER_TEMP/hysteria-candidate/"
           python3 build/component_registry.py manifest hysteria2 > "$RUNNER_TEMP/hysteria-candidate/hysteria-checksums.txt"
           (cd "$RUNNER_TEMP/hysteria-candidate"; sha256sum -c hysteria-checksums.txt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-hysteria-q2048
           path: ${{ runner.temp }}/hysteria-candidate/
@@ -132,7 +139,7 @@ jobs:
     needs: [verified-hysteria]
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: verified-hysteria-q2048
           path: ${{ runner.temp }}/hysteria
@@ -151,7 +158,9 @@ jobs:
         mode: [direct, link]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
       - name: Официальные бинарники из lock и проверка GPG
         run: |
           set -euo pipefail
@@ -160,15 +169,15 @@ jobs:
           python3 build/component_registry.py prepare trusttunnel-client x86_64 "$RUNNER_TEMP/tt-client" --native
           install -m 755 "$RUNNER_TEMP/tt-server/trusttunnel_endpoint" "$RUNNER_TEMP/tt-bins/trusttunnel_endpoint"
           install -m 755 "$RUNNER_TEMP/tt-client/trusttunnel_client" "$RUNNER_TEMP/tt-bins/trusttunnel_client"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: hytr-patched-client-x86_64
           path: ${{ runner.temp }}/components/x86_64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: hytr-patched-client-aarch64
           path: ${{ runner.temp }}/components/aarch64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: verified-hysteria-q2048
           path: ${{ runner.temp }}/hysteria
@@ -193,11 +202,11 @@ jobs:
           set -euo pipefail
           curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
             https://github.com/fLex0id/HyTr/releases/download/v0.3.6/hytr.sh -o "$RUNNER_TEMP/reference.sh"
-          python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
+          python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)" --save-baseline "$RUNNER_TEMP/reference.json"
           cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
           # D changes installer bytes; preserve all frozen functional comparisons.
           sha256sum dist/hytr.sh
-          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)"
           python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
       - name: Native sing-box and network tools
         run: |
@@ -284,7 +293,7 @@ jobs:
       - name: D3 actual clean and partial paired bootstrap
         if: matrix.mode == 'link'
         run: sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --bootstrap-transaction
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tested-installer-${{ matrix.mode }}
           path: |
@@ -297,24 +306,26 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: hytr-patched-client-x86_64
           path: candidate/x86_64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: hytr-patched-client-aarch64
           path: candidate/aarch64
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: verified-hysteria-q2048
           path: candidate/hysteria
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: tested-installer-link
           path: tested/link
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: tested-installer-direct
           path: tested/direct
@@ -343,8 +354,22 @@ jobs:
           cp dist/components.lock.json dist/components.lock.json.sha256 candidate/
           (cd candidate; sha256sum -c components.lock.json.sha256)
           cp hytr/ttclient_patch.py hytr/network_monitor_patch.py candidate/
+          cp docs/validation/0.4.0/{B2-FINAL.md,F-ACCEPTANCE.md,E-VALIDATION.md} candidate/
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path("candidate")
+          files = {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in sorted(root.rglob("*")) if p.is_file()}
+          data = {"schema": 1, "classification": "candidate-not-for-production",
+                  "source_sha": os.environ["GITHUB_SHA"], "run_id": os.environ["GITHUB_RUN_ID"],
+                  "version": Path("hytr/VERSION").read_text().strip(),
+                  "b2_tested_recipe": "a4c80a6d2284dd84291b2995c73e7c031ba85022",
+                  "b2_run_id": 49130806303, "files": files}
+          (root / "candidate-provenance.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
+          PY
           echo "version=$(cat hytr/VERSION)" >>"$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hytr-${{ steps.package.outputs.version }}-candidate-not-for-production
           path: candidate/

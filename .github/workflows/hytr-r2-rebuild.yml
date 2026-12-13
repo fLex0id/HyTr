@@ -66,12 +66,18 @@ jobs:
         env:
           ARCH: ${{ matrix.arch }}
         run: bash components/trusttunnel-client/rebuild.sh "$ARCH" upstream upstream-native upstream-dns "$RUNNER_TEMP/r2"
-      - name: Repeat from fresh source and restored exact graph without network
+      - name: Offline build 1 from clean source and restored exact graph
         env:
           ARCH: ${{ matrix.arch }}
         run: |
           sudo unshare -n -- runuser -u "$(id -un)" -- env PATH="$PATH" \
-            bash "$GITHUB_WORKSPACE/components/trusttunnel-client/replay.sh" "$ARCH" "$GITHUB_WORKSPACE/upstream" "$RUNNER_TEMP/r2"
+            bash "$GITHUB_WORKSPACE/components/trusttunnel-client/replay.sh" "$ARCH" "$GITHUB_WORKSPACE/upstream" "$RUNNER_TEMP/r2" 1
+      - name: Offline build 2 from separate clean source and restored exact graph
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sudo unshare -n -- runuser -u "$(id -un)" -- env PATH="$PATH" \
+            bash "$GITHUB_WORKSPACE/components/trusttunnel-client/replay.sh" "$ARCH" "$GITHUB_WORKSPACE/upstream" "$RUNNER_TEMP/r2" 2
       - name: Upload diagnostics and candidate (never production)
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -87,6 +93,7 @@ jobs:
             ${{ runner.temp }}/r2/LICENSE
             ${{ runner.temp }}/r2/conanfiles.tar.gz
             ${{ runner.temp }}/r2/conan-cache.tgz
+            ${{ runner.temp }}/r2/source-*.tar.gz
             ${{ runner.temp }}/r2/trusttunnel_client-hytr-*
             ${{ runner.temp }}/r2/wheels/
           if-no-files-found: warn

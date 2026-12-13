@@ -45,9 +45,9 @@ jobs:
           set -euo pipefail
           echo "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json" | sha256sum -c
           python3 build/component_registry.py check
-          python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --save-baseline "$RUNNER_TEMP/reference.json"
+          python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)" --save-baseline "$RUNNER_TEMP/reference.json"
           cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"
-          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh
+          python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)"
           python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
           python3 -m unittest discover -s tests -p test_component_runtime.py -v
           python3 -m unittest discover -s tests -p test_component_transaction.py -v

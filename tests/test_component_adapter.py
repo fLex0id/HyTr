@@ -75,6 +75,39 @@ class AdapterTests(unittest.TestCase):
             manager.recover.assert_not_called()
             manager.execute.assert_not_called()
 
+    def test_dependency_download_failure_leaves_live_generation_untouched(self):
+        m = self.m
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            manifest, units = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", "amd64")
+            manager = Mock()
+            manager.journal = root / "transactions"
+            manager.manifest = manifest
+            manager.services = Mock()
+            manager._metadata.return_value = {"sha256": hashlib.sha256(b"fixture-approved").hexdigest(),
+                                               "mode": 0o755, "uid": 0, "gid": 0}
+            called = []
+            def prepared(lock, name, arch, output, **kwargs):
+                called.append(name)
+                output.mkdir()
+                p = output / name
+                if name == "hytr-client":
+                    p.write_bytes(b"partial")
+                    raise m.RegistryError("download interrupted")
+                p.write_bytes(b"fixture-approved")
+                return p
+            with patch.object(m, "component_manager", return_value=manager), \
+                    patch.object(m, "prepare", side_effect=prepared):
+                with self.assertRaisesRegex(m.RegistryError, "download interrupted"):
+                    m.component_update(self.lock, "gateway", "reverse-hy2", "amd64")
+            self.assertEqual(called, ["hysteria2", "hytr-client"])
+            manager.recover.assert_called_once_with()
+            manager.execute.assert_not_called()
+            manager.services.activate.assert_not_called()
+            manager.services.restore.assert_not_called()
+            self.assertFalse(list((root / "component-staging").iterdir()))
+
     def test_no_unknown_prior_binary_execution(self):
         m = self.m
         from unittest.mock import Mock
