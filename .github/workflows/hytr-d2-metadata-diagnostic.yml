@@ -15,11 +15,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           # Reproduce exact corrective source, independently of the docs/workflow commit.
-          ref: 604a095a043ca2c72f3a48da4b77d8a32630d296
+          ref: 486869d2b72f94137eda53e40e024d23069e52ed
       - name: Build exact corrective candidate and bind lock
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 604a095a043ca2c72f3a48da4b77d8a32630d296
+          test "$(git rev-parse HEAD)" = 486869d2b72f94137eda53e40e024d23069e52ed
           python3 build/component_registry.py check
           python3 hytr/build.py
           sha256sum dist/hytr.sh | tee "$RUNNER_TEMP/exact-installer.sha256"
@@ -105,14 +105,18 @@ jobs:
     if: github.ref == 'refs/heads/feature/hytr-0.4.0'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [legacy-migration, component-transaction, bootstrap-transaction, direct-bootstrap]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 604a095a043ca2c72f3a48da4b77d8a32630d296
+          ref: 486869d2b72f94137eda53e40e024d23069e52ed
       - name: Prepare exact approved binaries and historical prior
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = 604a095a043ca2c72f3a48da4b77d8a32630d296
+          test "$(git rev-parse HEAD)" = 486869d2b72f94137eda53e40e024d23069e52ed
           python3 build/component_registry.py check
           python3 hytr/build.py
           sha256sum dist/hytr.sh components.lock.json
@@ -149,12 +153,10 @@ jobs:
           id sing-box >/dev/null 2>&1 || sudo useradd -r -M -g sing-box -s /usr/sbin/nologin sing-box
           id hytr-link >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin hytr-link
           sudo env GITHUB_ACTIONS=true bash hytr/ci_secure_component_paths.sh
-          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --component-transaction
-      - name: D3 actual historical component and unit migration
-        run: |
-          python3 hytr/ci_prepare_legacy.py "$RUNNER_TEMP/tt-bins"
-          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --legacy-migration
-      - name: D3 actual clean and partial paired bootstrap
-        run: |
-          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --bootstrap-transaction
-          sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" --direct-bootstrap
+      - name: Prepare historical r1 and sing-box for migration
+        if: matrix.scenario == 'legacy-migration'
+        run: python3 hytr/ci_prepare_legacy.py "$RUNNER_TEMP/tt-bins"
+      - name: Actual systemd and network scenario
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: sudo env GITHUB_ACTIONS=true python3 hytr/check_link.py "$RUNNER_TEMP/tt-bins" "--$SCENARIO"
