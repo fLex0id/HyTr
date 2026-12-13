@@ -425,6 +425,30 @@ class AdapterTests(unittest.TestCase):
                 self.assertIn("/v1.14.6/", acquire.call_args.args[0])
             self.assertEqual(self.lock["components"]["sing-box"]["version"], "1.14.8")
 
+    def test_health_rejects_clean_exit_and_transient_restart_of_active_client(self):
+        m = self.m
+        unit = m.CLIENT_UNIT
+        path = Path("/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2")
+        backend = m.SystemdComponentServices({unit: path})
+        active = ({"active": True, "enabled": False}, "active")
+        with patch.object(backend, "state", return_value=active) as state, \
+                patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}), \
+                patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"a"*64}):
+            backend.capture((unit,))
+            self.assertTrue(backend.verify_running())
+            for activity in ("inactive", "activating", "deactivating", "failed"):
+                state.return_value = ({"active": False, "enabled": False}, activity)
+                self.assertFalse(backend.verify_running(), activity)
+            state.return_value = active
+            self.assertTrue(backend.verify_running())
+            # A deliberately stopped pre-state is still legitimate.
+            state.return_value = ({"active": False, "enabled": False}, "inactive")
+            backend.capture((unit,))
+            self.assertTrue(backend.verify_running())
+            # A changed enable state is never accepted during health.
+            state.return_value = ({"active": False, "enabled": True}, "inactive")
+            self.assertFalse(backend.verify_running())
+
     def test_running_mismatch_refused(self):
         m = self.m
         backend = m.SystemdComponentServices({"trusttunnel.service": Path("/opt/trusttunnel/trusttunnel_endpoint")})

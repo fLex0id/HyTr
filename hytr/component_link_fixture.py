@@ -33,6 +33,8 @@ class LinkTransactionFixture:
     def __init__(self, root, bins, mode, role):
         assert os.geteuid() == 0 and os.environ.get("GITHUB_ACTIONS") == "true"
         self.role, self.mode, self.bins = role, mode, bins
+        self.root = root
+        self.started_at = time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()) + " UTC"
         self.m = types.ModuleType("hytr_component_link_test")
         installer = root / "dist/hytr.sh"
         self.m.__file__ = str(installer)
@@ -107,7 +109,20 @@ class LinkTransactionFixture:
             elif unit == "sing-box.service":
                 content += "AmbientCapabilities=CAP_NET_ADMIN CAP_NET_BIND_SERVICE\n"
         content += "Environment=HYSTERIA_DISABLE_UPDATE_CHECK=1\n"
-        content += "ExecStart=" + " ".join(values) + "\nRestart=on-failure\nRestartSec=1\n"
+        content += "ExecStart=" + " ".join(values) + "\n"
+        if unit == "trusttunnel-client.service":
+            # The real unit uses Restart=always: TT can exit successfully
+            # after an unsuccessful initial tunnel connection. A fixture
+            # using on-failure strands both r1 and r2 when the outer link
+            # reconnects after that exit. Read the actual shipped policy.
+            template = (self.root / "config/systemd/trusttunnel-client.service.in").read_text()
+            policy = [line for line in template.splitlines()
+                      if line.startswith(("Restart=", "RestartSec="))]
+            assert policy == ["Restart=always", "RestartSec=3"], policy
+            content += "WorkingDirectory=" + str(target.parent) + "\n"
+            content += "\n".join(policy) + "\n"
+        else:
+            content += "Restart=on-failure\nRestartSec=1\n"
         content += "[Install]\nWantedBy=multi-user.target\n"
         unit_path.write_text(content)
         unit_path.chmod(0o644)
@@ -132,7 +147,31 @@ class LinkTransactionFixture:
 
     def diagnostics(self):
         for unit in self.created_units:
-            subprocess.run(["journalctl", "-u", unit, "-n", "30", "--no-pager"], timeout=15)
+            if unit == "trusttunnel-client.service":
+                # Do not lose the startup failure beneath DNS cleanup lines.
+                # This is a disposable synthetic lab, never production logs.
+                subprocess.run(["journalctl", "-u", unit, "--since", self.started_at,
+                                "--grep", "(?i)error|warn|failed|connect|deactivated|scheduled restart|started|stopped|main process exited",
+                                "--no-pager", "-n", "180"], timeout=15)
+                self.client_state("failure")
+            else:
+                subprocess.run(["journalctl", "-u", unit, "-n", "30", "--no-pager"], timeout=15)
+
+    def client_state(self, label):
+        unit = "trusttunnel-client.service"
+        if unit not in self.created_units:
+            return
+        props = ("LoadState", "ActiveState", "SubState", "MainPID", "ExecStart",
+                 "ExecMainCode", "ExecMainStatus", "Result", "Restart", "RestartUSec", "NRestarts")
+        out = subprocess.check_output(["systemctl", "show", unit,
+                                       *("-p" + p for p in props)], text=True, timeout=8)
+        path = Path(self.m.CLIENT_CONFIG_PATH)
+        config_hash = self.m.digest(path) if path.is_file() else "fixture-specific path"
+        sockets = subprocess.run(["ip", "netns", "exec", "hytr-ci-gw", "ss", "-H", "-ltn",
+                                  "sport = :1080"], capture_output=True, text=True, timeout=5)
+        print("D3 client state", label, out.strip().replace("\n", " "),
+              "config_sha256=" + config_hash, "SOCKS_listening=" + str(bool(sockets.stdout.strip())),
+              flush=True)
 
     @staticmethod
     def hashes(paths):
@@ -394,6 +433,8 @@ class LinkTransactionFixture:
         before = {k: manager()._metadata(self.files[k][0]) for k in keys}
         unit_path = self.files["hytr-client-unit"][0]
         old_unit = unit_path.read_bytes()
+        assert b"Restart=always\nRestartSec=3\n" in old_unit
+        self.client_state("historical pre-state")
         new_client = self.files["hytr-client"][0]
         assert not new_client.exists()
         def restored():
@@ -417,12 +458,15 @@ class LinkTransactionFixture:
         assert manager().recover()
         restored()
         assert pids() == original
+        self.client_state("interruption recovered")
         print("PASS D3 actual r1 unit migration interrupted before activation; no restart", flush=True)
         calls = 0
         def reject():
             nonlocal calls
             calls += 1
+            self.client_state("legacy health phase %d before" % calls)
             ok = health()
+            self.client_state("legacy health phase %d after" % calls)
             return ok and calls != 2
         try:
             update(health=reject)
@@ -431,6 +475,7 @@ class LinkTransactionFixture:
             assert "previous state restored" in str(exc), str(exc)
         assert calls == 3
         restored()
+        self.client_state("rollback verified")
         print("PASS D3 actual r1/1.14.6 migration failed health; prior unit, bytes, metadata and network restored", flush=True)
         previous = pids()
         assert update()
@@ -450,6 +495,7 @@ class LinkTransactionFixture:
             pass
         assert manager()._index() == accepted and pids() == after and health()
         assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
+        self.client_state("approved generation verified")
         print("PASS D3 actual r1/1.14.6 -> approved r2/1.14.8; exact unit transition, IPv4/IPv6 TCP+UDP, no-op, historical rollback refused", flush=True)
 
     def bootstrap_before_start(self):

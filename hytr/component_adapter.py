@@ -103,6 +103,7 @@ class SystemdComponentServices:
         self.bootstrap = bootstrap
         self.legacy_client = None
         self._loaded_exec = {}
+        self._health_states = None
         self._transport_restarted = False
 
     def restart(self, unit):
@@ -159,7 +160,12 @@ class SystemdComponentServices:
         return {"active": active == "active", "enabled": value["UnitFileState"] == "enabled"}, active
 
     def capture(self, units):
-        return {unit: self.state(unit)[0] for unit in units}
+        states = {unit: self.state(unit)[0] for unit in units}
+        # The kernel checks this exact lifecycle against the saved generation
+        # before invoking health. Do not silently accept a formerly active
+        # client which exited successfully during the health window.
+        self._health_states = states
+        return states
 
     def legacy_client_loaded(self):
         if self.legacy_client is None or CLIENT_UNIT not in self.executables:
@@ -251,7 +257,15 @@ class SystemdComponentServices:
     def verify_running(self, deadline=None):
         try:
             for unit, path in self.executables.items():
-                state, activity = self.state(unit, deadline=deadline)
+                # During the already-bounded health check, systemd's existing
+                # Restart=always policy may put TT into auto-restart. That is
+                # a negative observation, not an accepted stopped service or
+                # an unsafe identity exception. Strict capture remains intact.
+                state, activity = self.state(unit, recovery=True, deadline=deadline)
+                if activity not in ("active", "inactive", "not-found"):
+                    return False
+                if self._health_states is not None and state != self._health_states.get(unit):
+                    return False
                 path = self._loaded_exec.get(unit, path)
                 disk = disk_identity(path, deadline=deadline)
                 if self.bootstrap and activity == "not-found" and disk["state"] == "missing":
