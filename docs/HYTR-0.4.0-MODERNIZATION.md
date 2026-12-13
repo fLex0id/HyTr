@@ -301,3 +301,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-13 | D3 actual historical migration PASS | Target 151109854699 real interrupted recovery, r2 activation 85.63s, rollback 46.73s, final migration 85.47s; config/metadata and SOCKS verified. Clean bootstrap both roles/Direct PASS, focused 23+22/11/51/66 PASS. Full prior Direct DNS EOF coincided with network recovery; move synthetic origin setup before client startup, no timeouts changed. Exact final gate pending. |
 
 | 2026-12-13 | D3 corrective targeted gates PASS | 49123482278 5/5, focused 49123602872 PASS. Runtime 486869d, installer a8485eaa…, exact final full 49124349663 pending. D3 OPEN until package/full gate; E/B2 gated. Protected refs unchanged. |
+
+| 2026-12-13 | B2 read-only ELF analysis | Both old CI ZIPs verified, differing cache paths in ELF and archived Conan UUID-vs-full-reference layout established. Plan two clean offline restores; B2 recipe and approved assets unchanged. D3 full gate remains prerequisite. |
