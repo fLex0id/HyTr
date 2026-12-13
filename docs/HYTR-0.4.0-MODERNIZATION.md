@@ -297,3 +297,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D3 exact current gate | 604a095 runtime/test, 97b1fd4 candidate, full 48949081372 / target 48949081342 / focused 48949081338. No final gate yet; D3 OPEN, E/B2 gated. |
 
 | 2026-12-13 | D3 legacy migration failure diagnosis | Four real failures, initial SIGKILL PASS; TT clean exit + mismatched fixture Restart=on-failure vs shipped always; existing transport reconnects, SOCKS absent. Fix fixture fidelity and strict expected health lifecycle, no timeout increase. 486869d; target 49123482278 running, focused/preflight outdated mock assertion corrected. D3 OPEN. |
+
+| 2026-12-13 | D3 actual historical migration PASS | Target 151109854699 real interrupted recovery, r2 activation 85.63s, rollback 46.73s, final migration 85.47s; config/metadata and SOCKS verified. Clean bootstrap both roles/Direct PASS, focused 23+22/11/51/66 PASS. Full prior Direct DNS EOF coincided with network recovery; move synthetic origin setup before client startup, no timeouts changed. Exact final gate pending. |

@@ -181,8 +181,6 @@ gw_guard && hy_guard && hy_guard
     assert (query.get("obfs-password")==[settings["obfs"]])==(mode!="none")
     if mode!="none":
         assert query["obfs"]==[mode] and generated["inbounds"][0]["obfs"]["type"]==mode
-    run(*ns(ORIGIN_NS,"ip","address","add","203.0.113.9/32","dev","lo"))
-    run("ip","route","add","203.0.113.9/32","via",ORIGIN)
     (d/"marker").write_bytes(MARKER)
     stack.enter_context(process(ns(ORIGIN_NS,sys.executable,"-m","http.server","18082","--bind","203.0.113.9",
                                    "--directory",str(d)),d/"direct-origin.log"))
@@ -290,6 +288,11 @@ def main(bins, mode):
         for space in (ORIGIN_NS, CLIENT_NS):
             stack.callback(subprocess.run, ["ip", "netns", "del", space], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         setup_network(d, "openvpn")
+        # Complete the synthetic origin topology before starting TT's network
+        # monitor. Adding this route after startup can interrupt a live DoH
+        # query (VPN_SS_WAITING_RECOVERY), unrelated to the static DNS test.
+        run(*ns(ORIGIN_NS,"ip","address","add","203.0.113.9/32","dev","lo"))
+        run("ip","route","add","203.0.113.9/32","via",ORIGIN)
         if V6 or DUAL or CROSS:
             print("TEST IPv6 client-side interface explicitly enabled",flush=True)
             run("ip","-6","address","add",INGRESS6+"/64","dev","ttc0","nodad")
