@@ -233,3 +233,21 @@ Protected refs checked: main e19754db6668e836804e85883c326455c02c0b97, QA 779249
 ## B2 FINAL / E implementation
 
 B2 49130806303 3/3 PASS, exact recipe a4c80a6, engineering closure a7e57db; independently downloaded and streamed byte-compared both ELF pairs, verified all input/archive hashes. See B2-FINAL.md. D3 CLOSED 434d279. E version 0.4.0 and workflow isolation, failure-closed tests, candidate provenance and F checklist implemented. Exact full CI + independent workflows and artifact verification required before E PASS. No main/stable/QA/production changes.
+
+
+## E — resumed verification checkpoint, 2026-12-13
+
+E remains OPEN. Exact tested source `b05bf28d03416eb036f45325df8055d52e752dda`; main run [49133750734](https://github.com/fLex0id/HyTr/actions/runs/49133750734), attempt 1. Live observation: 6 completed SUCCESS (preflight, three immutable reuse jobs, ARM smoke, Direct 151142799430), Link 151142799486 in progress at real paired integration; D2b/D3 scenarios and package still pending. No failed jobs observed; no rerun, timeout adjustment or product change. Additional runs 49133750753 (1/1), 49133750772 (11/11), 49133750758 (2/2) SUCCESS. Rechecked D3 49124349663 8/8 and B2 49130806303 3/3 SUCCESS.
+
+Actual downloaded ZIP 16685220231 (Direct tested manifest) SHA256 ced69535ba5db12595ab8bb70a2a862ae1ffd49bccbc13ea90b0f91129f1b4fa matches Actions digest. Both files read locally: tested installer SHA256 7af378f2dda2f948cc04aa81ba4c5d2d4af84ca52dda96593b09c8ef8b6b59c4; lock 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53. Link manifest and final archive not yet available.
+
+Downloaded and independently hashed all three current immutable-reuse ZIPs and checked archive CRCs and four binary members against the approved registry AND published release asset digests:
+- 16684084148 x86_64 r2 ZIP e18335707f0edd482f42ca46d995734cff6cd99f800906558cf061ed9def8d6e; ELF 490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826 PASS.
+- 16684427624 aarch64 r2 ZIP 6917a5ca76e8f69edaea7adad29adc26b038df1db9a710a08f18b1bfba66ff4c; ELF 042758d28e10a19436e16132c15cd35795ecff0010a08d449d2ad4c0c242f5a0 PASS.
+- 16684277722 q2048 ZIP 3fb8d50b7ec873cc94d1040a6562af5f5b78ed3ab9c7e199a13ed304c824e85d; amd64 ELF 8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e and arm64 ELF c484b682f3b1cc88241b30247ade4026a5431cf6f5d4644d7cc3200d6d36a045 PASS. Support file digests match registry. These are approved historical assets, not the new offline B2 ELF. Final archive must still be checked in full after packaging.
+
+Compare 434d279..b05bf28: one commit, no changes to lock (same blob 735079dab62ded8b160acd14d711307e791386ff), runtime implementation or network configuration; version, engineering reconstruction, tests, workflows, docs changed. Stable v0.3.6 tag 62901ee7575712962ccbccc76ca224033038db9c and release installer/uninstaller digests match recorded baseline; main e19754db6668e836804e85883c326455c02c0b97, QA 77924975f02eea5e88a47463d306371e52462062, engineering B2 a7e57db97f0b96329b55574881aa61dfeb2b11e2 confirmed. No modifications to those refs, releases, or VPS. Local git network DNS unavailable; authenticated GitHub connector can read repository and download actual Actions ZIPs. Standalone independent rebuild still required; CI package checks exact rebuilt installer against both manifests.
+
+B2 archives 16682734848 (365966360 bytes) and 16683494549 (364384802 bytes) confirmed available with previously documented digests; expire 2027-03-13 15:56:12 UTC. No permanent approved external backup destination confirmed. Owner must preserve both full ZIPs outside Git before expiry; previous byte verification documented in B2-FINAL.md. No historical identity claim or approval of new ELF.
+
+Next gate: check exact run 49133750734, not this docs-only checkpoint SHA. If 8/8 PASS, download final candidate and Link ZIP, hash actual archive and all members, verify provenance/lock/both manifests/approved bytes, prove canonical rebuild, then finalize E-GATE and F inputs. If a job fails, diagnose its actual logs first. F and G not authorized. This checkpoint touches documentation only and is excluded by candidate workflow push path filters.
