@@ -362,3 +362,17 @@ Both complete ZIPs were downloaded and their SHA256 matched the CI digests. Each
 | aarch64 | 10f8d42103257ee093b43133b2ce69eb0e4dec45929418cb7513719eb85c84eb | 260ecc7ee87f94c1d20784b98f577f2659676bc4010501afe4b3b203dec6bcb4 | 35f251e539a50d199950e113874f63f88f9e4f9bdf6a40c27964327a6ca7f50c | 52fd5392792c43ef8ec21881d8d85f4959bb2b4da0c24fc5743c09597c9e8520 |
 
 These are diagnostic-only, not new approved digests. B2 remains OPEN/FAIL. The 322 MB ZIPs remain available as CI artifacts with retention noted above; verified downloaded copies can be archived outside Git. No further B2 investigation is required for C/D.
+
+
+## B2 FINAL PASS — 2026-12-13
+
+Exact tested recipe a4c80a6d2284dd84291b2995c73e7c031ba85022, [run 49130806303](https://github.com/fLex0id/HyTr/actions/runs/49130806303), 3/3 SUCCESS. Native jobs 151133222594 (x86_64), 151133222599 (aarch64). Two separately clean offline source trees and restored caches in separate network namespaces, same paths, exact graph of 25 packages, identical compile/link command files and environment, 33/33 tests per build. Whole unstripped ELF cmp PASS on each architecture. Initial acquisition build is not a comparator.
+
+| Arch | Artifact id | ZIP SHA256 | Both offline ELF SHA256 | Bytes |
+|---|---|---|---|---|
+| x86_64 | 16682734848 | e1d357482d939e4bca06c0ee9cde3dea401545137e5541912ef512b1130162d2 | 535a3f3f7aa67d2b29f718417f3cc59f37032498fe3c5284ea5018bf96b48029 | 120106016 |
+| aarch64 | 16683494549 | c86fce15daba1425f73185642d97db429473556d4e7f44faa16d6b93a826e588 | 486747186640c458ebf6aa225cd5baaebd467145bf58cf7f7b5f19d7754ce80b | 119153680 |
+
+Independently downloaded both ZIP archives; verified actual ZIP SHA256, every resolved-input digest, source archive manifests, acquisition and both offline binary manifests, cache SHA, exact identity/refs/compile/link/environment equality, and streamed whole binary byte comparison. All PASS. Both offline historical comparisons: HISTORICAL_BYTES_DIFFER_UNAPPROVED. No approval or promotion of these rebuilt assets. Approved r2 and components.lock.json remain unchanged.
+
+Build identity x86_64 9dcb38330ea1c39fb773cef26fd089fdc682dd7cc93a785821933f88c7b89c76; aarch64 c37164697b91c1a1a37920508f8d1546b1d95bb60d20823eb0127918134e1768. Exact restored cache SHA256 x86_64 25f15abdd004d56df9de72107948ee35f125eea58f96dc106074c306603c3f74; aarch64 fe7ab58204ac3600763d659cbf62e239805b8a64fc282956192fcc533f6f2359. Source snapshots (both): client f031e095ee3027906271360e74b7be70fda7bc3495f95b3d5089c373a9503796; native b6dfb7c4e96081b096caab1e2ead4154aeb1ad51464f11cd91a48cc496315008; DNS 6469b5f264e40a428ea31d2e18ea07e250e4c23ec73c994e16e8669372fcb3d4. Hosted images ubuntu24/20261129.29.1 and ubuntu24-arm64/20261207.207.1. Source /home/runner/work/HyTr/HyTr/upstream; cache /home/runner/work/_temp/r2/conan2; LC_ALL=C, TZ=UTC, SOURCE_DATE_EPOCH=1795103134, umask 0022. Exact tool inventory, wheel locks, provider, source archives, resolved cache/graph, commands and full binaries retained in CI artifacts (90 days); preserve offline copies before expiry. No permanent VM image was captured; reproducibility demonstrated for the controlled identical environment and dependency archive, not arbitrary future hosted images or historical full dependency rebuild. This is the owner-approved B2 gate. B2 CLOSED, proceed E. Historical byte identity remains unproven, not a blocking criterion under the approved comparison method.
