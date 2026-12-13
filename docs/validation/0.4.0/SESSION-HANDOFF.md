@@ -1,6 +1,10 @@
 # HYTR 0.4.0 — передача разработки между сессиями
 
-Контроль состояния: 12 декабря 2026 г. Причина передачи: исчерпана длина предыдущего обсуждения, а не техническая остановка проекта. Это руководство по возобновлению, не новый план и не новый этап разработки. Источники истины: фактическая вершина feature/hytr-0.4.0, инженерный план в этой ветке, отчёты и фактические CI. При изменении ветки после этой записи использовать более свежие проверенные данные. Не сбрасывать её до приведённого SHA.
+Контроль состояния: 13 декабря 2026 г. **E CLOSED; F и G NOT STARTED.** Исторические разделы ниже сохраняются как журнал; актуальный статус определяет финальная запись и E-GATE.md. Причина передачи: исчерпана длина предыдущего обсуждения, а не техническая остановка проекта. Это руководство по возобновлению, не новый план и не новый этап разработки. Источники истины: фактическая вершина feature/hytr-0.4.0, инженерный план в этой ветке, отчёты и фактические CI. При изменении ветки после этой записи использовать более свежие проверенные данные. Не сбрасывать её до приведённого SHA.
+
+## Текущая окончательная контрольная точка
+
+Все этапы A, B1, B2, C, D1, D2, D3 и E CLOSED. [E-GATE.md](E-GATE.md) — окончательные результаты и контрольные суммы. [F-ACCEPTANCE.md](F-ACCEPTANCE.md) — актуальная независимая программа. Exact tested SHA b05bf28d03416eb036f45325df8055d52e752dda; [CI 49133750734](https://github.com/fLex0id/HyTr/actions/runs/49133750734) 8/8; [candidate 16685658769](https://github.com/fLex0id/HyTr/actions/runs/49133750734/artifacts/16685658769), SHA256 748d4faf865d30b512c83a4636168118b2b980bec926d7a685e2b72dfb180c10. Никаких дальнейших изменений runtime, F или G без отдельного поручения. Все указания ниже о продолжении D1/D2/D3/B2/E — исторические, не выполнять заново.
 
 ## 1. Роль и задача
 
@@ -251,3 +255,7 @@ Compare 434d279..b05bf28: one commit, no changes to lock (same blob 735079dab62d
 B2 archives 16682734848 (365966360 bytes) and 16683494549 (364384802 bytes) confirmed available with previously documented digests; expire 2027-03-13 15:56:12 UTC. No permanent approved external backup destination confirmed. Owner must preserve both full ZIPs outside Git before expiry; previous byte verification documented in B2-FINAL.md. No historical identity claim or approval of new ELF.
 
 Next gate: check exact run 49133750734, not this docs-only checkpoint SHA. If 8/8 PASS, download final candidate and Link ZIP, hash actual archive and all members, verify provenance/lock/both manifests/approved bytes, prove canonical rebuild, then finalize E-GATE and F inputs. If a job fails, diagnose its actual logs first. F and G not authorized. This checkpoint touches documentation only and is excluded by candidate workflow push path filters.
+
+## E FINAL PASS — 2026-12-13
+
+Exact source b05bf28d03416eb036f45325df8055d52e752dda, CI 49133750734 8/8, package job 151153348610. Final ZIP 16685658769 SHA256 748d4faf865d30b512c83a4636168118b2b980bec926d7a685e2b72dfb180c10; installer 7af378f2dda2f948cc04aa81ba4c5d2d4af84ca52dda96593b09c8ef8b6b59c4; lock 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53. Actual downloaded ZIP and both manifests, 28 files/27 provenance hashes/7 internal manifests, 4 approved ELF, support materials, embedded lock, exact Git tree blobs and version CLI all PASS. Four distinct CI canonical builds identical; local clone DNS blocked, F independent rebuild remains mandatory. See [E-GATE.md](E-GATE.md) and [F-ACCEPTANCE.md](F-ACCEPTANCE.md). Main/stable/QA/B2 unchanged; no code change or rerun. B2/ E archive preservation required before 2027-03-13; no permanent final B2 backup verified. E CLOSED, development task complete. F/G NOT STARTED, wait for separate owner assignment (no background work).

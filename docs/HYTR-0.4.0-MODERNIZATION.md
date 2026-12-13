@@ -1,7 +1,7 @@
 # HYTR 0.4.0 — утверждённый план глобальной модернизации
 
 Дата фиксации: 11 декабря 2026 г.  
-Статус: **согласованная концепция, реализация ещё не начата**.  
+Статус: **A–E CLOSED, кандидат HYTR 0.4.0 заморожен; F и G NOT STARTED.** Независимая приёмка только по отдельному поручению владельца. См. [E-GATE.md](validation/0.4.0/E-GATE.md).  
 Репозиторий: fLex0id/HyTr. Рабочая ветка: `feature/hytr-0.4.0`.
 
 Этот документ — постоянное техническое задание для ChatGPT, выполняющего модернизацию самостоятельно. Не полагаться на историю чата или память. Перед началом прочитать документ целиком, проверить актуальные исходники, релизы и CI. При возобновлении работы сверяться с журналом реализации в конце документа. Не считать наличие плана выполненной работой.
@@ -307,3 +307,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-13 | D3 FINAL PASS | 49124349663 8/8; exact runtime 486869d, full 4012fb0; installer a8485eaa…, artifact 16681934607 sha256:ba024939d403cda675732f06e37c7128632bd9cc32a5fe9ac03e5a97bf9ec157. Both manifests checked. D closed, E/B2 authorized. |
 
 | 2026-12-13 | B2 FINAL PASS / E | 49130806303 3/3, both native offline full ELF pairs identical, 33/33 each. Historical differs, approved assets unchanged. See B2-FINAL.md. E candidate version 0.4.0, explicit workflow scenarios, provenance and F checklist. E OPEN until exact CI. |
+
+| 2026-12-13 | E FINAL PASS / CLOSED | Exact source b05bf28d03416eb036f45325df8055d52e752dda, [49133750734](https://github.com/fLex0id/HyTr/actions/runs/49133750734) 8/8 SUCCESS; дополнительные 49133750753 1/1, 49133750772 11/11, 49133750758 2/2. [Candidate 16685658769](https://github.com/fLex0id/HyTr/actions/runs/49133750734/artifacts/16685658769) actual ZIP SHA256 748d4faf865d30b512c83a4636168118b2b980bec926d7a685e2b72dfb180c10; installer 7af378f2dda2f948cc04aa81ba4c5d2d4af84ca52dda96593b09c8ef8b6b59c4; lock unchanged 26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53. Оба exact манифеста, все 28 файлов (27 provenance hashes), 7 checksum manifests, 4 approved ELF и support assets PASS; 4 отдельные CI-сборки установщика совпали. [E-GATE.md](validation/0.4.0/E-GATE.md), [F-ACCEPTANCE.md](validation/0.4.0/F-ACCEPTANCE.md). Runtime frozen, docs-only closure, no rerun, main/stable/QA/B2 unchanged. F/G NOT STARTED; next only by owner instruction. |
