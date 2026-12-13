@@ -213,7 +213,7 @@ class AdapterTests(unittest.TestCase):
                 patch.object(m, "disk_identity", return_value={"state":"present","sha256":"a"*64}) as disk, \
                 patch.object(m, "running_identity", return_value={"state":"running","service_state":"active","sha256":"a"*64}) as running:
             self.assertTrue(backend.verify_running(deadline=deadline))
-            state.assert_called_once_with(unit, deadline=deadline)
+            state.assert_called_once_with(unit, recovery=True, deadline=deadline)
             disk.assert_called_once_with(path, deadline=deadline)
             running.assert_called_once_with(unit, deadline=deadline)
         self.assertFalse(backend.verify_running(deadline=m.time.monotonic()-1))

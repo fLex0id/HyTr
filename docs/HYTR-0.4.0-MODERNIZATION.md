@@ -295,3 +295,5 @@ Lock валидируется по схеме: неизвестный компо
 | 2026-12-12 | D3 real bootstrap coverage | D3A full PASS, corrected D3B both roles PASS, D3C focused/Direct PASS; actual legacy migration and all-absent/partial/Direct bootstrap added, pending exact final CI. D3 OPEN. |
 
 | 2026-12-12 | D3 exact current gate | 604a095 runtime/test, 97b1fd4 candidate, full 48949081372 / target 48949081342 / focused 48949081338. No final gate yet; D3 OPEN, E/B2 gated. |
+
+| 2026-12-13 | D3 legacy migration failure diagnosis | Four real failures, initial SIGKILL PASS; TT clean exit + mismatched fixture Restart=on-failure vs shipped always; existing transport reconnects, SOCKS absent. Fix fixture fidelity and strict expected health lifecycle, no timeout increase. 486869d; target 49123482278 running, focused/preflight outdated mock assertion corrected. D3 OPEN. |
