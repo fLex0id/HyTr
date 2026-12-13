@@ -51,3 +51,33 @@ correctly rejected reentry. Both build and replay now use an isolated
 conan2 directory to preserve the original upstream CMake contract. No lock,
 patch or production code change; compilation and offline replay still require
 verification.
+
+## B2 — two independently restored offline builds
+
+D3 closed on exact CI 49124349663; owner accepted the new comparison method
+on 2026-12-13. Prior archives 16561518718 and 16561144749 show actual
+Conan build-vs-restored layout differences (UUID vs reference-hash path),
+including DT_RUNPATH and DWARF; see modernization branch B2-ELF-ANALYSIS.md.
+
+Acquisition is not one of the two comparison builds. It verifies the
+original graph, exact source and toolchain, builds dependencies and captures
+the complete resolved cache archive and package references. Two subsequent
+separate unprivileged network namespaces each clone the immutable original
+source into the same empty path, restore a fresh Conan cache at the same
+absolute path, and use only the exact archived graph with --no-remote and
+--build=never. Neither reuses the other's source/build/cache. They bind the
+same source snapshot archives, wheels, package inventory, compiler binaries,
+resolved cache and graph identity; fix locale, timezone, umask and source
+epoch; record absolute paths and full compile/link commands. Each must pass
+33 tests, native version and linkage checks. Compare complete unstripped
+ELF bytes, not normalized ELF or just debug sections. Historical approved
+r2 digest comparison is independent and never authorizes promotion.
+
+Reproduction conditions: exact architecture and hosted image inventory in
+locks/environment.json, exact tool paths/hashes, source commit objects,
+archived source snapshots, exact wheels/provider/cache/graph, identical
+absolute source/cache paths, unprivileged build UID and offline network
+namespace. The inventory and artifact allow controlled replay; the hosted
+image is not a permanent exported VM image, so do not claim portable
+reproduction on an arbitrary future runner. Archive and retain the evidence
+before expiry. Neither approved asset nor its lock is changed.

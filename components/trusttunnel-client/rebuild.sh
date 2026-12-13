@@ -22,6 +22,13 @@ for item in "$client:232f151ea9864849a422666f1ce73ddc1bb4de3a" "$native:9d05accb
   dir=${item%:*}; sha=${item##*:}
   [[ $(git -C "$dir" rev-parse HEAD) == "$sha" && -z $(git -C "$dir" status --porcelain) ]] || exit 1
 done
+# Preserve exact tracked source snapshots and immutable commit identity
+# before applying any patch. Keep the archived dependency cache distinct.
+for pair in "client:$client" "native:$native" "dns:$dns"; do
+  label=${pair%%:*}; dir=${pair#*:}
+  git -C "$dir" archive --format=tar.gz HEAD > "$out/source-$label.tar.gz"
+done
+(cd "$out"; sha256sum source-client.tar.gz source-native.tar.gz source-dns.tar.gz > source-inputs.sha256)
 # Upstream's bootstrap would download latest/conanfiles.tar.gz. Supply the
 # pinned reconstructed provider archive first so that code is never executed.
 provider="$out/conanfiles.tar.gz"
@@ -120,7 +127,7 @@ cp LICENSE "$out/LICENSE"
 "$out/venv/bin/python" "$here/audit_graph.py" "$arch" identity "$out/build-identity.json" \
  "$out/python-wheels.lock" "$out/dpkg-versions.tsv" "$out/tool-binaries.sha256" "$out/runner-image.txt" \
  "$out/selected-environment.json" "$out/resolved-refs.json" "$out/resolved-conan.lock" "$provider" \
- "$out/package-list.json" "$out/conan-cache.tgz"
+ "$out/package-list.json" "$out/conan-cache.tgz" "$out/source-inputs.sha256"
 # Historical byte equality is a separate observation, not the success
 # criterion for a new build, and never authorizes replacing published assets.
 if python3 "$root/build/component_registry.py" verify-file hytr-client "$arch" "$out/$name"; then
