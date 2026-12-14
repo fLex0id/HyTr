@@ -29,6 +29,7 @@ prune_backups() (
       echo "Пропущено (не подтверждён архив HYTR): $p"
       continue
     fi
+    if ! archive_owned "$p"; then echo "Пропущено (архив HYTR не подтверждён): $p"; continue; fi
     candidates+=("$stamp $p")
   done < <(find /root -mindepth 1 -maxdepth 1 -type d -name 'hytr-*' -print0)
   if (( ${#candidates[@]} < 2 )); then echo "Старых подтверждённых резервных копий нет."; return 0; fi
@@ -47,6 +48,7 @@ prune_backups() (
     p=${item#* }
     [[ -d $p && ! -L $p && $(stat -c %u -- "$p") == 0 && -f $p/files.tar.gz && ! -L $p/files.tar.gz ]] || return 1
     if mountpoint -q -- "$p"; then echo "Пропущена точка монтирования: $p"; continue; fi
+    archive_owned "$p" || { echo "Архив изменился: $p" >&2; return 1; }
     rm -rf --one-file-system -- "$p" || return 1
     [[ ! -e $p ]] || { echo "Не удалось полностью удалить: $p" >&2; return 1; }
     echo "Удалено: $p"
@@ -69,10 +71,11 @@ if [[ ${1:-} == "" ]]; then
     esac
   done
 fi
+validate_context() {
 for p in /etc/rp /usr/local/sbin/rp /etc/tt-hy2 /usr/local/sbin/tt-hy2 /usr/local/sbin/tt-ovpn /usr/local/sbin/hyt /usr/local/sbin/tt; do
   if [[ -e $p || -L $p ]]; then echo "Обнаружена другая установка: $p. Удаление запрещено." >&2; exit 1; fi
 done
-[[ -f /etc/tt/tt.conf && ! -L /etc/tt/tt.conf ]] && grep -Fxq 'EDITION="hytr"' /etc/tt/tt.conf || { echo "Не удалось подтвердить принадлежность конфигурации HYTR. Ничего не удалено." >&2; exit 1; }
+protected_file /etc/tt/tt.conf && [[ $(grep -c '^EDITION=' /etc/tt/tt.conf) == 1 && $(grep -c '^ROLE=' /etc/tt/tt.conf) == 1 && $(grep -c '^LINK_MODE=' /etc/tt/tt.conf || true) -le 1 ]] && grep -Fxq 'EDITION="hytr"' /etc/tt/tt.conf || { echo "Не удалось подтвердить принадлежность конфигурации HYTR. Ничего не удалено." >&2; exit 1; }
 role=$(sed -n 's/^ROLE="\(gateway\|server\)"$/\1/p' /etc/tt/tt.conf)
 mode=$(sed -n 's/^LINK_MODE="\([^"]*\)"$/\1/p' /etc/tt/tt.conf)
 link_owned=0
@@ -95,11 +98,75 @@ done
 if [[ -f /etc/nginx/nginx.conf ]] && grep -q '^# Создано tt\.' /etc/nginx/nginx.conf && [[ ! -f /etc/tt/nginx.conf.orig ]]; then
   echo "Отсутствует исходная конфигурация nginx. Удаление остановлено до её восстановления." >&2; exit 1
 fi
+journal=/var/lib/tt/component-transactions
+if [[ -e $journal || -L $journal ]]; then
+  [[ -d $journal && ! -L $journal && $(stat -c '%u:%a' "$journal") == 0:700 ]] &&
+    protected_file "$journal/index.json" &&
+    [[ $(stat -c %a "$journal/index.json") == 600 ]] &&
+    python3 -I - "$journal/index.json" <<'PY_PENDING' || {
+      echo "Транзакция компонентов не разрешена или журнал не подтверждён. Удаление запрещено." >&2
+      exit 1
+    }
+import json, re, sys
+with open(sys.argv[1], encoding="utf-8") as stream:
+    data = json.load(stream)
+if (set(data) != {"schema", "pending", "accepted"} or type(data["schema"]) is not int
+        or data["schema"] != 1 or data["pending"] is not None
+        or (data["accepted"] is not None and
+            (not isinstance(data["accepted"], str) or not re.fullmatch(r"g-[0-9a-f]{32}", data["accepted"])))):
+    sys.exit(1)
+PY_PENDING
+fi
+if [[ $role == gateway ]]; then
+  units=(tt-watchdog.timer tt-ru.timer hytr-cert.timer tt-watchdog.service tt-ru.service hytr-cert.service sing-box.service trusttunnel-client.service)
+else
+  units=(tt-cert.timer tt-cert.service trusttunnel.service)
+fi
+if (( link_owned )); then units+=(hytr-transport.service wg-quick@wg-hytr.service hytr-link-guard.service); fi
+units+=(hytr-ping-guard.service)
+for unit in "${units[@]}"; do
+  fragment=$(systemctl show -p FragmentPath --value "$unit" 2>/dev/null || true)
+  if [[ $unit == wg-quick@wg-hytr.service ]]; then
+    if [[ -e /etc/wireguard/wg-hytr.conf || -L /etc/wireguard/wg-hytr.conf ]] || ip link show wg-hytr >/dev/null 2>&1; then
+      protected_file /etc/hytr-link/wg.conf && protected_file /etc/wireguard/wg-hytr.conf &&
+        cmp -s /etc/hytr-link/wg.conf /etc/wireguard/wg-hytr.conf || { echo "Не подтверждён интерфейс wg-hytr; удаление запрещено." >&2; exit 1; }
+    fi
+    continue
+  fi
+  path=/etc/systemd/system/$unit
+  if [[ -n $fragment && $fragment != "$path" ]]; then echo "Сторонний unit: $fragment. Удаление запрещено." >&2; exit 1; fi
+  if [[ -e $path || -L $path ]]; then
+    protected_file "$path" || { echo "Не подтверждён unit $path." >&2; exit 1; }
+    case $unit in
+      sing-box.service|trusttunnel-client.service|trusttunnel.service|hytr-transport.service|tt-watchdog.service|tt-ru.service|hytr-cert.service)
+        grep -Eq '^(ExecStart(Pre)?=\+?(/usr/local/sbin/hytr|/usr/local/bin/hytr-hysteria)( |$)|Description=.*\(hytr\)|Description=HYTR )' "$path" ||
+          { echo "Не подтверждена принадлежность $path." >&2; exit 1; } ;;
+      hytr-link-guard.service|hytr-ping-guard.service)
+        grep -q '^Description=HYTR ' "$path" || { echo "Не подтверждена принадлежность $path." >&2; exit 1; } ;;
+    esac
+  fi
+done
+for path in /etc/tt /etc/hytr-link /etc/sing-box /opt/trusttunnel /opt/trusttunnel_client /usr/local/lib/tt /var/lib/tt /var/lib/sing-box /var/log/hytr /var/www/tt-decoy /var/www/tt-acme; do
+  if [[ -L $path ]] || { [[ -d $path ]] && mountpoint -q -- "$path"; }; then
+    echo "Неоднозначный каталог или точка монтирования: $path. Удаление запрещено." >&2; exit 1
+  fi
+done
+}
+validate_context
 echo "HYTR: роль $role, режим $mode. Будут остановлены и удалены компоненты HYTR, сохранена резервная копия."
 echo "Teleport, его сертификаты, TCP/80, TCP/443, общие пакеты и внешние ACME-хранилища сохраняются."
 preview() {
   printf '\n=== План удаления HYTR ===\n'
-  printf 'Роль: %s; режим: %s\n' "$role" "$mode"
+  printf 'Роль: %s (%s); режим: %s\n' "$role" "$(if [[ $role == gateway ]]; then echo VPS-1; else echo VPS-2; fi)" "$mode"
+  echo "Обнаруженные unit-файлы:"
+  for unit in "${units[@]}"; do
+    [[ -e /etc/systemd/system/$unit ]] && printf '  %s\n' "$unit" || true
+  done
+  echo "Сетевые записи (только принадлежащие HYTR):"
+  for ledger in /etc/tt/hytr-firewall /etc/tt/hyt-firewall /etc/hytr-link/firewall; do
+    if protected_file "$ledger"; then printf '  %s\n' "$ledger"; sed 's/^/    /' "$ledger"; fi
+  done
+  echo "Общие sysctl, DNS, OpenSSH, маршруты и сертификаты без доказанного владельца сохраняются."
   if [[ $role == gateway ]]; then
     echo "Приложение: sing-box, TrustTunnelClient, таймеры шлюза"
   else
@@ -118,10 +185,11 @@ exec 8>/run/hytr-link-setup.lock
 flock -n 8 || { echo "Выполняется сопряжение; повторите позже." >&2; exit 1; }
 exec 9>/run/hytr.lock
 flock -n 9 || { echo "HYTR занят; повторите позже." >&2; exit 1; }
+validate_context
 backup=$(mktemp -d /root/hytr-uninstall-$(date +%Y%m%d-%H%M%S)-XXXXXX)
 trap 'echo "Ошибка на строке $LINENO. Резервная копия: $backup" >&2' ERR
 printf "Резервная копия: %s\n" "$backup"
-paths=(/etc/tt /etc/hytr-link /etc/sing-box /etc/wireguard/wg-hytr.conf /etc/systemd/system /etc/firewalld /etc/ufw /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables /etc/nginx /opt/trusttunnel /opt/trusttunnel_client /usr/local/lib/tt /usr/local/sbin/hytr /usr/local/sbin/hyt /usr/local/sbin/tt /usr/local/bin/hytr-hysteria /usr/local/bin/sing-box /var/lib/tt /var/lib/sing-box /var/www/tt-decoy /var/www/tt-acme /var/log/tt.log /var/log/hytr)
+paths=(/etc/hosts /run/hytr-tcp-original /etc/traefik/dynamic/hytr-website.yml /etc/traefik/consumers.d/hytr-ingress.json /etc/traefik/consumers.d/hytr-server.json /etc/traefik/hooks.d/hytr-ingress /etc/traefik/hooks.d/hytr-server /etc/tt /etc/hytr-link /etc/sing-box /etc/wireguard/wg-hytr.conf /etc/systemd/system /etc/firewalld /etc/ufw /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables /etc/nginx /opt/trusttunnel /opt/trusttunnel_client /usr/local/lib/tt /usr/local/sbin/hytr /usr/local/sbin/hyt /usr/local/sbin/tt /usr/local/bin/hytr-hysteria /usr/local/bin/sing-box /var/lib/tt /var/lib/sing-box /var/www/tt-decoy /var/www/tt-acme /var/log/tt.log /var/log/hytr)
 existing=()
 for p in "${paths[@]}"; do [[ ! -e $p && ! -L $p ]] || existing+=("${p#/}"); done
 if ((${#existing[@]})); then tar -C / -czf "$backup/files.tar.gz" "${existing[@]}"; tar -tzf "$backup/files.tar.gz" >/dev/null; fi
@@ -131,19 +199,13 @@ for c in iptables-save ip6tables-save iptables-legacy-save ip6tables-legacy-save
 done
 ss -lntup >"$backup/listeners.txt"
 ip -4 rule show >"$backup/ip-rules.txt"
+ip -6 rule show >"$backup/ip6-rules.txt"
 ip -4 route show table all >"$backup/ip-routes.txt"
 ip -6 route show table all >"$backup/ip6-routes.txt" || true
 
 # Timers first, then application, then the private transport.
-if [[ $role == gateway ]]; then
-  units=(tt-watchdog.timer tt-ru.timer hytr-cert.timer tt-watchdog.service tt-ru.service hytr-cert.service sing-box.service trusttunnel-client.service)
-else
-  units=(tt-cert.timer tt-cert.service trusttunnel.service)
-fi
-if (( link_owned )); then
-  units+=(hytr-transport.service wg-quick@wg-hytr.service hytr-link-guard.service)
-fi
-units+=(hytr-ping-guard.service)
+limitations=0
+preserve() { echo "ВНИМАНИЕ: $*" >&2; limitations=1; }
 for u in "${units[@]}"; do
   state=$(systemctl show -p LoadState --value "$u" 2>/dev/null || true)
   if [[ -n $state && $state != not-found ]]; then
@@ -208,6 +270,9 @@ for ledger in /etc/tt/hytr-firewall /etc/tt/hyt-firewall; do
     [[ -n $kind ]] || continue
     [[ -z ${extra:-} && $p =~ ^[0-9]{1,5}/(tcp|udp)$ ]] || { echo "Некорректная запись: $ledger" >&2; exit 1; }
     case $p in 80/tcp|443/tcp) echo "Сохраняем $p для Teleport"; continue;; esac
+    port=${p%/*}; proto=${p#*/}
+    if [[ $proto == tcp ]]; then listeners=$(ss -H -ltn "sport = :$port"); else listeners=$(ss -H -lun "sport = :$port"); fi
+    if [[ -n $listeners ]]; then preserve "Порт $p используется другой службой; правило сохранено."; continue; fi
     case $kind in
       firewalld-perm) [[ $zone =~ ^[a-zA-Z0-9_-]+$ ]]; fw permanent "$zone" port "$p" ;;
       firewalld-runtime) [[ $zone =~ ^[a-zA-Z0-9_-]+$ ]]; fw runtime "$zone" port "$p" ;;
@@ -296,8 +361,24 @@ for p in /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables; do
 done
 printf '\n=== Teleport ===\n'
 systemctl list-units --all 'teleport*' --no-pager
+if (( limitations )); then
+  printf '\nПодтверждённые компоненты удалены, но некоторые ресурсы сохранены из соображений безопасности. Архив: %s\n' "$backup"
+  exit 3
+fi
 printf '\nУдаление HYTR завершено. Архив: %s\n' "$backup"
 \n''hytr_uninstall_main "$@"' hytr-uninstall "$@"
+}
+protected_file() {
+  local p=$1 bits
+  [[ -f $p && ! -L $p && $(stat -c %u -- "$p") == 0 ]] || return 1
+  bits=$(stat -c %a -- "$p") || return 1
+  [[ $bits =~ ^[0-7]{3,4}$ ]] && (( (8#$bits & 8#022) == 0 ))
+}
+archive_owned() {
+  local p=$1
+  protected_file "$p/files.tar.gz" &&
+    tar -tzf "$p/files.tar.gz" >/dev/null &&
+    tar -xOzf "$p/files.tar.gz" etc/tt/tt.conf 2>/dev/null | grep -Fx 'EDITION="hytr"' >/dev/null
 }
 # Backup maintenance is available even after HYTR has been removed.
 prune_backups() (
