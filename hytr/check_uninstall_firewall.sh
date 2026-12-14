@@ -7,12 +7,12 @@ backend=${1:?}
 [[ $backend == firewalld || $backend == ufw ]]
 [[ ! -e /etc/tt && ! -L /etc/tt && ! -e /etc/hytr-link && ! -L /etc/hytr-link ]]
 work=$(mktemp -d)
-zone=hytr-ci
+ci_zone=hytr-ci
 started=0
 cleanup() {
   if (( started )); then
     if [[ $backend == firewalld ]]; then
-      firewall-cmd --permanent --delete-zone="$zone" >/dev/null 2>&1 || true
+      firewall-cmd --permanent --delete-zone="$ci_zone" >/dev/null 2>&1 || true
       systemctl stop firewalld
     else ufw --force disable >/dev/null; fi
   fi
@@ -30,24 +30,24 @@ if [[ $backend == firewalld ]]; then
   ! LC_ALL=C ufw status 2>/dev/null | grep -q '^Status: active' || exit 1
   systemctl start firewalld
   started=1
-  firewall-cmd --permanent --new-zone="$zone"
+  firewall-cmd --permanent --new-zone="$ci_zone"
   firewall-cmd --reload
   owned='rule family="ipv4" source address="10.77.0.1/32" destination address="10.77.0.2/32" port port="45678" protocol="udp" accept'
   independent='rule family="ipv4" source address="10.77.0.1/32" destination address="10.77.0.2/32" port port="45679" protocol="udp" accept'
   for scope in runtime permanent; do
-    cmd=(firewall-cmd --zone="$zone")
+    cmd=(firewall-cmd --zone="$ci_zone")
     [[ $scope == runtime ]] || cmd+=(--permanent)
     for port in 45678/udp 45679/udp 80/tcp 443/tcp; do "${cmd[@]}" --add-port="$port"; done
     "${cmd[@]}" --add-rich-rule="$owned"
     "${cmd[@]}" --add-rich-rule="$independent"
     for port in 45678/udp 80/tcp 443/tcp; do
-      printf 'firewalld-%s %s %s\n' "$(if [[ $scope == runtime ]]; then echo runtime; else echo perm; fi)" "$zone" "$port" >>/etc/tt/hytr-firewall
+      printf 'firewalld-%s %s %s\n' "$(if [[ $scope == runtime ]]; then echo runtime; else echo perm; fi)" "$ci_zone" "$port" >>/etc/tt/hytr-firewall
     done
-    printf '%s|%s|%s\n' "$scope" "$zone" "$owned" >>/etc/hytr-link/firewall
+    printf '%s|%s|%s\n' "$scope" "$ci_zone" "$owned" >>/etc/hytr-link/firewall
   done
   source "$work/cleanup.sh"
   for scope in runtime permanent; do
-    cmd=(firewall-cmd --zone="$zone")
+    cmd=(firewall-cmd --zone="$ci_zone")
     [[ $scope == runtime ]] || cmd+=(--permanent)
     if "${cmd[@]}" --query-port=45678/udp; then exit 1; fi
     if "${cmd[@]}" --query-rich-rule="$owned"; then exit 1; fi
@@ -55,12 +55,12 @@ if [[ $backend == firewalld ]]; then
     "${cmd[@]}" --query-rich-rule="$independent"
   done
   # The offline path must also remove an owned permanent rule.
-  firewall-cmd --permanent --zone="$zone" --add-port=45678/udp
+  firewall-cmd --permanent --zone="$ci_zone" --add-port=45678/udp
   systemctl stop firewalld
   source "$work/cleanup.sh"
-  if firewall-offline-cmd --zone="$zone" --query-port=45678/udp; then exit 1; fi
-  firewall-offline-cmd --zone="$zone" --query-port=45679/udp
-  firewall-offline-cmd --delete-zone="$zone"
+  if firewall-offline-cmd --zone="$ci_zone" --query-port=45678/udp; then exit 1; fi
+  firewall-offline-cmd --zone="$ci_zone" --query-port=45679/udp
+  firewall-offline-cmd --delete-zone="$ci_zone"
   started=0
   echo 'PASS R08 native firewalld runtime/permanent/offline cleanup, rich rules and independent/TP ports preserved'
 else
