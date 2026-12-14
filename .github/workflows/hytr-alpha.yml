@@ -11,7 +11,7 @@ concurrency:
   # Preserve real integration evidence when a fix supersedes this branch.
   # A newer candidate waits for the running candidate rather than cancelling
   # its remaining independent integration job. Other branches unchanged.
-  cancel-in-progress: ${{ github.ref != 'refs/heads/feature/hytr-0.4.0' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/feature/hytr-0.4.0' && github.ref != 'refs/heads/feature/hytr-0.4.1' }}
 jobs:
   preflight:
     runs-on: ubuntu-latest
@@ -200,7 +200,7 @@ jobs:
           sha256sum dist/hytr.sh > "$RUNNER_TEMP/tested-hytr.sha256"
           sha256sum components.lock.json > "$RUNNER_TEMP/tested-lock.sha256"
       - name: Compare release CLI and PTY transcripts at gate A
-        if: github.ref == 'refs/heads/feature/hytr-0.4.0' && matrix.mode == 'direct'
+        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/main')
         run: |
           set -euo pipefail
           curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \

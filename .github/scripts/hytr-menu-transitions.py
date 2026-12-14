@@ -179,6 +179,31 @@ def main():
         except UnicodeDecodeError as exc:
             raise SystemExit(f'invalid UTF-8 in {key}: {exc}') from exc
     expected = dict(reference, **expected_mtu)
+    if args.version == '0.4.1':
+        # Re-render the immutable reference with precisely three additive
+        # maintenance entries. Existing inputs and raw bytes remain the oracle.
+        r08_keys = {k for k in reference if k.split('/')[2] in ('management', 'incomplete')}
+        patches = (
+            ('mi 4 "Межсерверный транспорт"; mi 0 "Выход"; mpick c',
+             'mi 4 "Межсерверный транспорт"; mi 5 "Обслуживание и удаление"; mi 0 "Выход"; mpick c'),
+            ('mi 25 "Семейство IP входа"; mi 0 "Выход"',
+             'mi 25 "Семейство IP входа"; mi 26 "Обслуживание и удаление"; mi 0 "Выход"'),
+            ('mi 18 "Сеть и производительность"; mi 0 "Выход"',
+             'mi 18 "Сеть и производительность"; mi 19 "Обслуживание и удаление"; mi 0 "Выход"'),
+        )
+        patched = baseline_bytes
+        for before, after in patches:
+            if patched.count(before.encode()) != 1:
+                raise SystemExit('R08 expected unique reference menu anchor: ' + before)
+            patched = patched.replace(before.encode(), after.encode(), 1)
+        with tempfile.TemporaryDirectory() as work:
+            updated = Path(work) / 'reference-r08-only.sh'
+            updated.write_bytes(patched)
+            expected_r08 = snapshot(updated, '0.3.6', only=r08_keys)
+        if expected_r08.keys() != r08_keys or any(reference[k] == expected_r08[k] for k in r08_keys):
+            raise SystemExit('R08 expected changes absent from reference captures')
+        expected.update(expected_r08)
+        allowed |= r08_keys
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
         for name, data in [('reference', reference), ('candidate', candidate), ('hashes', hashes), ('approved-mtu', expected_mtu)]:
@@ -187,7 +212,7 @@ def main():
     changed = {k for k in reference if reference[k] != candidate[k]}
     if differences or changed != allowed:
         raise SystemExit(f'menu transition regression: {differences}; unexpected delta: {sorted(changed ^ allowed)}')
-    print(f'PASS {len(reference)} complete fixture menu transition transcripts: 58 unchanged, 8 exact approved F-D02, all UTF-8')
+    print(f'PASS {len(reference)} complete fixture menu transition transcripts: {len(reference) - len(allowed)} unchanged, {len(allowed)} exact approved deltas, all UTF-8')
 
 
 if __name__ == '__main__':
