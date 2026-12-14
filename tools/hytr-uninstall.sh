@@ -20,7 +20,8 @@ protected_file() {
 }
 archive_owned() {
   local p=$1
-  protected_file "$p/files.tar.gz" &&
+  [[ -d $p && ! -L $p && $(stat -c %u -- "$p") == 0 ]] &&
+    ! mountpoint -q -- "$p" && protected_file "$p/files.tar.gz" &&
     tar -tzf "$p/files.tar.gz" >/dev/null &&
     tar -xOzf "$p/files.tar.gz" etc/tt/tt.conf 2>/dev/null | grep -Fx 'EDITION="hytr"' >/dev/null
 }
@@ -35,29 +36,20 @@ prune_backups() (
     name=${p##*/}
     [[ $name =~ ^hytr-(uninstall|cleanup)-([0-9]{8}-[0-9]{6})-[A-Za-z0-9]{6}$ ]] || continue
     stamp=${BASH_REMATCH[2]}
-    if [[ -L $p || ! -d $p || $(stat -c %u -- "$p") != 0 || ! -f $p/files.tar.gz || -L $p/files.tar.gz ]] || mountpoint -q -- "$p"; then
-      echo "Пропущено (не подтверждён архив HYTR): $p"
-      continue
-    fi
     if ! archive_owned "$p"; then echo "Пропущено (архив HYTR не подтверждён): $p"; continue; fi
     candidates+=("$stamp $p")
   done < <(find /root -mindepth 1 -maxdepth 1 -type d -name 'hytr-*' -print0)
   if (( ${#candidates[@]} < 2 )); then echo "Старых подтверждённых резервных копий нет."; return 0; fi
   mapfile -t ordered < <(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort -r)
   latest=${ordered[0]#* }
-  if ! archive_owned "$latest"; then
-    echo "Последний архив не прошёл проверку. Ничего не удалено." >&2; return 1
-  fi
   echo "Сохраняется: $latest"
   echo "К удалению (только резервные копии HYTR):"
   for item in "${ordered[@]:1}"; do printf '  %s\n' "${item#* }"; done
   IFS= read -r -p "Для удаления старых копий введите PRUNE: " confirm || return 0
   [[ $confirm == PRUNE ]] || { echo "Отменено."; return 0; }
-  [[ -d $latest && ! -L $latest && $(stat -c %u -- "$latest") == 0 ]] && archive_owned "$latest" || return 1
+  archive_owned "$latest" || return 1
   for item in "${ordered[@]:1}"; do
     p=${item#* }
-    [[ -d $p && ! -L $p && $(stat -c %u -- "$p") == 0 && -f $p/files.tar.gz && ! -L $p/files.tar.gz ]] || return 1
-    if mountpoint -q -- "$p"; then echo "Пропущена точка монтирования: $p"; continue; fi
     archive_owned "$p" || { echo "Архив изменился: $p" >&2; return 1; }
     rm -rf --one-file-system -- "$p" || return 1
     [[ ! -e $p ]] || { echo "Не удалось полностью удалить: $p" >&2; return 1; }
@@ -180,12 +172,6 @@ preview() {
     if protected_file "$ledger"; then printf '  %s\n' "$ledger"; sed 's/^/    /' "$ledger"; fi
   done
   echo "Общие sysctl, DNS, OpenSSH, маршруты и сертификаты без доказанного владельца сохраняются."
-  if [[ $role == gateway ]]; then
-    echo "Приложение: sing-box, TrustTunnelClient, таймеры шлюза"
-  else
-    echo "Приложение: TrustTunnel, таймер сертификатов, nginx (если настроен HYTR)"
-  fi
-  if (( link_owned )); then echo "Транспорт: hytr-transport, wg-hytr, hytr-link-guard"; fi
   echo "Архив: /root/hytr-uninstall-*. Сохраняются Teleport, общие пакеты, TCP/80 и TCP/443."
   echo "Проверка завершена. Изменений нет."
 }
@@ -253,6 +239,7 @@ fi
 # Reuse the canonical renderers; the downloaded installer can inspect a
 # historical installation even when its installed command is missing.
 helper=${HYTR_UNINSTALL_PARENT:-/usr/local/sbin/hytr}
+protected_file "$helper" || helper=/usr/local/sbin/hytr
 site_safe=1
 if [[ $role == server && -f /etc/nginx/nginx.conf ]] && grep -q '^# Создано tt\.' /etc/nginx/nginx.conf; then
   if protected_file "$helper" && bash "$helper" _uninstall-nginx-owned &&

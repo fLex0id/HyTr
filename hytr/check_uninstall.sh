@@ -11,6 +11,8 @@ printf "[Unit]\nDescription=Independent management fixture\n[Service]\nExecStart
 systemctl daemon-reload
 systemctl start teleport-hytr-ci.service
 expected=$(sha256sum "$fixture")
+if [[ -n ${HYTR_TP_CHECK:-} ]]; then "$HYTR_TP_CHECK"; fi
+conf_before=$(sha256sum /etc/tt/tt.conf)
 bash tools/hytr-uninstall.sh --check
 bash dist/hytr.sh uninstall --check
 /usr/local/sbin/hytr uninstall --check
@@ -23,6 +25,13 @@ printf '2\nNO\n1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > 
 grep -F 'Отменено.' /tmp/hytr-uninstall-cancel-ci.log
 grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-cancel-ci.log || { cat /tmp/hytr-uninstall-cancel-ci.log; exit 1; }
 test -f /etc/tt/tt.conf
+[[ $(sha256sum /etc/tt/tt.conf) == "$conf_before" ]]
+# A locked installation must refuse removal without creating a backup.
+(
+  flock -n 9
+  if bash dist/hytr.sh uninstall --yes; then exit 1; fi
+) 9>/run/hytr.lock
+[[ $(sha256sum /etc/tt/tt.conf) == "$conf_before" ]]
 if grep -Fxq 'ROLE="server"' /etc/tt/tt.conf; then
   expected_nginx=$(sha256sum /etc/tt/nginx.conf.orig | cut -d" " -f1)
 else expected_nginx=; fi
@@ -30,6 +39,9 @@ else expected_nginx=; fi
 # ensures management traffic is unaffected by the test.
 ip link add hytr-ping-ci type dummy
 ip link set hytr-ping-ci up
+ip route add 198.18.99.0/24 dev hytr-ping-ci
+ip rule add pref 21999 to 198.18.99.0/24 lookup main
+nft add table inet independent_hytr_ci
 /usr/local/sbin/hytr ping off hytr-ping-ci
 systemctl is-enabled --quiet hytr-ping-guard.service
 nft list table inet hytr_ping | grep -F 'icmp type echo-request'
@@ -43,7 +55,7 @@ if [[ -n $expected_nginx ]]; then
 else
   # Actual removal, immediately followed by backup maintenance in the
   # same terminal. A clean runner normally has only the new archive.
-  printf '2\nHYTR\n3\nNO\n0\n' | script -qec '/usr/local/sbin/hytr uninstall' /dev/null > /tmp/hytr-uninstall-return-ci.log
+  printf '26\n2\nHYTR\n3\nNO\n0\n' | script -qec '/usr/local/sbin/hytr menu' /dev/null > /tmp/hytr-uninstall-return-ci.log
   grep -F 'Удаление HYTR завершено.' /tmp/hytr-uninstall-return-ci.log || { cat /tmp/hytr-uninstall-return-ci.log; exit 1; }
   grep -Eq 'Старых подтверждённых резервных копий нет|Сохраняется:' /tmp/hytr-uninstall-return-ci.log
   [[ $(grep -Fc '=== HYTR — обслуживание и удаление ===' /tmp/hytr-uninstall-return-ci.log) -ge 2 ]]
@@ -51,8 +63,14 @@ else
 fi
 ! nft list table inet hytr_ping >/dev/null 2>&1
 [[ ! -e /etc/systemd/system/hytr-ping-guard.service ]]
+ip -4 route show 198.18.99.0/24 | grep -F 'dev hytr-ping-ci'
+ip -4 rule show | grep -F '21999:'
+nft list table inet independent_hytr_ci >/dev/null
+nft delete table inet independent_hytr_ci
+ip rule del pref 21999
 ip link delete hytr-ping-ci
 [[ ! -e /etc/tt && ! -e /usr/local/sbin/hytr ]]
+if [[ -n ${HYTR_TP_CHECK:-} ]]; then "$HYTR_TP_CHECK"; fi
 systemctl is-active --quiet teleport-hytr-ci.service
 [[ $(sha256sum "$fixture") == "$expected" ]]
 if [[ -n $expected_nginx ]]; then
