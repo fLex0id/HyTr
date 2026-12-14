@@ -2,9 +2,12 @@
 hy_installed() {
   # Completion is a filesystem check, never a service-liveness check.
   case $(role) in server) [[ -s $TT_DIR/vpn.toml && -s $TT_DIR/hosts.toml && -x $TT_DIR/trusttunnel_endpoint && -s /etc/systemd/system/trusttunnel.service ]] ;;
-    gateway) [[ -s $HY_CONFIG && -s $ETC/hy-users.json && -s $ETC/endpoint.json && -s $ETC/endpoint.ip &&
-                 -x $SB_BIN && -x $TTC_DIR/trusttunnel_client && -s /etc/systemd/system/sing-box.service &&
-                 -s /etc/systemd/system/trusttunnel-client.service ]] ;;
+    gateway)
+      local client_bin
+      client_bin=$(hytr_client_path) || return 1
+      [[ -s $HY_CONFIG && -s $ETC/hy-users.json && -s $ETC/endpoint.json && -s $ETC/endpoint.ip &&
+         -x $SB_BIN && -x $client_bin && -s /etc/systemd/system/sing-box.service &&
+         -s /etc/systemd/system/trusttunnel-client.service ]] ;;
     *) return 1 ;;
   esac
 }
