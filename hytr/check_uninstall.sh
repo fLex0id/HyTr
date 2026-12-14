@@ -12,6 +12,8 @@ systemctl daemon-reload
 systemctl start teleport-hytr-ci.service
 expected=$(sha256sum "$fixture")
 bash tools/hytr-uninstall.sh --check
+bash dist/hytr.sh uninstall --check
+/usr/local/sbin/hytr uninstall --check
 test -f /etc/tt/tt.conf
 printf '1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-menu-ci.log
 grep -F 'Проверка и план' /tmp/hytr-uninstall-menu-ci.log
@@ -37,11 +39,11 @@ nft list table inet hytr_ping | grep -F 'icmpv6 type echo-request'
 /usr/local/sbin/hytr ping off hytr-ping-ci
 if [[ -n $expected_nginx ]]; then
   # Preserve real noninteractive removal coverage on the server.
-  bash tools/hytr-uninstall.sh --yes
+  bash dist/hytr.sh uninstall --yes
 else
   # Actual removal, immediately followed by backup maintenance in the
   # same terminal. A clean runner normally has only the new archive.
-  printf '2\nHYTR\n3\nNO\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-return-ci.log
+  printf '2\nHYTR\n3\nNO\n0\n' | script -qec '/usr/local/sbin/hytr uninstall' /dev/null > /tmp/hytr-uninstall-return-ci.log
   grep -F 'Удаление HYTR завершено.' /tmp/hytr-uninstall-return-ci.log
   grep -Eq 'Старых подтверждённых резервных копий нет|Сохраняется:' /tmp/hytr-uninstall-return-ci.log
   [[ $(grep -Fc '=== HYTR — обслуживание и удаление ===' /tmp/hytr-uninstall-return-ci.log) -ge 2 ]]

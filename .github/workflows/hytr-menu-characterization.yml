@@ -56,7 +56,8 @@ jobs:
         run: |
           set -euo pipefail
           isolated="$RUNNER_TEMP/canonical-only"
-          mkdir -p "$isolated/src"
+          mkdir -p "$isolated/src" "$isolated/tools"
+          cp tools/hytr-uninstall.sh "$isolated/tools/"
           cp -a hytr build config components.toml components.lock.json "$isolated/"
           cp -a src/hytr src/keys "$isolated/src/"
           test ! -e "$isolated/hyt"

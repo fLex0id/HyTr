@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from compare_cli import BASE, ENV, capture, terminal
+from compare_cli import BASE, ENV, capture, terminal, expected_r08_cli
 
 HERE = Path(__file__).resolve().parent
 MODES = ("direct-tt", "direct-hy2", "reverse-hy2")
@@ -123,9 +123,24 @@ if __name__ == "__main__":
         candidate = encoded(snapshot(args.candidate.resolve(), Path(b), args.version))
     if args.save_reference:
         args.save_reference.write_text(reference)
+    expected_candidate = reference
+    if args.version == "0.4.1":
+        expected_data = json.loads(reference)
+        expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
+        for key, value in list(expected_data.items()):
+            if "/hy_menu/" not in key:
+                continue
+            role, _, _, phase = key.split("/")
+            number = 5 if phase == "incomplete" else (26 if role == "gateway" else 19)
+            anchor = "     0  Выход"
+            if value.count(anchor) != 1:
+                raise ValueError("R08 menu anchor mismatch: " + key)
+            line = f"    {number:2d}  {'Обслуживание и удаление':30}\r\n"
+            expected_data[key] = value.replace(anchor, line + anchor, 1)
+        expected_candidate = encoded(expected_data)
     for label, expected, actual in (
         ("frozen reference", (HERE/"0.3.6"/"contracts.json").read_text(), reference),
-        ("candidate", reference, candidate),
+        ("candidate", expected_candidate, candidate),
     ):
         if expected != actual:
             print("".join(difflib.unified_diff(expected.splitlines(True), actual.splitlines(True),

@@ -80,6 +80,22 @@ def capture(script):
     return result
 
 
+def expected_r08_cli(cli, version):
+    """Only the exact approved help addition; never modify the frozen reference."""
+    if version != "0.4.1":
+        return cli
+    result = dict(cli)
+    anchor = "  cert [status|select|renew]   источник TLS-сертификатов и продление\n"
+    addition = "  uninstall [--check|--yes|--help]   обслуживание и удаление HYTR\n"
+    for key in ("help", "--help", "-h"):
+        value = list(cli[key])
+        if value[1].count(anchor) != 1:
+            raise ValueError("R08 help anchor mismatch")
+        value[1] = value[1].replace(anchor, addition + anchor, 1)
+        result[key] = value
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
@@ -107,7 +123,8 @@ if __name__ == "__main__":
             if value.count(token) != 1:
                 raise SystemExit(f"Unexpected candidate version in {key}")
             actual[key] = value.replace(token, "HYTR 0.3.6", 1)
-    differences = [key for key in original if original[key] != actual[key]]
+    expected = expected_r08_cli(original, args.version)
+    differences = [key for key in expected if expected[key] != actual[key]]
     if differences:
         raise SystemExit(f"CLI differences: {differences}")
-    print(f"PASS {len(original)} CLI and PTY comparisons (only approved version token normalized)")
+    print(f"PASS {len(original)} CLI and PTY comparisons (only approved version and exact R08 help delta)")

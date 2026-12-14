@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml', 'components.toml', 'components.lock.json', 'build/**', 'config/**']
   workflow_dispatch:
 permissions:
@@ -24,6 +24,9 @@ jobs:
           python3 -m unittest discover -s tests -p test_component_registry.py -v
           python3 hytr/build.py
           bash -n dist/hytr.sh
+          bash -n tools/hytr-uninstall.sh
+          bash dist/hytr.sh uninstall --help
+          python3 -m unittest discover -s tests -p test_decoy.py -v
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
           python3 -m unittest discover -s hytr -p 'test_link.py' -v
           python3 -m unittest discover -s tests -p test_component_runtime.py -v
