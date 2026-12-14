@@ -483,7 +483,10 @@ hytr_link_prepare() {
 }
 main() {
   local c cmd=${1:-}
-  case $cmd in version|--version|help|--help|-h) hytr_manage "$@"; return;; esac
+  case $cmd in
+    uninstall) shift; bash -c "$(hytr_uninstall_source)" hytr-uninstall "$@"; return ;;
+    version|--version|help|--help|-h) hytr_manage "$@"; return ;;
+  esac
   conf_load
   if [[ $(cf EDITION) == hytr ]]; then
     if [[ $cmd == egress-load ]]; then

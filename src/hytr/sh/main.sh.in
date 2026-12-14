@@ -533,6 +533,7 @@ hytr $SELF_VERSION · Hysteria2 + TrustTunnel
   install [server|gateway]   установка на свободном VPS
   hytr без параметров — меню (при установленной роли); без терминала — справка.
   menu | status | apply | update | components | version | logs | speedtest | doctor
+  uninstall [--check|--yes|--help]   обслуживание и удаление HYTR
   cert [status|select|renew]   источник TLS-сертификатов и продление
   dns [remote|direct]          настройки DNS
   server: add NAME | del NAME | users | key NAME | link NAME

@@ -94,6 +94,7 @@ def main():
         link, "\n", heredoc("hytr_link_python", code, "HYTR_LINK_PY_EOF"),
         "\n", read("hytr/component_inspect.sh"), "\n",
         heredoc("hytr_component_python", component_code, "HYTR_COMPONENT_PY_EOF"),
+        heredoc("hytr_uninstall_source", read("tools/hytr-uninstall.sh"), "HYTR_UNINSTALL_EOF"),
         'main "$@"\n',
     ))
     if re.search(r"@[A-Z][A-Z0-9_]+@", s):
