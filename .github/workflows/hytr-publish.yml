@@ -37,6 +37,11 @@ jobs:
           cd candidate
           sha256sum -c hytr.sh.sha256
           sha256sum -c hytr-uninstall.sh.sha256
+          if [[ "$version" == 0.4.0 ]]; then
+            echo "5f3a167289bd4917d055bb398901ad1f10cbb564cc7264cd57419d240d55248e  hytr.sh" | sha256sum -c
+            echo "13860f1a902281c883b65d712fa2cfb1026bd7c175897c8c316488da83a391c5  hytr-uninstall.sh" | sha256sum -c
+            echo "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json" | sha256sum -c
+          fi
           bash -n hytr.sh
           bash -n hytr-uninstall.sh
           test "$(sed -n "s/^SELF_VERSION=//p" hytr.sh)" = "$version"
@@ -109,6 +114,9 @@ jobs:
             echo "Release already exists; refusing to overwrite." >&2; exit 1
           fi
           printf "HYTR %s. All required CI jobs passed (run %s). Installer and uninstaller packaged from the exact tested source commit %s. Real deployment performance must be measured independently.\n" "$version" "$RUN_ID" "$SOURCE_SHA" > release-notes.md
+          if [[ "$version" == 0.4.0 ]]; then
+            printf '\nModular canonical source; approved registry, transactional component lifecycle and migration. Independent F acceptance (Direct TT, Reverse/Direct Link); two local menu fixes included. Owner verified Reverse Link on live VPS. Other deferred public scenarios are not claimed tested. See docs/VALIDATION.md and docs/ROADMAP.md.\n' >> release-notes.md
+          fi
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt candidate/hysteria/hysteria-checksums.txt
           # Verify stored draft bytes against the exact green candidate before exposing it.
@@ -126,3 +134,63 @@ jobs:
           done
           (cd public-verify; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256)
           test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+
+  archive-obsolete-releases:
+    needs: publish
+    if: needs.publish.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Archive explicit obsolete installer releases before cleanup
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          [[ $(cat hytr/VERSION) == 0.4.0 ]] || exit 0
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.4.0
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
+          mkdir -p legacy-release-archive
+          : > legacy-release-archive/tags.txt
+          # Never remove the historical releases used for CI, migration or component identity.
+          # Keep tags and all Git history; archive actual assets before removing release records.
+          for tag in v0.2.3 v0.2.4 v0.2.5 v0.2.7 v0.3.2-rc.1; do
+            if git grep -n -F -e "releases/download/$tag/" -e "releases/tag/$tag" -- '*.py' '*.sh' '*.in' '*.yml' '*.yaml' '*.toml' '*.json' '*.txt' '*.lock'; then
+              echo "Retain $tag: referenced by tracked code or data."
+              continue
+            fi
+            gh release view "$tag" >/dev/null 2>&1 || continue
+            dest="legacy-release-archive/$tag"
+            mkdir -p "$dest"
+            gh release view "$tag" --json name,tagName,body,isDraft,isPrerelease,publishedAt,assets,url > "$dest/release.json"
+            gh release download "$tag" --dir "$dest"
+            (cd "$dest"; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256; sha256sum -- * > archive.sha256)
+            echo "$tag" >> legacy-release-archive/tags.txt
+          done
+          if [[ -s legacy-release-archive/tags.txt ]]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: steps.archive.outputs.ready == 'true'
+        with:
+          name: obsolete-hytr-release-archive-0.4.0
+          path: legacy-release-archive/
+          retention-days: 90
+          if-no-files-found: error
+      - name: Remove only archived obsolete release records (retain Git tags)
+        if: steps.archive.outputs.ready == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.4.0
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
+          while IFS= read -r tag; do
+            case "$tag" in v0.2.3|v0.2.4|v0.2.5|v0.2.7|v0.3.2-rc.1) ;; *) exit 1 ;; esac
+            gh release delete "$tag" --yes
+          done < legacy-release-archive/tags.txt

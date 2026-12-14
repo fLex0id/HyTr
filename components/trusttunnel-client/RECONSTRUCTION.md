@@ -57,7 +57,7 @@ verification.
 D3 closed on exact CI 49124349663; owner accepted the new comparison method
 on 2026-12-13. Prior archives 16561518718 and 16561144749 show actual
 Conan build-vs-restored layout differences (UUID vs reference-hash path),
-including DT_RUNPATH and DWARF; see modernization branch B2-ELF-ANALYSIS.md.
+including DT_RUNPATH and DWARF; see [B2-ELF-ANALYSIS.md](https://github.com/fLex0id/HyTr/blob/d907ebe7cd160e8c513544f34f05ecea2c9f8a05/docs/validation/0.4.0/B2-ELF-ANALYSIS.md).
 
 Acquisition is not one of the two comparison builds. It verifies the
 original graph, exact source and toolchain, builds dependencies and captures
