@@ -103,10 +103,7 @@ if [[ -e $journal || -L $journal ]]; then
   [[ -d $journal && ! -L $journal && $(stat -c '%u:%a' "$journal") == 0:700 ]] &&
     protected_file "$journal/index.json" &&
     [[ $(stat -c %a "$journal/index.json") == 600 ]] &&
-    python3 -I - "$journal/index.json" <<'PY_PENDING' || {
-      echo "Транзакция компонентов не разрешена или журнал не подтверждён. Удаление запрещено." >&2
-      exit 1
-    }
+    python3 -I - "$journal/index.json" <<'PY_PENDING' || { echo "Транзакция компонентов не разрешена или журнал не подтверждён. Удаление запрещено." >&2; exit 1; }
 import json, re, sys
 with open(sys.argv[1], encoding="utf-8") as stream:
     data = json.load(stream)
