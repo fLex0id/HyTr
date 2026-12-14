@@ -25,8 +25,13 @@ printf '#!/usr/bin/env bash\nexec env SSL_CERT_FILE=%q TELEPORT_HOME=%q %q --pro
 chmod 700 "$tmp/tp-check"
 "$tmp/tp-check"
 export HYTR_TP_CHECK="$tmp/tp-check"
+export HYTR_TP_FIXTURE="$tmp"
 cd "$HYTR_CI_ROOT"
 BASELINE_SCRIPT="$HYTR_CI_BASELINE" bash tests/check_hytr_install.sh "$HYTR_CI_BINS"
+HYTR_TEST_SERVER_PORT=8443 bash tests/check_hytr_server.sh
+# Reuse the same actual server installer and removal assertions on the same
+# host. The subsequent existing D3 Direct gateway bootstrap covers VPS-1.
+echo 'Verify VPS-2 reinstallation after successful removal'
 HYTR_TEST_SERVER_PORT=8443 bash tests/check_hytr_server.sh
 "$tmp/tp-check"
 kill -0 "$tp_pid" "$tr_pid"
@@ -34,4 +39,4 @@ kill -0 "$tp_pid" "$tr_pid"
 echo 'PASS: new authenticated Teleport SSH connections before and after HYTR removal on both roles'
 )
 HYTR_REAL_REMOVAL
-HYTR_CI_ROOT="$root" HYTR_CI_BASELINE="$2" HYTR_CI_BINS="$3" bash "$live"
+HYTR_TP_REGISTER="$tp/gateway/register.py" HYTR_CI_ROOT="$root" HYTR_CI_BASELINE="$2" HYTR_CI_BINS="$3" bash "$live"

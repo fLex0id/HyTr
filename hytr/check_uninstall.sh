@@ -6,12 +6,63 @@ set -euo pipefail
 grep -Fxq 'EDITION="hytr"' /etc/tt/tt.conf
 fixture=/etc/systemd/system/teleport-hytr-ci.service
 [[ ! -e $fixture ]]
-trap 'systemctl stop teleport-hytr-ci.service 2>/dev/null || true; rm -f "$fixture"; systemctl daemon-reload' EXIT
+cert_fixture=0
+cleanup_removal_fixture() {
+  systemctl stop teleport-hytr-ci.service 2>/dev/null || true
+  rm -f "$fixture"
+  systemctl daemon-reload
+  if (( cert_fixture )); then
+    rm -rf /etc/traefik /var/lib/tp-gateway
+    rm -f /usr/local/sbin/tp-gateway-cert
+  fi
+}
+trap cleanup_removal_fixture EXIT
 printf "[Unit]\nDescription=Independent management fixture\n[Service]\nExecStart=/bin/sleep infinity\n" >"$fixture"
 systemctl daemon-reload
 systemctl start teleport-hytr-ci.service
 expected=$(sha256sum "$fixture")
-if [[ -n ${HYTR_TP_CHECK:-} ]]; then "$HYTR_TP_CHECK"; fi
+if [[ -n ${HYTR_TP_CHECK:-} ]]; then
+  "$HYTR_TP_CHECK"
+  # Exercise the actual pinned TP unregister API. No public ACME is needed:
+  # registrations use TP's canonical payload and the existing test-only PEM.
+  for path in /etc/traefik /var/lib/tp-gateway /usr/local/sbin/tp-gateway-cert; do
+    [[ ! -e $path && ! -L $path ]] || { echo "Refusing to overwrite TP test fixture: $path"; exit 1; }
+  done
+  cert_fixture=1
+  install -d -m 700 /etc/traefik/{dynamic,consumers.d,hooks.d,certificates} /var/lib/tp-gateway
+  install -m 755 "$HYTR_TP_REGISTER" /usr/local/sbin/tp-gateway-cert
+  if grep -Fxq 'ROLE="gateway"' /etc/tt/tt.conf; then
+    consumer=hytr-ingress; service=sing-box.service; timer=hytr-cert.service; domain=hy-ci.test
+  else
+    consumer=hytr-server; service=trusttunnel.service; timer=tt-cert.service; domain=hy-server.test
+  fi
+  python3 -I - "$HYTR_TP_REGISTER" "$HYTR_TP_FIXTURE" "$consumer" "$domain" "$service" "$timer" <<'PY_REG'
+import json, os, runpy, shutil, sys
+from pathlib import Path
+register, fixture, name, domain, service, timer = sys.argv[1:]
+payload = runpy.run_path(register)["payload"]
+root, src = Path("/etc/traefik"), Path(fixture)
+os.umask(0o077)
+(Path("/var/lib/tp-gateway") / "managed").write_text("tp-ci.test - a@example.com\n")
+for item, host in ((name, domain), ("independent-ci", "independent-ci.test")):
+    cfg, route = payload(item, [host])
+    (root / "consumers.d" / (item + ".json")).write_text(json.dumps(cfg))
+    (root / "dynamic" / ("cert-" + item + ".yml")).write_text(json.dumps(route))
+    hook = root / "hooks.d" / item
+    hook.write_text(f"#!/bin/sh\nif systemctl is-active --quiet {service}; then\n  systemctl start --no-block {timer}\nfi\n" if item == name else "#!/bin/sh\nexit 0\n")
+    hook.chmod(0o700)
+    dest = root / "certificates" / item / "current"
+    dest.mkdir(parents=True)
+    shutil.copyfile(src / "cert.pem", dest / "fullchain.pem")
+    shutil.copyfile(src / "key.pem", dest / "privkey.pem")
+shutil.copyfile(src / "dynamic/teleport.yml", root / "dynamic/teleport.yml")
+shutil.copyfile(src / "consumers.d/teleport.json", root / "consumers.d/teleport.json")
+PY_REG
+  independent_manifest="$HYTR_TP_FIXTURE/independent-removal.sha256"
+  sha256sum /var/lib/tp-gateway/managed /etc/traefik/dynamic/{teleport,cert-independent-ci}.yml \
+    /etc/traefik/consumers.d/{teleport,independent-ci}.json /etc/traefik/hooks.d/independent-ci \
+    /etc/traefik/certificates/independent-ci/current/{fullchain,privkey}.pem >"$independent_manifest"
+fi
 conf_before=$(sha256sum /etc/tt/tt.conf)
 bash tools/hytr-uninstall.sh --check
 bash dist/hytr.sh uninstall --check
@@ -70,7 +121,15 @@ nft delete table inet independent_hytr_ci
 ip rule del pref 21999
 ip link delete hytr-ping-ci
 [[ ! -e /etc/tt && ! -e /usr/local/sbin/hytr ]]
-if [[ -n ${HYTR_TP_CHECK:-} ]]; then "$HYTR_TP_CHECK"; fi
+if (( cert_fixture )); then
+  for path in "/etc/traefik/consumers.d/$consumer.json" "/etc/traefik/dynamic/cert-$consumer.yml" \
+      "/etc/traefik/hooks.d/$consumer" "/etc/traefik/certificates/$consumer"; do
+    [[ ! -e $path && ! -L $path ]] || { echo "HYTR certificate resource remains: $path"; exit 1; }
+  done
+  sha256sum -c "$independent_manifest"
+  echo "PASS: actual TP unregister removed $consumer; unrelated consumer, hook, certificate and TP route preserved"
+  "$HYTR_TP_CHECK"
+fi
 systemctl is-active --quiet teleport-hytr-ci.service
 [[ $(sha256sum "$fixture") == "$expected" ]]
 if [[ -n $expected_nginx ]]; then
