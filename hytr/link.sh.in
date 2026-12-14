@@ -353,7 +353,11 @@ hytr_transport_menu() {
       6) "$BIN" transport logs;;
       7) "$BIN" transport components;;
       8) "$BIN" transport public;;
-      9) local mtu=; ask mtu "MTU (1000–1280; одинаково на обоих VPS)" 1120 "^[0-9]{4}$" "Допустимый диапазон 1000–1280"; "$BIN" transport mtu "$mtu";;
+      9)
+        local mtu=
+        note "Укажите одинаковый MTU на обоих VPS."
+        ask mtu "MTU (1000–1280)" 1120 "^[0-9]{4}$" "Допустимый диапазон 1000–1280"
+        "$BIN" transport mtu "$mtu";;
       *) warn "Неизвестный пункт";;
     esac
     pause
