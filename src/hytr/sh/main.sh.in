@@ -411,7 +411,10 @@ gw_install() {
   getent group ttclient >/dev/null || groupadd -r ttclient || die "groupadd ttclient"
   id ttclient >/dev/null 2>&1 || useradd -r -g ttclient -d /nonexistent -s /sbin/nologin -M ttclient || die "useradd ttclient"
   [[ $(id -gn sing-box) == sing-box && $(id -gn ttclient) == ttclient ]] || die "Неверные группы сервисных пользователей"
-  run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Компоненты шлюза не установлены"
+  # Link preparation owns the complete compatible component set.
+  if ! hytr_is_link; then
+    run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Компоненты шлюза не установлены"
+  fi
   ok "sing-box: $SB_PINNED"
   if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR @HYTR_CLIENT_VERSION@"; else ok "TrustTunnelClient: штатный компонент"; fi
   # Повторный install сохраняет ранее выбранные настройки.
@@ -643,8 +646,12 @@ hytr_manage() {
   conf_load
   if hytr_is_link && [[ $cmd == install ]]; then
     section "Проверка межсерверного транспорта"
-    if [[ ${HYTR_LINK_PREPARED:-0} != 1 ]] || ! hytr_link_check; then
-      hytr_link_pkgs && hytr_components_bootstrap && hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"
+    if ! hytr_link_check; then
+      hytr_link_pkgs || die "Не удалось подготовить зависимости транспорта"
+    fi
+    run "Проверка утверждённых компонентов Link" hytr_components_bootstrap || die "Компоненты Link не готовы"
+    if ! hytr_link_check; then
+      hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"
     fi
     ok "Межсерверные службы готовы"
   fi

@@ -647,6 +647,45 @@ def component_version_migration(manager, replacements):
         print("HYTR: regenerated authenticated historical VERSION: " + key)
 
 
+def component_reuse_link_bootstrap(lock, role, mode, arch, manager):
+    """Reuse only a complete authenticated generation under the existing lock.
+
+    An accepted transaction records executable digests derived from the
+    authenticated assets (not archive hashes), exact metadata and lock/scope.
+    Missing/partial evidence or changed files take the normal preparation
+    path. Never use a marker, version string or service liveness as proof.
+    """
+    if mode not in ("direct-hy2", "reverse-hy2"):
+        return False
+    index = manager._index()
+    if index["accepted"] is None:
+        return False
+    tx_require(index["pending"] is None, "pending component transaction")
+    _, record = manager._record(index["accepted"])
+    entries = {entry["key"]: entry["new"] for entry in record["entries"]}
+    required = set(manager.manifest) - {"hytr-client-unit"}
+    if not required <= entries.keys():
+        return False
+    for key in sorted(required):
+        path = manager.manifest[key][0]
+        manager._dir(path.parent)
+        actual = manager._metadata(path, missing=True)
+        if not manager._matches(actual, entries[key], timestamp=False):
+            return False
+    # Raw binary assets also have a directly comparable approved digest.
+    for name in selected_components(lock, role, mode, arch):
+        component, asset = resolve(lock, name, arch)
+        if component["format"] == "binary" and entries[name]["sha256"] != asset["sha256"]:
+            return False
+    states = manager.services.capture(manager.units)
+    manager._validate_units(states)
+    if isinstance(manager.services, SystemdComponentServices):
+        if manager.services.legacy_client_loaded() or not manager.services.verify_running():
+            return False
+    manager._check_health(states)
+    return True
+
+
 def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None, migrate=False,
                      bootstrap=False):
     # Reject invalid explicit selection before any pending recovery or network I/O.
@@ -655,6 +694,9 @@ def component_update(lock, role, mode, arch, name=None, *, services=None, health
     manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault,
                                 bootstrap=bootstrap)
     manager.recover()
+    if bootstrap and component_reuse_link_bootstrap(lock, role, mode, arch, manager):
+        print("HYTR: accepted Link components verified locally; no download")
+        return False
     if bootstrap:
         # Fixed destinations only; never chmod or adopt an unsafe ancestor.
         # Missing directories are permitted only for not-yet-created managed units.

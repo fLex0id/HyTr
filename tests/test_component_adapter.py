@@ -20,6 +20,32 @@ class AdapterTests(unittest.TestCase):
         exec(compile(payload(), __file__, "exec"), cls.m.__dict__)
         cls.lock = cls.m.approved_lock(base64.b64decode(cls.m.EMBEDDED_LOCK), cls.m.EMBEDDED_LOCK_SHA256)
 
+    def test_link_bootstrap_reuses_only_complete_accepted_generation(self):
+        from unittest.mock import Mock
+        m = self.m
+        role, mode, arch = "gateway", "reverse-hy2", "amd64"
+        manager = Mock()
+        manager.manifest, units = m.component_role_manifest(self.lock, role, mode, arch)
+        manager.units = tuple(units)
+        manager._index.return_value = {"accepted": "g-" + "0"*32, "pending": None}
+        entries = []
+        for name in m.selected_components(self.lock, role, mode, arch):
+            component, asset = m.resolve(self.lock, name, arch)
+            entries.append({"key": name, "new": {"sha256": asset["sha256"] if component["format"] == "binary" else "a"*64}})
+        manager._record.return_value = (None, {"entries": entries})
+        manager._matches.return_value = True
+        self.assertTrue(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
+        manager._check_health.assert_called_once()
+        manager._record.return_value = (None, {"entries": entries[:-1]})
+        self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
+        manager._record.return_value = (None, {"entries": entries})
+        manager._matches.return_value = False
+        self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
+        self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, "direct-tt", arch, manager))
+        manager._matches.return_value = True
+        manager._index.return_value = {"accepted": None, "pending": None}
+        self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
+
     def test_fixed_role_manifests(self):
         m = self.m
         for arch in ("amd64", "arm64"):

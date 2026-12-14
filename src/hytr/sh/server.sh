@@ -550,7 +550,9 @@ srv_install() {
   step "TrustTunnel"
   local ver=${TT_VERSION:-$TT_PINNED}
   [[ "v${ver#v}" == "$TT_PINNED" ]] || die "Версия TrustTunnel не утверждена реестром"
-  run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
+  if ! hytr_is_link; then
+    run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
+  fi
   conf_set TT_VERSION "$TT_PINNED" || die "Не удалось сохранить версию"
   ok "TrustTunnel: $TT_PINNED"
 
