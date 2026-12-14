@@ -119,12 +119,23 @@ srv_health() {
   c=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 8 --resolve "$d:$(srv_port):127.0.0.1" "https://$d:$(srv_port)/" 2>/dev/null || true)
   [[ $c == 200 ]] || { err "Сайт-заглушка не открывается (ответ: ${c:-нет})"; return 1; }
 }
-srv_decoy() { # пересоздать сайт, если сменились домен или тема
-  local want out
-  want="$(cf DECOY_DOMAIN "$(srv_domain)") $(cf THEME random)"
-  [[ -d $DECOY_ROOT && $(cat "$STATE/decoy.stamp" 2>/dev/null) == "$want" ]] && return 0
-  out=$(py decoy "$DECOY_ROOT" $want) || return 1
-  echo "$want" >"$STATE/decoy.stamp"
+srv_decoy() { # обновить только достоверно штатный сайт
+  local domain theme want out stamp old_domain='' old_theme='' old_version='' extra='' mode=${1:-safe}
+  domain=$(cf DECOY_DOMAIN "$(srv_domain)"); theme=$(cf THEME random)
+  want="$domain $theme v2"
+  stamp=$(cat "$STATE/decoy.stamp" 2>/dev/null || true)
+  [[ $mode == force || ! -d $DECOY_ROOT || $stamp != "$want" ]] || return 0
+  read -r old_domain old_theme old_version extra <<<"$stamp"
+  if [[ -z $old_domain || -z $old_theme || -n $extra ]]; then
+    old_domain=$domain; old_theme=$theme; old_version=v1
+  fi
+  out=$(py decoy "$DECOY_ROOT" "$domain" "$theme" "$old_domain" "$old_theme" "${old_version:-v1}" "$mode") || return 1
+  if [[ $out == PRESERVED ]]; then
+    warn "Содержимое сайта не совпадает со штатным шаблоном; сохранено без изменений. Обновление доступно в настройках."
+    return 0
+  fi
+  [[ ! -L $STATE/decoy.stamp ]] || return 1
+  printf '%s\n' "$want" >"$STATE/decoy.stamp" || return 1
   command -v restorecon >/dev/null 2>&1 && restorecon -R "$DECOY_ROOT" 2>/dev/null
   DECOY_INFO=$out
 }
@@ -333,8 +344,9 @@ s_theme() {
   local t
   section "Сайт-заглушка" "Его видит любой, кто откроет $(hytr_site_url "$(cf DECOY_DOMAIN "$(srv_domain)")" "$(srv_port)" "$(cf CERT_CLIENT)") в браузере." "Сейчас: $(theme_name "$(cf THEME)")"
   choose_theme t "$(cf THEME random)"
-  conf_set THEME "$t"
-  srv_decoy && ok "Сайт обновлён: $(theme_name "$t")"
+  yesno "Заменить текущий сайт выбранным штатным шаблоном? Пользовательские изменения будут удалены." n || return 0
+  conf_set THEME "$t" || return 1
+  srv_decoy force && ok "Сайт обновлён: $(theme_name "$t")"
 }
 s_authcode() {
   local v

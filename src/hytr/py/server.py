@@ -221,7 +221,7 @@ def key_encode(args):
 
 
 # ── сайт-заглушка ────────────────────────────────────────────────────────────
-THEMES = {
+LEGACY_DECOY_THEMES = {
     "studio": dict(
         tag="Small design & web studio",
         intro="We help small teams ship clear, fast and accessible websites. No buzzwords, just careful work.",
@@ -250,7 +250,7 @@ THEMES = {
                ("Repairs", "Chairs, drawers and veneer repairs. Send a photo for an estimate.")],
         about="%s started in a garage and moved to a proper workshop five years ago. Every piece is built to be repaired, not replaced."),
 }
-CSS = """*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222;background:#fafafa}
+LEGACY_DECOY_CSS = """*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#222;background:#fafafa}
 header,main,footer{max-width:760px;margin:0 auto;padding:1.2rem}header{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #e5e5e5}
 header a.brand{font-weight:700;font-size:1.2rem;color:#111;text-decoration:none}nav a{margin-left:1rem;color:#444;text-decoration:none}nav a:hover{text-decoration:underline}
 h1{font-size:2rem;line-height:1.2}.card{background:#fff;border:1px solid #e8e8e8;border-radius:8px;padding:1rem 1.2rem;margin:1rem 0}
@@ -258,16 +258,14 @@ h1{font-size:2rem;line-height:1.2}.card{background:#fff;border:1px solid #e8e8e8
 """
 
 
-def decoy(args):
-    """decoy КАТАЛОГ ДОМЕН ТЕМА — статический сайт; печатает «тема бренд»."""
-    root, domain, theme = args[0], args[1], (args[2] if len(args) > 2 else "random")
+def legacy_decoy_files(domain, theme, year):
+    """Exact 0.4.0 rendering for recognition only; never writes files."""
     parts = [p for p in domain.split(".") if p != "www"]
     brand = (parts[-2] if len(parts) >= 2 else parts[0]).replace("-", " ").title()
     rnd = random.Random(int(hashlib.sha256(domain.encode()).hexdigest(), 16))
-    if theme not in THEMES:
-        theme = rnd.choice(sorted(THEMES))
-    t = THEMES[theme]
-    year = time.gmtime().tm_year
+    if theme not in LEGACY_DECOY_THEMES:
+        theme = rnd.choice(sorted(LEGACY_DECOY_THEMES))
+    t = LEGACY_DECOY_THEMES[theme]
     mail = ".".join(parts[-2:])
 
     def page(title, body):
@@ -287,24 +285,244 @@ def decoy(args):
         n3.lower() + ".html": page(n3 + " — " + brand, '<h1>%s</h1><p>The best way to reach us is by email: <a href="mailto:hello@%s">hello@%s</a>. '
                                    "We usually reply within two working days.</p>" % (n3, html.escape(mail), html.escape(mail))),
         "404.html": page("Page not found — " + brand, '<h1>404</h1><p>The page you are looking for does not exist.</p><p><a href="/">Back to the home page</a></p>'),
-        "style.css": CSS,
+        "style.css": LEGACY_DECOY_CSS,
         "favicon.svg": '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="6" fill="#%06x"/>'
                        '<text x="16" y="22" font-size="18" text-anchor="middle" fill="#fff" font-family="sans-serif">%s</text></svg>\n'
                        % (rnd.randrange(0x224466, 0x995533), html.escape(brand[0])),
         "robots.txt": "User-agent: *\nAllow: /\n",
     }
-    new, old = root.rstrip("/") + ".new", root.rstrip("/") + ".old"
-    shutil.rmtree(new, ignore_errors=True)
-    os.makedirs(new)
-    for name, data in files.items():
-        write_file(os.path.join(new, name), data, 0o644)
-    os.chmod(new, 0o755)
-    shutil.rmtree(old, ignore_errors=True)
-    if os.path.exists(root):
-        os.rename(root, old)
-    os.rename(new, root)
-    shutil.rmtree(old, ignore_errors=True)
-    print("%s %s" % (theme, brand))
+    return files
+
+
+# The old renderer is retained solely for byte-for-byte ownership recognition.
+# New sites are deterministic, contain no invented references/contact details,
+# and share the same small static layout. No web service configuration changes.
+DECOY_TEMPLATE = "v2"
+DECOY_CONTENT = {
+    "studio": {
+        "tag": "Design for a clearer web",
+        "intro": "A small collection of design ideas, useful patterns and thoughtful digital interfaces.",
+        "nav": ("Work", "Services", "About", "Contact"),
+        "cards": (
+            ("Visual identity", "A coherent palette, typography and flexible marks for a consistent visual language."),
+            ("Editorial layouts", "Readable grids, careful spacing and a hierarchy that lets the content lead."),
+            ("Accessible websites", "Responsive pages with clear navigation, keyboard focus and semantic markup."),
+        ),
+        "secondary": (
+            ("Discovery", "Start with the audience and the problem. A short content inventory helps distinguish essential pages from decoration."),
+            ("Design systems", "Define reusable spacing, type and color tokens before composing individual pages. Consistency should reduce effort, not restrict expression."),
+            ("Development", "Prefer semantic HTML, small stylesheets and progressive enhancement. Test the result with narrow viewports and keyboard navigation."),
+        ),
+        "about": "This studio-style notebook brings together practical approaches to visual communication and digital design.",
+        "color": "#365e72",
+    },
+    "blog": {
+        "tag": "Notes from everyday experiments",
+        "intro": "Short essays on software, bicycles and the small rituals that make ordinary days interesting.",
+        "nav": ("Posts", "Archive", "About", "Contact"),
+        "cards": (
+            ("A backup worth keeping", "A reliable backup starts with a restore plan.",
+             "Choose one important directory, make an encrypted copy and restore it into a temporary location. Compare the files before relying on the schedule. Keep another copy away from the original machine.",
+             "A successful job notification is useful, but a tested restore is the result that matters. Write down the recovery steps while they are still fresh."),
+            ("A simpler ride", "A quiet ride is a good excuse to pay attention.",
+             "Check tire pressure, brakes and lights before leaving. Choose a familiar route and adjust the pace to the conditions rather than chasing a number on a display.",
+             "Afterward, note anything that felt uncomfortable or needed adjustment. Small maintenance habits make the next ride more pleasant."),
+            ("A better morning coffee", "Consistency matters more than complicated equipment.",
+             "Start with fresh water, a measured quantity of coffee and a repeatable grind. Change only one variable at a time so that the difference in taste is meaningful.",
+             "Clean the equipment after brewing and keep beans away from heat and moisture. A short routine can be as useful as an expensive upgrade."),
+        ),
+        "about": "An editorial notebook about everyday tools, learning and making room for curiosity.",
+        "color": "#52684e",
+    },
+    "workshop": {
+        "tag": "Wood, craft and patient details",
+        "intro": "A guide to furniture materials, traditional joinery and the care that keeps everyday objects useful.",
+        "nav": ("Projects", "Process", "About", "Contact"),
+        "cards": (
+            ("Oak tables", "Oak is durable and has a pronounced grain. An oil finish can highlight its natural texture."),
+            ("Walnut shelving", "Walnut brings warm tones to small interiors. A restrained profile lets the material speak."),
+            ("Furniture restoration", "Careful assessment helps retain sound original parts while repairing loose joints and worn surfaces."),
+        ),
+        "secondary": (
+            ("Preparing timber", "Let timber acclimatize to the intended room. Check grain direction and moisture before cutting; allow for seasonal movement in the design."),
+            ("Joinery and finish", "Dry-fit joints before glue-up. Sand along the grain and test a compatible finish on an offcut before applying it to the full piece."),
+            ("Everyday care", "Use a soft cloth, wipe spills promptly and protect wood from standing water and direct heat. Follow the finish manufacturer's maintenance guidance."),
+        ),
+        "about": "A small reference on thoughtful woodworking: useful objects, natural materials and repairable construction.",
+        "color": "#88572e",
+    },
+}
+DECOY_CSS = """*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:#f8f8f5;--paper:#fff;--ink:#252c30;--muted:#52606a;--line:#d9e0e0;--accent:#365e72}
+body.blog{--bg:#f3f5ef;--paper:#fcfdf9;--ink:#26342b;--muted:#53634f;--line:#d6dfd0;--accent:#405c3e}
+body.workshop{--bg:#f8f1e7;--paper:#fffaf2;--ink:#382c20;--muted:#705b49;--line:#e4d6c3;--accent:#87532c}
+@media(prefers-color-scheme:dark){
+:root{--bg:#182127;--paper:#222e36;--ink:#e7edf0;--muted:#b9c9d0;--line:#45545b;--accent:#a9d8e9}
+body.blog{--bg:#1e2921;--paper:#28362c;--ink:#e5eee1;--muted:#bbcbb7;--line:#435645;--accent:#b9d8a9}
+body.workshop{--bg:#2a221c;--paper:#392e25;--ink:#f4e7d8;--muted:#d1bda7;--line:#614e3e;--accent:#efc08b}}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.7 system-ui,sans-serif}
+header,main,footer{max-width:70rem;margin:auto;padding:1.3rem clamp(1rem,4vw,3rem)}
+header{display:flex;flex-wrap:wrap;gap:1rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}
+.brand{font-size:1.35rem;font-weight:750;color:var(--ink);text-decoration:none}
+nav{display:flex;flex-wrap:wrap;gap:.45rem 1rem}a{color:var(--accent);text-underline-offset:.2em}
+nav a{text-decoration:none;padding:.25rem 0}nav a[aria-current=page]{font-weight:700;border-bottom:2px solid currentColor}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.hero{padding:clamp(1.5rem,5vw,4rem) 0;max-width:48rem}
+h1,h2,h3{line-height:1.2;margin:0 0 .65em;overflow-wrap:anywhere}
+h1{font-size:clamp(2rem,5vw,3.8rem);letter-spacing:-.04em}
+.blog h1,.blog h2,.workshop h1,.workshop h2{font-family:Georgia,serif;letter-spacing:-.02em}
+.lead{font-size:1.15rem;color:var(--muted);max-width:42rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem}
+.card,article{background:var(--paper);border:1px solid var(--line);border-radius:.85rem;padding:clamp(1rem,3vw,2rem)}
+.card p:last-child,article p:last-child{margin-bottom:0}
+.blog .grid{grid-template-columns:1fr;max-width:45rem}
+.workshop .card{border-top:4px solid var(--accent)}
+article{max-width:46rem;margin:1.2rem auto;font-size:1.08rem}
+footer{border-top:1px solid var(--line);color:var(--muted);margin-top:3rem;font-size:.9rem}
+@media(max-width:35rem){header{align-items:flex-start;flex-direction:column}nav{gap:.4rem .8rem}}
+"""
+
+
+def decoy_files(domain, theme):
+    parts = [p for p in domain.split(".") if p != "www"]
+    brand = (parts[-2] if len(parts) >= 2 else parts[0]).replace("-", " ").title()
+    rnd = random.Random(int(hashlib.sha256(domain.encode()).hexdigest(), 16))
+    if theme not in DECOY_CONTENT:
+        theme = rnd.choice(sorted(DECOY_CONTENT))
+    t = DECOY_CONTENT[theme]
+    esc = html.escape
+
+    def page(title, body, active=""):
+        nav = []
+        for i, label in enumerate(t["nav"]):
+            url = "/" if i == 0 else "/" + label.lower() + ".html"
+            current = ' aria-current="page"' if label == active else ""
+            nav.append('<a href="%s"%s>%s</a>' % (url, current, esc(label)))
+        return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+                '<meta name="viewport" content="width=device-width,initial-scale=1">'
+                '<title>%s</title><meta name="description" content="%s">'
+                '<link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/style.css">'
+                '</head><body class="%s"><header><a class="brand" href="/">%s</a>'
+                '<nav aria-label="Main navigation">%s</nav></header><main>%s</main>'
+                '<footer>%s · A collection of notes and ideas.</footer></body></html>\n'
+                % (esc(title), esc(t["tag"]), theme, esc(brand), "".join(nav), body, esc(brand)))
+
+    def cards(items):
+        return '<div class="grid">' + "".join(
+            '<section class="card"><h2>%s</h2><p>%s</p></section>' % (esc(a), esc(b))
+            for a, b in items) + '</div>'
+
+    first, second, about, contact = t["nav"]
+    files = {}
+    if theme == "blog":
+        teasers, archive = [], []
+        for i, (title, lead, paragraph, ending) in enumerate(t["cards"], 1):
+            path = "post-%d.html" % i
+            teasers.append('<section class="card"><h2><a href="/%s">%s</a></h2><p>%s</p></section>'
+                           % (path, esc(title), esc(lead)))
+            archive.append('<li><a href="/%s">%s</a></li>' % (path, esc(title)))
+            files[path] = page(title + " — " + brand,
+                               '<article><h1>%s</h1><p class="lead">%s</p><p>%s</p><p>%s</p>'
+                               '<p><a href="/archive.html">All posts</a></p></article>'
+                               % tuple(map(esc, (title, lead, paragraph, ending))), first)
+        home = '<div class="grid">' + "".join(teasers) + '</div>'
+        secondary = '<ul>' + "".join(archive) + '</ul>'
+    else:
+        home = cards(t["cards"])
+        secondary = cards(t["secondary"])
+    files["index.html"] = page(brand, '<section class="hero"><h1>%s</h1><p class="lead">%s</p></section>%s'
+                               % (esc(t["tag"]), esc(t["intro"]), home), first)
+    files[second.lower() + ".html"] = page(second + " — " + brand,
+                                           '<h1>%s</h1>%s' % (esc(second), secondary), second)
+    files[about.lower() + ".html"] = page(about + " — " + brand,
+                                          '<h1>About</h1><p class="lead">%s</p>' % esc(t["about"]), about)
+    files[contact.lower() + ".html"] = page(contact + " — " + brand,
+                                            '<h1>Contact</h1><p>No public contact details are listed on this site.</p>', contact)
+    files["404.html"] = page("Page not found — " + brand,
+                             '<section class="hero"><h1>Page not found</h1><p>The requested page is unavailable.</p>'
+                             '<p><a href="/">Return to the home page</a></p></section>')
+    files["style.css"] = DECOY_CSS
+    files["favicon.svg"] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
+                            '<rect width="32" height="32" rx="8" fill="%s"/>'
+                            '<text x="16" y="23" text-anchor="middle" font-size="20" font-family="sans-serif" fill="#fff">%s</text></svg>\n'
+                            % (t["color"], esc(brand[0])))
+    files["robots.txt"] = "User-agent: *\nAllow: /\n"
+    return files, theme, brand
+
+
+def decoy_matches(root, files):
+    try:
+        if set(os.listdir(root)) != set(files):
+            return False
+        for name, value in files.items():
+            path = os.path.join(root, name)
+            expected = value.encode("utf-8")
+            if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) != len(expected):
+                return False
+            with open(path, "rb") as stream:
+                if stream.read(len(expected) + 1) != expected:
+                    return False
+        return True
+    except OSError:
+        return False
+
+
+def decoy_owned(root, domain, theme, version):
+    if not domain or not re.fullmatch(r"[a-zA-Z0-9.-]+", domain):
+        return False
+    if version == DECOY_TEMPLATE:
+        return decoy_matches(root, decoy_files(domain, theme)[0])
+    if version != "v1":
+        return False
+    # The old footer used the generation year. Infer it only to reproduce
+    # the complete old file set; the year alone proves no ownership.
+    try:
+        path = os.path.join(root, "index.html")
+        if os.path.islink(path) or not os.path.isfile(path) or os.path.getsize(path) > 65536:
+            return False
+        with open(path, encoding="utf-8") as stream:
+            year = re.search(r"&copy; (20[0-9]{2}) ", stream.read(65536))
+        return bool(year and decoy_matches(root, legacy_decoy_files(domain, theme, int(year.group(1)))))
+    except (OSError, UnicodeError, IndexError):
+        return False
+
+
+def decoy(args):
+    """Generate a static site; preserve unknown or modified content by default."""
+    if len(args) not in (2, 3, 7):
+        die("Invalid decoy arguments")
+    root, domain = args[:2]
+    theme = args[2] if len(args) >= 3 else "random"
+    previous = args[3:6] if len(args) == 7 else (domain, theme, "v1")
+    force = len(args) == 7 and args[6] == "force"
+    if len(args) == 7 and args[6] not in ("force", "safe"):
+        die("Invalid decoy update mode")
+    root = os.path.abspath(root)
+    if os.path.islink(root) or (os.path.lexists(root) and not os.path.isdir(root)):
+        die("Unsafe website path")
+    files, selected, brand = decoy_files(domain, theme)
+    if os.path.isdir(root) and os.listdir(root) and not force:
+        if not decoy_owned(root, *previous):
+            print("PRESERVED")
+            return 0
+    parent = os.path.dirname(root)
+    os.makedirs(parent, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".hytr-site-", dir=parent) as workspace:
+        new, old = os.path.join(workspace, "new"), os.path.join(workspace, "previous")
+        os.mkdir(new, 0o755)
+        for name, data in files.items():
+            write_file(os.path.join(new, name), data, 0o644)
+        os.chmod(new, 0o755)
+        had_old = os.path.isdir(root)
+        if had_old:
+            os.rename(root, old)
+        try:
+            os.rename(new, root)
+        except OSError:
+            if had_old:
+                os.rename(old, root)
+            raise
+    print("%s %s" % (selected, brand))
     return 0
 
 
