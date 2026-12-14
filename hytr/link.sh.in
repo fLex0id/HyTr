@@ -484,7 +484,20 @@ hytr_link_prepare() {
 main() {
   local c cmd=${1:-}
   case $cmd in
-    uninstall) shift; bash -c "$(hytr_uninstall_source)" hytr-uninstall "$@"; return ;;
+    uninstall)
+      shift
+      # Preserve stdin/TTY and the original source through self-removal.
+      (
+        umask 077
+        work=$(mktemp -d) || exit 1
+        trap 'rm -rf -- "$work"' EXIT
+        hytr_uninstall_source >"$work/uninstall.sh" || exit 1
+        HYTR_UNINSTALL_PARENT=$(readlink -f -- "${BASH_SOURCE[0]}") bash "$work/uninstall.sh" "$@"
+      )
+      return ;;
+    _uninstall-site-owned)
+      [[ $EUID == 0 && $# == 4 ]] || return 1
+      python3 -I - decoy-owned /var/www/tt-decoy "$2" "$3" "$4" <<<"$(py_source)"; return ;;
     _uninstall-nginx-owned)
       [[ $EUID == 0 && $# == 1 ]] || return 1
       conf_load

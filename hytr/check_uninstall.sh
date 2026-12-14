@@ -17,11 +17,11 @@ bash dist/hytr.sh uninstall --check
 test -f /etc/tt/tt.conf
 printf '1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-menu-ci.log
 grep -F 'Проверка и план' /tmp/hytr-uninstall-menu-ci.log
-grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-menu-ci.log
+grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-menu-ci.log || { cat /tmp/hytr-uninstall-menu-ci.log; exit 1; }
 test -f /etc/tt/tt.conf
 printf '2\nNO\n1\n0\n' | script -qec 'bash tools/hytr-uninstall.sh' /dev/null > /tmp/hytr-uninstall-cancel-ci.log
 grep -F 'Отменено.' /tmp/hytr-uninstall-cancel-ci.log
-grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-cancel-ci.log
+grep -F 'Проверка завершена. Изменений нет.' /tmp/hytr-uninstall-cancel-ci.log || { cat /tmp/hytr-uninstall-cancel-ci.log; exit 1; }
 test -f /etc/tt/tt.conf
 if grep -Fxq 'ROLE="server"' /etc/tt/tt.conf; then
   expected_nginx=$(sha256sum /etc/tt/nginx.conf.orig | cut -d" " -f1)
@@ -44,7 +44,7 @@ else
   # Actual removal, immediately followed by backup maintenance in the
   # same terminal. A clean runner normally has only the new archive.
   printf '2\nHYTR\n3\nNO\n0\n' | script -qec '/usr/local/sbin/hytr uninstall' /dev/null > /tmp/hytr-uninstall-return-ci.log
-  grep -F 'Удаление HYTR завершено.' /tmp/hytr-uninstall-return-ci.log
+  grep -F 'Удаление HYTR завершено.' /tmp/hytr-uninstall-return-ci.log || { cat /tmp/hytr-uninstall-return-ci.log; exit 1; }
   grep -Eq 'Старых подтверждённых резервных копий нет|Сохраняется:' /tmp/hytr-uninstall-return-ci.log
   [[ $(grep -Fc '=== HYTR — обслуживание и удаление ===' /tmp/hytr-uninstall-return-ci.log) -ge 2 ]]
   ! grep -Eq 'HYTR занят|Выполняется сопряжение|Удаление не завершено' /tmp/hytr-uninstall-return-ci.log

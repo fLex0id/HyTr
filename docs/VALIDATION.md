@@ -26,3 +26,7 @@
 ## Контрольная точка 0.4.1
 
 База: main 89b20a8dd2cf43eb8ddb3fdbaa12db36c7b5b1d7, stable v0.4.0. Утверждённый lock не меняется. R01/R08/R09 находятся в разработке на feature/hytr-0.4.1. Добавлены целевые проверки; результаты не объявляются PASS до фактического завершения. Реальный Proxmox/Teleport, удаление обеих ролей, восстановление принадлежащих HYTR сетевых изменений и визуальная проверка тем остаются обязательными воротами. Не публиковать до их подтверждения.
+
+### 0.4.1: corrective R08
+
+Both direct integration runs reached all three successful read-only removal plans and failed at the first PTY assertion. A local Bash reproduction demonstrated that `declare -f` serializes heredoc followed by `||` into invalid shell syntax. The canonical module now runs from its original file (or the private temporary copy written by the installer), without function serialization. The previous renderer version gate is replaced with reuse of the current downloaded/installed renderer; incomplete removal retains role and ownership metadata. No release authorization until actual integration and TP admission are confirmed.

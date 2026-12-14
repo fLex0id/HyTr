@@ -124,7 +124,7 @@ srv_decoy() { # обновить только достоверно штатны�
   domain=$(cf DECOY_DOMAIN "$(srv_domain)"); theme=$(cf THEME random)
   want="$domain $theme v2"
   stamp=$(cat "$STATE/decoy.stamp" 2>/dev/null || true)
-  [[ $mode == force || ! -d $DECOY_ROOT || $stamp != "$want" ]] || return 0
+  [[ $mode == force || ! -d $DECOY_ROOT || ! -s $DECOY_ROOT/index.html || $stamp != "$want" ]] || return 0
   read -r old_domain old_theme old_version extra <<<"$stamp"
   if [[ -z $old_domain || -z $old_theme || -n $extra ]]; then
     old_domain=$domain; old_theme=$theme; old_version=v1

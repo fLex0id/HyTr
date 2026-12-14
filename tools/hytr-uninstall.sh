@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # Canonical removal module. Embedded verbatim in the main installer.
-hytr_uninstall_main() (
 set -Eeuo pipefail
 umask 077
 case ${1:-} in
@@ -10,11 +9,9 @@ case ${1:-} in
   *) echo "Неизвестный параметр: $1" >&2; exit 2 ;;
 esac
 [[ $EUID == 0 ]] || { echo 'Запустите от root'; exit 1; }
-# Re-enter a new strict Bash process using the same canonical code. This
-# also works after the installed executable has been removed.
-uninstall_child() {
-  bash -c "$(declare -f hytr_uninstall_main); hytr_uninstall_main \"\$@\"" hytr-uninstall "$@"
-}
+# Execute the same source in a fresh Bash process; the embedded caller
+# retains its private temporary file until the entire menu exits.
+uninstall_child() { bash "${BASH_SOURCE[0]}" "$@"; }
 protected_file() {
   local p=$1 bits
   [[ -f $p && ! -L $p && $(stat -c %u -- "$p") == 0 ]] || return 1
@@ -48,7 +45,7 @@ prune_backups() (
   if (( ${#candidates[@]} < 2 )); then echo "Старых подтверждённых резервных копий нет."; return 0; fi
   mapfile -t ordered < <(printf '%s\n' "${candidates[@]}" | LC_ALL=C sort -r)
   latest=${ordered[0]#* }
-  if ! tar -tzf "$latest/files.tar.gz" >/dev/null; then
+  if ! archive_owned "$latest"; then
     echo "Последний архив не прошёл проверку. Ничего не удалено." >&2; return 1
   fi
   echo "Сохраняется: $latest"
@@ -56,7 +53,7 @@ prune_backups() (
   for item in "${ordered[@]:1}"; do printf '  %s\n' "${item#* }"; done
   IFS= read -r -p "Для удаления старых копий введите PRUNE: " confirm || return 0
   [[ $confirm == PRUNE ]] || { echo "Отменено."; return 0; }
-  [[ -d $latest && ! -L $latest && -f $latest/files.tar.gz && ! -L $latest/files.tar.gz ]] && tar -tzf "$latest/files.tar.gz" >/dev/null || return 1
+  [[ -d $latest && ! -L $latest && $(stat -c %u -- "$latest") == 0 ]] && archive_owned "$latest" || return 1
   for item in "${ordered[@]:1}"; do
     p=${item#* }
     [[ -d $p && ! -L $p && $(stat -c %u -- "$p") == 0 && -f $p/files.tar.gz && ! -L $p/files.tar.gz ]] || return 1
@@ -162,6 +159,12 @@ for path in /etc/tt /etc/hytr-link /etc/sing-box /opt/trusttunnel /opt/trusttunn
   fi
 done
 }
+if [[ ${1:-} != --check ]]; then
+  exec 8>/run/hytr-link-setup.lock
+  flock -n 8 || { echo "Выполняется сопряжение; повторите позже." >&2; exit 1; }
+  exec 9>/run/hytr.lock
+  flock -n 9 || { echo "HYTR занят; повторите позже." >&2; exit 1; }
+fi
 validate_context
 echo "HYTR: роль $role, режим $mode. Будут остановлены и удалены компоненты HYTR, сохранена резервная копия."
 echo "Teleport, его сертификаты, TCP/80, TCP/443, общие пакеты и внешние ACME-хранилища сохраняются."
@@ -191,11 +194,6 @@ if [[ ${1:-} != --yes ]]; then
   read -r -p "Для подтверждения введите HYTR: " confirm
   [[ $confirm == HYTR ]] || { echo "Отменено."; exit 0; }
 fi
-exec 8>/run/hytr-link-setup.lock
-flock -n 8 || { echo "Выполняется сопряжение; повторите позже." >&2; exit 1; }
-exec 9>/run/hytr.lock
-flock -n 9 || { echo "HYTR занят; повторите позже." >&2; exit 1; }
-validate_context
 backup=$(mktemp -d /root/hytr-uninstall-$(date +%Y%m%d-%H%M%S)-XXXXXX)
 trap 'echo "Ошибка на строке $LINENO. Резервная копия: $backup" >&2' ERR
 printf "Резервная копия: %s\n" "$backup"
@@ -252,12 +250,12 @@ sys.exit(actual != expected)
 PY_ROUTE
   then rm -f "$route"; else preserve "Маршрут Traefik изменён или не подтверждён; сохранён."; fi
 fi
-# Only restore a byte-identical managed nginx configuration.
+# Reuse the canonical renderers; the downloaded installer can inspect a
+# historical installation even when its installed command is missing.
+helper=${HYTR_UNINSTALL_PARENT:-/usr/local/sbin/hytr}
 site_safe=1
 if [[ $role == server && -f /etc/nginx/nginx.conf ]] && grep -q '^# Создано tt\.' /etc/nginx/nginx.conf; then
-  if protected_file /usr/local/sbin/hytr &&
-     [[ $(bash /usr/local/sbin/hytr version) == 'hytr 0.4.1' ]] &&
-     bash /usr/local/sbin/hytr _uninstall-nginx-owned &&
+  if protected_file "$helper" && bash "$helper" _uninstall-nginx-owned &&
      protected_file /etc/tt/nginx.conf.orig; then
     systemctl stop nginx
     systemctl disable nginx 2>/dev/null || true
@@ -272,10 +270,10 @@ elif [[ $role == server && -f /etc/nginx/nginx.conf ]] && grep -Fq '/var/www/tt-
   preserve "Сторонняя конфигурация nginx использует сайт; сайт сохранён."
 fi
 if [[ $role == server && -d /var/www/tt-decoy && $site_safe == 1 ]]; then
-  if protected_file /var/lib/tt/decoy.stamp && protected_file /usr/local/lib/tt/tt.py; then
+  if protected_file /var/lib/tt/decoy.stamp && protected_file "$helper"; then
     read -r domain theme template extra </var/lib/tt/decoy.stamp
     if [[ -z ${extra:-} && -n ${domain:-} && -n ${theme:-} ]] &&
-       python3 -I /usr/local/lib/tt/tt.py decoy-owned /var/www/tt-decoy "$domain" "$theme" "${template:-v1}"; then :
+       bash "$helper" _uninstall-site-owned "$domain" "$theme" "${template:-v1}"; then :
     else site_safe=0; preserve "Содержимое сайта не подтверждено; сохранено."; fi
   else site_safe=0; preserve "Нет подтверждённого шаблона сайта; содержимое сохранено."; fi
 fi
@@ -357,7 +355,6 @@ if (( link_owned )); then
   rm -f /etc/systemd/system/wg-quick@wg-hytr.service.d/10-hytr.conf
   rmdir /etc/systemd/system/wg-quick@wg-hytr.service.d 2>/dev/null || true
   rm -f /etc/wireguard/wg-hytr.conf /usr/local/bin/hytr-hysteria
-  rm -rf --one-file-system /etc/hytr-link
 fi
 # Restore only a TCP setting that HYTR changed during this boot.
 if [[ -f /run/hytr-tcp-original && ! -L /run/hytr-tcp-original ]]; then
@@ -373,7 +370,15 @@ if [[ -f /run/hytr-tcp-original && ! -L /run/hytr-tcp-original ]]; then
   fi
 fi
 echo "Общие /etc/hosts, swap, системные пакеты, DNS, OpenSSH и UDP sysctl без исходного журнала не откатываются вслепую."
+# Keep configuration and ownership evidence if any resource needs review.
+# A later invocation can retry with the same role, ledgers and renderers.
+if (( limitations )); then
+  systemctl daemon-reload
+  printf '\nУдаление не завершено: сохранены метаданные HYTR для повторного запуска. Архив: %s\n' "$backup"
+  exit 3
+fi
 rm -rf --one-file-system /etc/tt /usr/local/lib/tt /var/lib/tt
+if (( link_owned )); then rm -rf --one-file-system /etc/hytr-link; fi
 rm -f /usr/local/sbin/hytr
 if [[ $role == gateway ]]; then
   rm -rf --one-file-system /etc/sing-box /opt/trusttunnel_client /var/lib/sing-box
@@ -408,10 +413,4 @@ for p in /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables; do
 done
 printf '\n=== Teleport ===\n'
 systemctl list-units --all 'teleport*' --no-pager
-if (( limitations )); then
-  printf '\nПодтверждённые компоненты удалены, но некоторые ресурсы сохранены из соображений безопасности. Архив: %s\n' "$backup"
-  exit 3
-fi
 printf '\nУдаление HYTR завершено. Архив: %s\n' "$backup"
-)
-hytr_uninstall_main "$@"
