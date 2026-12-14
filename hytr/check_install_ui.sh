@@ -126,3 +126,51 @@ hytr_server_dns_records() { printf '%s\n' 'A 192.0.2.42'; }
 hytr_server_acme_ipv6 server.test 192.0.2.42
 echo 'PASS A-only, AAAA-only, dual-stack, mismatched records, resolution failure and IPv6 HTTP-01 firewall'
 )
+
+
+# F-D01: actual completion predicate, selected client, no service-liveness check.
+# Relocate only the literal systemd directory to an isolated filesystem fixture.
+(
+set -euo pipefail
+source <(sed '$d' dist/hytr.sh)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+ETC=$work/etc; TTC_DIR=$work/client; SB_BIN=$work/sing-box
+HY_CONFIG=$ETC/config.json; units=$work/units
+mkdir -p "$ETC" "$TTC_DIR" "$units"
+predicate=$(declare -f hy_installed)
+[[ $predicate == *'/etc/systemd/system/sing-box.service'* ]]
+[[ $predicate == *'/etc/systemd/system/trusttunnel-client.service'* ]]
+eval "${predicate//\/etc\/systemd\/system/$units}"
+systemctl() { echo 'unexpected service-liveness check' >&2; exit 97; }
+for mode in direct-tt reverse-hy2 direct-hy2; do
+  CFG=([ROLE]=gateway [LINK_MODE]="$mode")
+  rm -f "$TTC_DIR"/*
+  for file in "$HY_CONFIG" "$ETC/hy-users.json" "$ETC/endpoint.json" "$ETC/endpoint.ip" \
+      "$units/sing-box.service" "$units/trusttunnel-client.service"; do
+    printf '%s\n' fixture >"$file"
+  done
+  printf '%s\n' fixture >"$SB_BIN"; chmod 700 "$SB_BIN"
+  if [[ $mode == direct-tt ]]; then
+    selected=$TTC_DIR/trusttunnel_client
+    other=$TTC_DIR/trusttunnel_client-hytr-1.3.0-r2
+  else
+    selected=$TTC_DIR/trusttunnel_client-hytr-1.3.0-r2
+    other=$TTC_DIR/trusttunnel_client
+  fi
+  [[ $(hytr_client_path) == "$selected" ]]
+  printf '%s\n' fixture >"$selected"; chmod 700 "$selected"
+  [[ ! -e $other ]]
+  hy_installed || { echo "F-D01 complete $mode rejected"; exit 1; }
+  rm "$selected"
+  printf '%s\n' fixture >"$other"; chmod 700 "$other"
+  if hy_installed; then echo "F-D01 $mode accepted wrong client"; exit 1; fi
+  rm "$other"
+  printf '%s\n' fixture >"$selected"; chmod 700 "$selected"
+  rm "$ETC/hy-users.json"
+  if hy_installed; then echo "F-D01 $mode accepted incomplete state"; exit 1; fi
+  printf '%s\n' fixture >"$ETC/hy-users.json"
+  hy_installed
+  echo "PASS F-D01 $mode: complete, wrong client rejected, missing state rejected"
+done
+)

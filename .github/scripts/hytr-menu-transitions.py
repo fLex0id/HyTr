@@ -112,7 +112,7 @@ def scenarios(role, mode):
     yield 'network', 'hytr_network_menu', 'complete', inputs + choices(0)
 
 
-def snapshot(script, version):
+def snapshot(script, version, only=None):
     result = {}
     with tempfile.TemporaryDirectory() as work:
         root = Path(work); conf = root / 'tt.conf'; stub = root / 'command'
@@ -123,6 +123,8 @@ def snapshot(script, version):
                 for name, menu, phase, inputs in scenarios(role, mode):
                     for term, width in (('dumb', 48), ('xterm-256color', 120)):
                         key = f'{role}/{mode}/{name}/{term}/{width}'
+                        if only is not None and key not in only:
+                            continue
                         raw = capture(script, conf, stub, phase, menu, term, width, inputs)
                         result[key] = base64.b64encode(raw.replace(f'{version} · {role}'.encode(), f'<VERSION> · {role}'.encode())).decode('ascii')
     return result
@@ -143,14 +145,49 @@ def main():
     if args.manifest and json.loads(args.manifest.read_text()) != hashes:
         raise SystemExit('reference transition transcript digest mismatch')
     candidate = snapshot(args.candidate.resolve(), args.version)
+    # F-D02: preserve the published reference and its optional manifest.
+    # Derive only the eight approved MTU transcripts from a disposable
+    # reference copy with exactly the reviewed prompt change. Compare raw
+    # bytes, not a broad normalization or an ignored transcript.
+    allowed = {
+        f'{role}/{mode}/transport/{term}/{width}'
+        for role in ('server', 'gateway')
+        for mode in ('direct-hy2', 'reverse-hy2')
+        for term, width in (('dumb', 48), ('xterm-256color', 120))
+    }
+    old = '      9) local mtu=; ask mtu "MTU (1000–1280; одинаково на обоих VPS)" 1120 "^[0-9]{4}$" "Допустимый диапазон 1000–1280"; "$BIN" transport mtu "$mtu";;'
+    new = """      9)
+        local mtu=
+        note "Укажите одинаковый MTU на обоих VPS."
+        ask mtu "MTU (1000–1280)" 1120 "^[0-9]{4}$" "Допустимый диапазон 1000–1280"
+        "$BIN" transport mtu "$mtu";;"""
+    old_bytes = old.encode()
+    baseline_bytes = args.baseline.read_bytes()
+    if baseline_bytes.count(old_bytes) != 1:
+        raise SystemExit('F-D02 reference prompt not found exactly once')
+    with tempfile.TemporaryDirectory() as work:
+        corrected = Path(work) / 'reference-mtu-only.sh'
+        corrected.write_bytes(baseline_bytes.replace(old_bytes, new.encode(), 1))
+        expected_mtu = snapshot(corrected, '0.3.6', only=allowed)
+    if expected_mtu.keys() != allowed or any(reference[k] == expected_mtu[k] for k in allowed):
+        raise SystemExit('F-D02 expected exactly eight changed MTU captures')
+    if reference.keys() != candidate.keys():
+        raise SystemExit('menu transition scenario set changed')
+    for key, value in candidate.items():
+        try:
+            base64.b64decode(value).decode('utf-8', errors='strict')
+        except UnicodeDecodeError as exc:
+            raise SystemExit(f'invalid UTF-8 in {key}: {exc}') from exc
+    expected = dict(reference, **expected_mtu)
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
-        for name, data in [('reference', reference), ('candidate', candidate), ('hashes', hashes)]:
+        for name, data in [('reference', reference), ('candidate', candidate), ('hashes', hashes), ('approved-mtu', expected_mtu)]:
             (args.output / (name + '.json')).write_text(json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + '\n')
-    differences = [k for k in reference if reference[k] != candidate.get(k)]
-    if differences or reference.keys() != candidate.keys():
-        raise SystemExit(f'menu transition regression: {differences}')
-    print(f'PASS {len(reference)} complete fixture menu transition transcripts')
+    differences = [k for k in expected if expected[k] != candidate[k]]
+    changed = {k for k in reference if reference[k] != candidate[k]}
+    if differences or changed != allowed:
+        raise SystemExit(f'menu transition regression: {differences}; unexpected delta: {sorted(changed ^ allowed)}')
+    print(f'PASS {len(reference)} complete fixture menu transition transcripts: 58 unchanged, 8 exact approved F-D02, all UTF-8')
 
 
 if __name__ == '__main__':
