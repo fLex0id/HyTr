@@ -485,6 +485,11 @@ main() {
   local c cmd=${1:-}
   case $cmd in
     uninstall) shift; bash -c "$(hytr_uninstall_source)" hytr-uninstall "$@"; return ;;
+    _uninstall-nginx-owned)
+      [[ $EUID == 0 && $# == 1 ]] || return 1
+      conf_load
+      [[ $(cf EDITION) == hytr && $(role) == server && -f /etc/nginx/nginx.conf && ! -L /etc/nginx/nginx.conf ]] || return 1
+      cmp -s /etc/nginx/nginx.conf <(srv_nginx_main); return ;;
     version|--version|help|--help|-h) hytr_manage "$@"; return ;;
   esac
   conf_load
