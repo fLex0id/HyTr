@@ -220,7 +220,7 @@ jobs:
           test -s "$ubuntu_sources"
           apt_opts=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
           sudo apt-get "${apt_opts[@]}" -o APT::Update::Error-Mode=any update -q
-          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends nftables iproute2 dnsutils libcap2-bin qrencode wireguard-tools
+          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends nftables iproute2 dnsutils libcap2-bin qrencode wireguard-tools python3-yaml
           id ttclient >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin ttclient
           getent group sing-box >/dev/null || sudo groupadd -r sing-box
           id sing-box >/dev/null 2>&1 || sudo useradd -r -M -g sing-box -s /usr/sbin/nologin sing-box

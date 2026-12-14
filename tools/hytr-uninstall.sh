@@ -183,7 +183,7 @@ fi
 backup=$(mktemp -d /root/hytr-uninstall-$(date +%Y%m%d-%H%M%S)-XXXXXX)
 trap 'echo "Ошибка на строке $LINENO. Резервная копия: $backup" >&2' ERR
 printf "Резервная копия: %s\n" "$backup"
-paths=(/etc/hosts /run/hytr-tcp-original /etc/traefik/dynamic/hytr-website.yml /etc/traefik/consumers.d/hytr-ingress.json /etc/traefik/consumers.d/hytr-server.json /etc/traefik/hooks.d/hytr-ingress /etc/traefik/hooks.d/hytr-server /etc/tt /etc/hytr-link /etc/sing-box /etc/wireguard/wg-hytr.conf /etc/systemd/system /etc/firewalld /etc/ufw /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables /etc/nginx /opt/trusttunnel /opt/trusttunnel_client /usr/local/lib/tt /usr/local/sbin/hytr /usr/local/sbin/hyt /usr/local/sbin/tt /usr/local/bin/hytr-hysteria /usr/local/bin/sing-box /var/lib/tt /var/lib/sing-box /var/www/tt-decoy /var/www/tt-acme /var/log/tt.log /var/log/hytr)
+paths=(/etc/hosts /run/hytr-tcp-original /run/hytr-udp-original /etc/traefik/dynamic/hytr-website.yml /etc/traefik/consumers.d/hytr-ingress.json /etc/traefik/consumers.d/hytr-server.json /etc/traefik/hooks.d/hytr-ingress /etc/traefik/hooks.d/hytr-server /etc/tt /etc/hytr-link /etc/sing-box /etc/wireguard/wg-hytr.conf /etc/systemd/system /etc/firewalld /etc/ufw /etc/nftables.conf /etc/sysconfig/nftables.conf /etc/nftables /etc/nginx /opt/trusttunnel /opt/trusttunnel_client /usr/local/lib/tt /usr/local/sbin/hytr /usr/local/sbin/hyt /usr/local/sbin/tt /usr/local/bin/hytr-hysteria /usr/local/bin/sing-box /var/lib/tt /var/lib/sing-box /var/www/tt-decoy /var/www/tt-acme /var/log/tt.log /var/log/hytr)
 existing=()
 for p in "${paths[@]}"; do [[ ! -e $p && ! -L $p ]] || existing+=("${p#/}"); done
 if ((${#existing[@]})); then tar -C / -czf "$backup/files.tar.gz" "${existing[@]}"; tar -tzf "$backup/files.tar.gz" >/dev/null; fi
@@ -356,7 +356,28 @@ if [[ -f /run/hytr-tcp-original && ! -L /run/hytr-tcp-original ]]; then
     preserve "Некорректный файл исходного TCP-алгоритма; оставлен для проверки"
   fi
 fi
-echo "Общие /etc/hosts, swap, системные пакеты, DNS, OpenSSH и UDP sysctl без исходного журнала не откатываются вслепую."
+# Same boot-local evidence principle as BBR. Restore only if the live
+# value still matches the value written by HYTR; never guess a default.
+udp_original=/run/hytr-udp-original
+if [[ -e $udp_original || -L $udp_original ]]; then
+  if protected_file "$udp_original"; then
+    for name in net.core.rmem_default net.core.rmem_max net.core.wmem_max; do
+      record=$(awk -v key="$name" '$1==key {last=$0} END {print last}' "$udp_original")
+      [[ -n $record ]] || continue
+      read -r _ original applied extra <<<"$record"
+      if [[ ! $original =~ ^[0-9]{1,10}$ || ! $applied =~ ^[0-9]{1,10}$ || -n ${extra:-} ]]; then
+        preserve "Некорректный журнал $name"; continue
+      fi
+      current=$(sysctl -n "$name") || { preserve "Не прочитан $name"; continue; }
+      if [[ $current == "$applied" ]]; then
+        if ! sysctl -w "$name=$original" || [[ $(sysctl -n "$name") != "$original" ]]; then preserve "Не восстановлен $name"; fi
+      else echo "Сохраняем текущее $name=$current"; fi
+    done
+  else preserve "Не подтверждён журнал UDP sysctl."; fi
+elif (( link_owned )); then
+  echo "Исходные UDP sysctl исторической установки неизвестны; текущие значения сохранены."
+fi
+echo "Общие /etc/hosts, swap, системные пакеты, DNS и OpenSSH не откатываются вслепую."
 # Keep configuration and ownership evidence if any resource needs review.
 # A later invocation can retry with the same role, ledgers and renderers.
 if (( limitations )); then
@@ -364,6 +385,7 @@ if (( limitations )); then
   printf '\nУдаление не завершено: сохранены метаданные HYTR для повторного запуска. Архив: %s\n' "$backup"
   exit 3
 fi
+rm -f -- "$udp_original"
 rm -rf --one-file-system /etc/tt /usr/local/lib/tt /var/lib/tt
 if (( link_owned )); then rm -rf --one-file-system /etc/hytr-link; fi
 rm -f /usr/local/sbin/hytr

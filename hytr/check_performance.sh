@@ -26,6 +26,7 @@ bash -n tools/hytr-uninstall.sh
 echo "PASS partial download detection, direct measurement despite tunnel failure, role-specific test, uninstall syntax"
 
 # Mock sysctl: no changes to the host in the unit test.
+HYTR_UDP_ORIGINAL=$d/udp-original
 declare -A sys=([net.core.rmem_max]=212992 [net.core.wmem_max]=33554432 [net.core.rmem_default]=212992)
 sysctl() {
   case $1 in
@@ -40,8 +41,11 @@ grep -Fx "net.core.rmem_max=16777216" "$d/writes"
 grep -Fx "net.core.rmem_default=1048576" "$d/writes"
 ! grep -q wmem_max "$d/writes"
 [[ $(wc -l <"$d/writes") == 2 ]]
+grep -Fx 'net.core.rmem_max 212992 16777216' "$HYTR_UDP_ORIGINAL"
+grep -Fx 'net.core.rmem_default 212992 1048576' "$HYTR_UDP_ORIGINAL"
+[[ $(stat -c %a "$HYTR_UDP_ORIGINAL") == 600 ]]
 hytr_udp_buffers >/dev/null
-[[ $(wc -l <"$d/writes") == 2 ]]
+[[ $(wc -l <"$d/writes") == 2 && $(wc -l <"$HYTR_UDP_ORIGINAL") == 2 ]]
 grep -Fq "ExecStartPre=+\$BIN tune-udp" dist/hytr.sh
 # A read-only / constrained host must not turn a performance warning into a service outage.
 sysctl() { if [[ $1 == -n ]]; then echo 212992; else return 1; fi; }

@@ -14,13 +14,13 @@ set -Eeuo pipefail
 cp -a /etc/hosts "$tmp/hosts.orig"
 trap 'cp -a "$tmp/hosts.orig" /etc/hosts' EXIT
 printf '127.0.0.1 %s\n' "$host" >>/etc/hosts
-tctl=$(find "$tmp/pkg" -type f -name tctl -print -quit)
-tsh=$(find "$tmp/pkg" -type f -name tsh -print -quit)
+tctl=$(find "$tmp/pkg" -name tctl -print -quit)
+tsh=$(find "$tmp/pkg" -name tsh -print -quit)
 [[ -x $tctl && -x $tsh ]]
 "$tctl" --config="$tmp/tp.yaml" users add hytr-ci --roles=access --logins=root >/dev/null
 "$tctl" --config="$tmp/tp.yaml" auth sign --user=hytr-ci --format=file --out="$tmp/identity" --ttl=30m >/dev/null
 # A fresh process and SSH session on every invocation, not merely a web ping.
-printf '#!/usr/bin/env bash\nexec env SSL_CERT_FILE=%q TELEPORT_HOME=%q %q --proxy=%q -i %q ssh %q /bin/true\n' \
+printf '#!/usr/bin/env bash\nexec env SSL_CERT_FILE=%q TELEPORT_HOME=%q %q --proxy=%q --user=hytr-ci -i %q ssh %q /bin/true\n' \
   "$tmp/ca.pem" "$tmp/tsh-home" "$tsh" "$host:443" "$tmp/identity" "root@$(hostname)" >"$tmp/tp-check"
 chmod 700 "$tmp/tp-check"
 "$tmp/tp-check"

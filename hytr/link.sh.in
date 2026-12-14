@@ -492,7 +492,15 @@ main() {
         work=$(mktemp -d) || exit 1
         trap 'rm -rf -- "$work"' EXIT
         hytr_uninstall_source >"$work/uninstall.sh" || exit 1
-        HYTR_UNINSTALL_PARENT=$(readlink -f -- "${BASH_SOURCE[0]}") bash "$work/uninstall.sh" "$@"
+        # Keep a private copy of the explicitly invoked installer so the
+        # ownership renderer also works after removal or on a legacy VPS.
+        parent=$(readlink -f -- "${BASH_SOURCE[0]}") || exit 1
+        if [[ -f $parent ]]; then
+          install -m 700 -- "$parent" "$work/renderer.sh" || exit 1
+          HYTR_UNINSTALL_PARENT="$work/renderer.sh" bash "$work/uninstall.sh" "$@"
+        else
+          bash "$work/uninstall.sh" "$@"
+        fi
       )
       return ;;
     _uninstall-site-owned)

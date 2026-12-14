@@ -1,6 +1,7 @@
 # HYTR performance diagnostics and bounded UDP socket tuning.
 # Raise runtime floors only. Do not reduce existing larger values or rewrite
 # the host's sysctl configuration. New sockets use the updated limits.
+HYTR_UDP_ORIGINAL=/run/hytr-udp-original
 hytr_udp_buffers() {
   local name target value applied max
   for name in net.core.rmem_max net.core.wmem_max net.core.rmem_default; do
@@ -17,6 +18,12 @@ hytr_udp_buffers() {
     fi
     if (( 10#$value >= target )); then
       note "$name: $value (сохранено)"; continue
+    fi
+    # Preserve the value observed immediately before each actual change.
+    if ! (umask 077; [[ ! -L $HYTR_UDP_ORIGINAL ]] &&
+          { [[ ! -e $HYTR_UDP_ORIGINAL ]] || [[ -f $HYTR_UDP_ORIGINAL && $(stat -c '%u:%a' "$HYTR_UDP_ORIGINAL") == "$EUID:600" ]]; } &&
+          printf '%s %s %s\n' "$name" "$value" "$target" >>"$HYTR_UDP_ORIGINAL"); then
+      warn "$name: исходное значение не сохранено; настройка пропущена"; continue
     fi
     if sysctl -w "$name=$target" >/dev/null 2>&1 && applied=$(sysctl -n "$name" 2>/dev/null) && [[ $applied =~ ^[0-9]{1,10}$ ]] && (( 10#$applied >= target )); then
       ok "$name: $value → $applied"
