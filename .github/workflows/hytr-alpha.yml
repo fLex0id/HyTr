@@ -238,19 +238,13 @@ jobs:
           ref: 26cf37038fc1d99d9d69e10a841efc8c94a80a64
           path: tp-removal-ci
           persist-credentials: false
-      - name: Original application tests (HYTR artifact, actual installed menus)
+      - name: Prepare inherited Direct application fixtures
         if: matrix.mode == 'direct'
+        id: direct-fixtures
         run: |
-          bash hytr/check_routing.sh "$RUNNER_TEMP/tt-bins"
           for f in check_hyt.py check_hyt_install.sh check_hyt_server.sh check_hyt_menu.py; do
             sed 's/hyt/hytr/g;s/HYT/HYTR/g' "tests/$f" >"tests/${f/hyt/hytr}"
           done
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" salamander' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" none' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
-          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           # Exercise updater against the actual candidate version.
           candidate_version=$(cat hytr/VERSION)
           sed -i "s/0\\.3\\.1/$candidate_version/g" tests/check_hytr_install.sh
@@ -259,6 +253,19 @@ jobs:
           curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.3.0/hytr.sh -o "$RUNNER_TEMP/hytr-baseline/hytr.sh"
           echo "57000496c9aed9dae13a8e2a044503cc918db607456a60c6383871577217a0ad  $RUNNER_TEMP/hytr-baseline/hytr.sh" | sha256sum -c
           printf '\nsource hytr/check_component_server.sh\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
+      - name: Original Direct routing and network tests
+        if: matrix.mode == 'direct'
+        run: |
+          bash hytr/check_routing.sh "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" salamander' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" none' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+      - name: Actual installed menus, removal and TP access
+        if: ${{ !cancelled() && matrix.mode == 'direct' && steps.direct-fixtures.outcome == 'success' }}
+        run: |
           sudo env GITHUB_ACTIONS=true bash hytr/check_tp_uninstall.sh "$GITHUB_WORKSPACE/tp-removal-ci" "$RUNNER_TEMP/hytr-baseline/hytr.sh" "$RUNNER_TEMP/tt-bins"
       - name: Select patched binary for link tests only
         if: matrix.mode == 'link'
