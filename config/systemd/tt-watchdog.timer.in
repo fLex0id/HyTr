@@ -1,5 +1,0 @@
-[Timer]
-OnActiveSec=1min
-OnUnitInactiveSec=1min
-[Install]
-WantedBy=timers.target
