@@ -78,6 +78,15 @@ jobs:
           python3 hyt/build.py
           bash tests/test_hyt.sh
           python3 tests/check_hyt_ui.py
+      - name: R08 targeted native firewall cleanup
+        run: |
+          set -euo pipefail
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          apt_opts=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends firewalld
+          sudo env GITHUB_ACTIONS=true bash hytr/check_uninstall_firewall.sh firewalld
+          sudo apt-get "${apt_opts[@]}" install -y --no-install-recommends ufw
+          sudo env GITHUB_ACTIONS=true bash hytr/check_uninstall_firewall.sh ufw
   patched-client:
     name: Reuse immutable verified TTClient r2 (${{ matrix.arch }})
     strategy:

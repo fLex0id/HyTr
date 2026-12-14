@@ -116,6 +116,8 @@ jobs:
           printf "HYTR %s. All required CI jobs passed (run %s). Installer and uninstaller packaged from the exact tested source commit %s. Real deployment performance must be measured independently.\n" "$version" "$RUN_ID" "$SOURCE_SHA" > release-notes.md
           if [[ "$version" == 0.4.0 ]]; then
             printf '\nModular canonical source; approved registry, transactional component lifecycle and migration. Independent F acceptance (Direct TT, Reverse/Direct Link); two local menu fixes included. Owner verified Reverse Link on live VPS. Other deferred public scenarios are not claimed tested. See docs/VALIDATION.md and docs/ROADMAP.md.\n' >> release-notes.md
+          elif [[ "$version" == 0.4.1 ]]; then
+            printf '\nR01: verified local Link component reuse without duplicate preparation. R08: one canonical removal module, built-in maintenance and standalone fallback, protected TP and independent resources. R09: three refreshed static site themes with preservation of custom content. Direct and Link integration, new authenticated Teleport SSH after removal, both role-specific TP consumers and reinstallation verified in CI. Historical settings without ownership evidence are preserved; public deployment is not claimed tested. Approved component registry unchanged. See docs/VALIDATION.md and docs/ROADMAP.md.\n' >> release-notes.md
           fi
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt candidate/hysteria/hysteria-checksums.txt

@@ -1,4 +1,6 @@
-# HYTR 0.4.0 — доказательная база
+# HYTR — доказательная база
+
+## Историческая приёмка 0.4.0
 
 14 декабря 2026 г. Владелец сообщил об успешной эксплуатации исправленного Reverse Link на реальных VPS и дал отдельное разрешение на стабильную публикацию. Другие отложенные эксплуатационные сценарии не объявляются PASS.
 
@@ -23,14 +25,24 @@
 
 Архивные документы сохраняются по неизменяемому SHA, а не в виде устаревших инструкций в текущем дереве. Оригинальные QA/B2 ветки, эталоны, F-REPORT и утверждённый lock не изменяются. Стабильная публикация выполняется штатным workflow после зелёного CI main. Статус фактического релиза: [Releases](https://github.com/fLex0id/HyTr/releases/latest), [Actions](https://github.com/fLex0id/HyTr/actions). Эта запись не подменяет факт успешной публикации. Архивы финального E/F+ и B2 следует сохранить вне Git до окончания хранения в марте 2027 г.
 
-## Контрольная точка 0.4.1
+## Приёмка 0.4.1
 
-База: main 89b20a8dd2cf43eb8ddb3fdbaa12db36c7b5b1d7, stable v0.4.0. Утверждённый lock не меняется. R01/R08/R09 находятся в разработке на feature/hytr-0.4.1. Добавлены целевые проверки; результаты не объявляются PASS до фактического завершения. Реальный Proxmox/Teleport, удаление обеих ролей, восстановление принадлежащих HYTR сетевых изменений и визуальная проверка тем остаются обязательными воротами. Не публиковать до их подтверждения.
+Контрольная ревизия: `7d8a2b17c704548caba55d136387c8b6bab68eb0`. Владелец принял R01, R08, R09, заморозил функциональность и разрешил публикацию после закрытия критериев. Повторная независимая приёмка Codex не требуется.
 
-### 0.4.1: corrective R08
+| Проверка | Результат |
+|---|---|
+| [Контрольный CI](https://github.com/fLex0id/HyTr/actions/runs/49385188416) | 8/8 PASS |
+| [Контроль меню](https://github.com/fLex0id/HyTr/actions/runs/49385188419) | PASS |
+| [Integration Direct](https://github.com/fLex0id/HyTr/actions/runs/49385188416/job/151997096032) | TCP/UDP/DNS, IPv4/IPv6, обе роли, удаление, повторная установка VPS-2, чистый D3 bootstrap VPS-1 — PASS |
+| [Integration Link](https://github.com/fLex0id/HyTr/actions/runs/49385188416/job/151997095986) | Direct/Reverse Link, реальный transport, компоненты, прерывание/продолжение, миграция, no-op — PASS |
+| R08 административный доступ | Teleport 19.0.3 + Traefik 3.8.1, новые аутентифицированные SSH-сеансы до/после удаления — PASS |
+| R08 независимые ресурсы | Сторонний маршрут, policy rule, nft table, systemd-служба, регистрация/хук/PEM и маршрут TP — PASS |
+| R08 сертификатный API | Реальный tp-gateway-cert unregister, оба потребителя HYTR — PASS |
+| R09 | Три темы, 18 HTML-страниц, Chromium 1280/390 px, light/dark; проверка локального HTML/CSS (без сетевой навигации); отдельные unit-тесты и фактический HTTPS сервер — PASS |
+| [Артефакт кандидата](https://github.com/fLex0id/HyTr/actions/runs/49385188416/artifacts/16808088169) | ZIP SHA256 `457bb558b488df5c37cc6dc636dd4b267de7c582c3bc96eeb56d19a8454bcd76` |
+| SHA256 проверенного установщика | `bad8f080745544cecffadfc0ae2bccc0110d6dbf22b24c8745c4ec8b12af68ae` |
+| SHA256 lock | `26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53` |
 
-Both direct integration runs reached all three successful read-only removal plans and failed at the first PTY assertion. A local Bash reproduction demonstrated that `declare -f` serializes heredoc followed by `||` into invalid shell syntax. The canonical module now runs from its original file (or the private temporary copy written by the installer), without function serialization. The previous renderer version gate is replaced with reuse of the current downloaded/installed renderer; incomplete removal retains role and ownership metadata. No release authorization until actual integration and TP admission are confirmed.
+Предыдущий DNS EOF в 49371473847 не воспроизвёлся при повторе Direct на той же ревизии (затем остановка на старом CA), и все шесть сетевых сценариев 49385188416 прошли. DNS-код не изменён. Исправление PTY: канонический деинсталлятор выполняется из собственного файла, а не через сериализацию declare -f. Исправление CA — только тестовое, без отключения TLS. Отдельная целевая native проверка очистки firewalld/UFW добавлена в существующий preflight, поскольку штатный firewall-тест не проверял блок удаления. Её итог фиксируется после фактического завершения CI.
 
-R09 visual review: exact v2 renderer excerpt (verified matching content fingerprint) rendered locally in Chromium at 1280 and 390 CSS pixels in light/dark mode. All 18 HTML pages checked for horizontal overflow; all three homepage layouts reviewed visually. Browser network navigation was blocked by the local sandbox, so the exact CSS was inlined for this presentation-only review. Native file/link and migration unit tests remain the separate check. Added an actual Teleport/Traefik fixture to the direct removal test: new authenticated SSH connections on both sides of each removal, with independent route/rule/nft preservation. Results are not assumed until CI passes.
-
-The corrective revision records the immediately preceding UDP runtime values in one boot-local, root-only file, mirroring the existing BBR policy. It restores only values still equal to those applied by HYTR. Historical or externally modified values are not guessed. The downloaded installer retains a private copy of its own renderer for removal even if the historical installed command is missing. Raw standalone removal with no available renderer still preserves uncertain historical website/nginx data and returns a partial result rather than guessing.
+Ограничения: лабораторные испытания на одноразовых GitHub runner с реальными бинарниками и systemd; действующие VPS владельца не изменялись. Публичный ACME и реальные внешние сценарии не объявляются PASS. Исторические UDP sysctl, общие DNS, hosts, swap и другие параметры без исходных данных не угадываются; чужие изменения сохраняются. Для неизвестных исторических сайтов/nginx может понадобиться актуальный установщик или ручная проверка; частичное удаление возвращает 3 с сохранением метаданных. Публикация — только существующим workflow после зелёного main, фактическое состояние и SHA256 — на странице Releases.
