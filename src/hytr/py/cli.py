@@ -3,7 +3,7 @@ COMMANDS = {
     'hy': hy_cmd,
     "render": render, "creds": creds_cmd, "key-encode": key_encode, "decoy": decoy, "decoy-owned": lambda args: 0 if len(args) == 4 and decoy_owned(*args) else 1, "users": users_table,
     "ep": ep_cmd, "sets": wanted_sets, "sets-init": init_sources, "rule-count": rule_count,
-    "domain-normalize": domain_normalize, "domain-change": domain_change, "guard-targets": guard_targets, "next-ip": next_ip, "clients": clients_table, "udp-test": udp_test,
+    "domain-normalize": domain_normalize, "domain-change": domain_change, "domain-replace": domain_replace, "guard-targets": guard_targets, "next-ip": next_ip, "clients": clients_table, "udp-test": udp_test,
 }
 
 

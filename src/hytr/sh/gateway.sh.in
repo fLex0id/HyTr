@@ -216,14 +216,87 @@ ru_download() { # effective policy overrides (pairs), one immutable generation
 
 ru_update() {
   [[ $(cf RU_DIRECT 0) == 1 ]] || { note "Режим «российские сайты напрямую» выключен — обновлять нечего"; return 0; }
-  ru_download || { warn "Обновление списков не выполнено"; return 1; }
+  ru_download || {
+    warn "Обновление списков не выполнено"
+    if ! ru_local_valid "$(cf RU_GENERATION)"; then
+      warn "Активное поколение непригодно; проверяю локальный резерв"
+      ru_local_restore || warn "Пригодный локальный резерв не найден"
+    fi
+    return 1
+  }
   if (( RU_CHANGED )); then ok "Новое поколение списков проверено и применено"; else ok "Списки актуальны"; fi
 }
 
+ru_local_valid() { # generation name; validate against the current policy, including all required files
+  local gen=$1 dir=$RULES_DIR kind tag url s rc=0
+  local -a override=()
+  if [[ -n $gen ]]; then
+    [[ $gen =~ ^gen-[0-9]{14}-[a-zA-Z0-9]{6}$ ]] || return 1
+    dir=$RULES_DIR/$gen
+    [[ -s $dir/sources.conf ]] || return 1
+    override=(RU_GENERATION "$gen")
+  fi
+  s=$(mktemp -d) || return 1
+  if ! TT_SB_VERSION="$(sb_version)" py render singbox "$s" RU_DIRECT 1 "${override[@]}" >>"$LOG" 2>&1 ||
+     ! "$SB_BIN" check -c "$s/config.json" >>"$LOG" 2>&1; then
+    rm -rf "${s:?}"; return 1
+  fi
+  # The renderer has selected only the policy's required tags; validate every
+  # referenced SRS in full, not just its existence or binary header.
+  local sets
+  sets=$(python3 - "$s/config.json" "$dir" <<'PY'
+import json, os, sys
+c = json.load(open(sys.argv[1]))
+manifest = os.path.join(sys.argv[2], "sources.conf")
+kinds = {}
+if os.path.isfile(manifest):
+    for line in open(manifest):
+        kind, tag, _ = line.split()
+        kinds[tag] = kind
+for r in c["route"].get("rule_set", []):
+    path = r["path"]
+    if os.path.dirname(path) != sys.argv[2]:
+        raise ValueError("unexpected generation path")
+    print(kinds.get(r["tag"], "ip" if r["tag"] == "geoip-ru" else "domain") + " " + path)
+PY
+  ) || rc=1
+  if (( rc == 0 )); then
+    while read -r kind tag; do
+      [[ -n $tag ]] && ru_count "$kind" "$tag" >/dev/null || { rc=1; break; }
+    done <<<"$sets"
+  fi
+  rm -rf "${s:?}"
+  return "$rc"
+}
+
+ru_local_restore() {
+  local gen active directory
+  active=$(cf RU_GENERATION)
+  local -a candidates=("$active")
+  while IFS= read -r directory; do
+    gen=${directory##*/}
+    [[ $gen == "$active" ]] || candidates+=("$gen")
+  done < <(find "$RULES_DIR" -mindepth 1 -maxdepth 1 -type d -name 'gen-*' 2>/dev/null | sort -r)
+  for gen in "${candidates[@]}"; do
+    ru_local_valid "$gen" || continue
+    local HY_TUNNEL_OPTIONAL=1
+    if [[ -n $gen ]]; then
+      gw_set RU_DIRECT 1 RU_GENERATION "$gen" || return 1
+    else
+      gw_set RU_DIRECT 1 || return 1
+    fi
+    ok "Используется проверенное локальное поколение: ${gen:-legacy}"
+    return 0
+  done
+  return 1
+}
+
 ru_enable() {
-  systemctl is-active --quiet sing-box || die "sing-box не запущен: списки скачиваются через туннель"
-  note "Загружаю списки через туннель…"
-  ru_download RU_DIRECT 1 || die "Режим не включён — прежняя конфигурация сохранена"
+  systemctl is-active --quiet sing-box || die "sing-box не запущен: сначала hytr enable"
+  if ! ru_local_restore; then
+    note "Пригодного локального поколения нет; загружаю списки через туннель…"
+    ru_download RU_DIRECT 1 || die "Режим не включён — прежняя конфигурация сохранена"
+  fi
   ok "Российские сайты идут напрямую · DNS: $(ru_dns_name "$(cf RU_DNS yandex)" "$(cf RU_DNS_CUSTOM)") · списки обновляются раз в неделю"
 }
 
@@ -232,10 +305,11 @@ ru_disable() { gw_set RU_DIRECT 0 && ok "Режим выключен: весь �
 norm_dom() { py domain-normalize "$1"; }
 
 ru_exc_change() {
-  local kind=$1 d=$2 bk
+  local kind=$1 d=$2 bk op=domain-change
+  if [[ $kind == edit-* ]]; then op=domain-replace; kind=${kind#edit-}; fi
   bk=$(mktemp -d) || return 1
   snapshot_files "$bk" "$ETC" ru-direct.list ru-proxy.list || { rm -rf "${bk:?}"; return 1; }
-  if py domain-change "$kind" "$d" &&
+  if py "$op" "$kind" "$d" &&
      { [[ $(cf RU_DIRECT 0) != 1 ]] || gw_apply >>"$LOG" 2>&1; }; then
     rm -rf "${bk:?}"; return 0
   fi
@@ -246,6 +320,47 @@ ru_exc_change() {
     warn "Откат исключений не подтверждён; копия: $bk"
   fi
   return 1
+}
+
+ru_exc_fingerprint() {
+  if [[ -f $1 && ! -L $1 ]]; then sha256sum -- "$1" | awk '{print $1}'
+  elif [[ ! -e $1 && ! -L $1 ]]; then printf 'missing\n'
+  else return 1; fi
+}
+
+ru_exc_editor() ( # no global lock while the human is editing; commit reacquires it
+  local kind=$1 path editor work baseline
+  [[ -t 0 && -t 1 ]] || { warn "Редактор требует терминал"; return 1; }
+  case $kind in direct) path=$EXC_D;; proxy) path=$EXC_P;; *) return 1;; esac
+  if command -v nano >/dev/null; then editor=nano
+  elif command -v vi >/dev/null; then editor=vi
+  else warn "Установите nano или vi"; return 1; fi
+  work=$(mktemp -d) || return 1
+  trap 'rm -rf -- "$work"' EXIT
+  baseline=$(ru_exc_fingerprint "$path") || return 1
+  if [[ $baseline == missing ]]; then
+    printf '# Один домен на строку. # и // — комментарии.\n' >"$work/list"
+  else
+    cp -- "$path" "$work/list" || return 1
+    [[ $(ru_exc_fingerprint "$work/list") == "$baseline" ]] || { warn "Список изменился; откройте его заново"; return 1; }
+  fi
+  chmod 600 "$work/list" || return 1
+  while :; do
+    "$editor" "$work/list" || return 1
+    if [[ $baseline != missing && $(ru_exc_fingerprint "$work/list") == "$baseline" ]]; then note "Без изменений"; return 0; fi
+    if "$BIN" ru "edit-$kind" "$work/list" "$baseline"; then return 0; fi
+    yesno "Вернуться в редактор?" y || return 1
+  done
+)
+
+ru_exc_commit() {
+  local kind=$1 input=$2 baseline=$3 path
+  case $kind in direct) path=$EXC_D;; proxy) path=$EXC_P;; *) return 1;; esac
+  [[ -f $input && ! -L $input ]] || { warn "Файл редактора недоступен"; return 1; }
+  [[ $(ru_exc_fingerprint "$path") == "$baseline" ]] || { warn "Список изменился параллельно; откройте его заново"; return 1; }
+  if [[ $baseline != missing && $(ru_exc_fingerprint "$input") == "$baseline" ]]; then note "Без изменений"; return 0; fi
+  ru_exc_change "edit-$kind" "$input" || return 1
+  ok "Пользовательский список сохранён"
 }
 
 ru_exc_add() {
@@ -266,8 +381,8 @@ ru_exc_del() {
 
 ru_exc_list() {
   section "Исключения"
-  printf '  %sНапрямую (если нет более приоритетного защитного правила)%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_D ]]; then sed 's/^/    /' "$EXC_D"; else note "    —"; fi
-  printf '  %sВсегда через туннель%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_P ]]; then sed 's/^/    /' "$EXC_P"; else note "    —"; fi
+  printf '  %sНапрямую (приоритет над другими доменными списками)%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_D ]]; then sed 's/^/    /' "$EXC_D"; else note "    —"; fi
+  printf '  %sЧерез туннель (после direct)%s\n' "$c_dim" "$c_0"; if [[ -s $EXC_P ]]; then sed 's/^/    /' "$EXC_P"; else note "    —"; fi
 }
 
 ru_set_policy() {

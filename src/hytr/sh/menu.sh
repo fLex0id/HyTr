@@ -127,15 +127,15 @@ hy_ru_menu() {
   local c d
   while :; do
     conf_load; banner "Маршрутизация" ""; mi 1 "Состояние"; mi 2 "Включить"; mi 3 "Выключить"; mi 4 "Обновить списки"
-    mi 5 "Исключение direct"; mi 6 "Исключение proxy"; mi 7 "Удалить исключение"; mi 8 "Список исключений"; mi 9 "UDP: auto/tunnel/block"; mi 10 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 11 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 13 "Почему выбран маршрут домена"; mi 0 "Назад"; mpick c
+    mi 5 "Список российского выхода"; mi 6 "Список зарубежного выхода"; mi 7 "UDP: auto/tunnel/block"; mi 8 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 9 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 10 "Защитный список" "$(cf RU_GUARD 1)"; mi 11 "Почему выбран маршрут домена"; mi 0 "Назад"; mpick c
     case $c in
       1) "$BIN" ru status ;; 2) "$BIN" ru enable ;; 3) "$BIN" ru disable ;; 4) "$BIN" ru update ;;
-      5|6|7) d=; ask d "Домен" "" "" ""; case $c in 5) "$BIN" ru add-direct "$d" ;; 6) "$BIN" ru add-proxy "$d" ;; 7) "$BIN" ru del "$d" ;; esac ;;
-      8) "$BIN" ru exceptions ;;
-      9) d=; choose d "UDP" "$(cf UDP_MODE tunnel)" "auto|Проверить|" "tunnel|Туннель|" "block|Блокировать|"; "$BIN" udp "$d" ;;
-      13) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;
-      10|11|12) d=; local default key
-        case $c in 10) default=$(cf RU_SUFFIX 1); key=suffix;; 11) default=$(cf RU_GEOIP 0); key=geoip;; 12) default=$(cf RU_GUARD 1); key=guard;; esac
+      5) "$BIN" ru edit-direct ;;
+      6) "$BIN" ru edit-proxy ;;
+      7) d=; choose d "UDP" "$(cf UDP_MODE tunnel)" "auto|Проверить|" "tunnel|Туннель|" "block|Блокировать|"; "$BIN" udp "$d" ;;
+      11) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;
+      8|9|10) d=; local default key
+        case $c in 8) default=$(cf RU_SUFFIX 1); key=suffix;; 9) default=$(cf RU_GEOIP 0); key=geoip;; 10) default=$(cf RU_GUARD 1); key=guard;; esac
         choose d "Режим" "$default" "0|Выключить|" "1|Включить|"; "$BIN" ru "$key" "$d" ;;
       0|q|Q|"") return ;; *) warn "Неизвестный пункт" ;;
     esac

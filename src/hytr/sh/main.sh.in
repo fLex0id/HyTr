@@ -249,7 +249,7 @@ gw_health() {
 hy_set_optional() { # команда подкоманда
   HY_TUNNEL_OPTIONAL=0
   case $1:${2:-} in
-    add:*|del:*|remove:*|revoke:*|obfs:*|hop:*|renew:*|cert:*|enable:*|udp:tunnel|udp:block|ru:add-direct|ru:add-proxy|ru:del|ru:disable)
+    add:*|del:*|remove:*|revoke:*|obfs:*|hop:*|renew:*|cert:*|enable:*|udp:tunnel|udp:block|ru:add-direct|ru:add-proxy|ru:del|ru:edit-direct|ru:edit-proxy|ru:disable)
       HY_TUNNEL_OPTIONAL=1 ;;
     # apply (в том числе после обновления): не требуем туннель, только если он не работал и до изменения
     apply:*) tunnel_alive || HY_TUNNEL_OPTIONAL=1 ;;
@@ -555,6 +555,7 @@ hytr $SELF_VERSION · Hysteria2 + TrustTunnel
   gateway: add NAME | del NAME | list | show NAME | qr NAME
            obfs salamander|none|gecko | hop [A-B|off] | endpoint | repin | ru status|update|enable|disable
            ru add-direct DOMAIN | add-proxy DOMAIN | del DOMAIN | exceptions
+           ru edit-direct | edit-proxy   редактирование пользовательских списков
            udp auto|tunnel|block | disable | enable | renew
            ingress [status|ipv4|ipv6|dual] [IP]
            show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]
@@ -574,6 +575,11 @@ hytr_manage() {
   if [[ -z $cmd ]]; then
     # Presence of configuration, not service health, selects management.
     if [[ -e $CONF || -L $CONF ]]; then cmd=menu; else cmd=install; fi
+  fi
+  if [[ $cmd == ru && ( $r == edit-direct || $r == edit-proxy ) && $# == 2 ]]; then
+    [[ $(cf EDITION) == hytr ]] || die "Нет конфигурации HYTR"
+    need_role gateway
+    ru_exc_editor "${r#edit-}"; return
   fi
   if [[ $cmd == install ]]; then hytr_install_start; fi
   if [[ $cmd == menu ]]; then
@@ -714,6 +720,7 @@ hytr_manage() {
         status) ru_status ;; update) ru_update ;; enable) ru_enable ;; disable) ru_disable ;;
         add-direct) ru_exc_add direct "${3:-}" ;; add-proxy) ru_exc_add proxy "${3:-}" ;;
         del) ru_exc_del "${3:-}" ;; exceptions) ru_exc_list ;;
+        edit-direct|edit-proxy) [[ $# == 4 ]] || die "Используйте hytr ru $r"; ru_exc_commit "${r#edit-}" "$3" "$4" ;;
         suffix|geoip|guard) [[ ${3:-} == 0 || ${3:-} == 1 ]] || die "Укажите 0 или 1"
           case $r in suffix) ru_set_policy RU_SUFFIX "$3";; geoip) ru_set_policy RU_GEOIP "$3";; guard) ru_set_policy RU_GUARD "$3";; esac ;;
         *) die "Неизвестная команда ru" ;;

@@ -384,6 +384,8 @@ def normalize_domain(raw):
         if parsed.scheme not in ("http", "https") or parsed.username or parsed.password or not parsed.hostname:
             raise ValueError("invalid URL")
         item = parsed.hostname
+    if item.startswith("*."):
+        item = item[2:]
     item = item.lstrip(".").rstrip(".")
     item = item.encode("idna").decode("ascii")
     labels = item.split(".")
@@ -404,24 +406,71 @@ def domain_normalize(args):
     return 0
 
 
-def read_domains(path):
-    out = []
+def domain_rows(path):
+    """Preserve raw lines; normalize only the matching representation."""
     try:
-        lines = read_text(path).splitlines()
+        lines = read_text(path).splitlines(keepends=True)
     except FileNotFoundError:
-        return out
-    for raw in lines:
-        item = raw.split("#", 1)[0].strip()
-        if not item:
+        return []
+    rows, errors = [], []
+    for number, raw in enumerate(lines, 1):
+        item = raw.strip()
+        if not item or item.startswith(("#", "//")):
+            rows.append((raw, None))
             continue
         try:
-            item = normalize_domain(item)
+            rows.append((raw, normalize_domain(item.split("#", 1)[0].strip())))
         except (ValueError, UnicodeError):
-            warn("некорректный домен в %s" % path)
-            continue
-        if item not in out:
-            out.append(item)
-    return out
+            errors.append(f"{path}:{number}: некорректный домен: {item[:160]!r}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return rows
+
+
+def read_domains(path):
+    try:
+        return list(dict.fromkeys(dom for _, dom in domain_rows(path) if dom is not None))
+    except (OSError, ValueError, UnicodeError) as exc:
+        die(str(exc))
+
+
+def domain_overlaps(direct, proxy):
+    """Report each matching pair, including parent/child suffixes."""
+    ds, ps = set(direct), set(proxy)
+    def ancestors(dom):
+        labels = dom.split(".")
+        return (".".join(labels[i:]) for i in range(len(labels)))
+    pairs = {(d, p) for d in ds for p in ancestors(d) if p in ps}
+    pairs.update((d, p) for p in ps for d in ancestors(p) if d in ds)
+    return sorted(pairs)
+
+
+def domain_report(direct, proxy):
+    overlaps = domain_overlaps(direct, proxy)
+    if overlaps:
+        warn(f"Пересечений: {len(overlaps)}; российский список имеет приоритет.")
+        for d, p in overlaps[:20]:
+            warn(f"direct {d} / proxy {p}")
+    return overlaps
+
+
+def domain_replace(args):
+    if len(args) != 2 or args[0] not in ("direct", "proxy"):
+        die("domain-replace: direct|proxy FILE")
+    kind, source = args
+    target = EXC_DIRECT if kind == "direct" else EXC_PROXY
+    try:
+        rows = domain_rows(source)
+        if not os.path.isfile(source):
+            raise ValueError("файл редактора отсутствует")
+        domains = list(dict.fromkeys(dom for _, dom in rows if dom is not None))
+        other = read_domains(EXC_PROXY if kind == "direct" else EXC_DIRECT)
+        domain_report(domains, other) if kind == "direct" else domain_report(other, domains)
+        write_file(target, "".join(raw for raw, _ in rows), 0o600)
+        print(f"Доменов: {len(domains)}")
+    except (OSError, ValueError, UnicodeError) as exc:
+        die(str(exc))
+    return 0
 
 
 def domain_change(args):
@@ -429,11 +478,24 @@ def domain_change(args):
         die("domain-change: direct|proxy|del DOMAIN")
     try:
         kind, dom = args[0], normalize_domain(args[1])
-        for name, path in (("direct", EXC_DIRECT), ("proxy", EXC_PROXY)):
-            items = [item for item in read_domains(path) if item != dom]
-            if kind == name:
-                items.append(dom)
-            write_file(path, "".join(item + "\n" for item in items), 0o600)
+        direct, proxy = domain_rows(EXC_DIRECT), domain_rows(EXC_PROXY)
+        changes = []
+        for name, path, rows in (("direct", EXC_DIRECT, direct), ("proxy", EXC_PROXY, proxy)):
+            if kind == "del":
+                new = [(raw, entry) for raw, entry in rows if entry != dom]
+            elif kind == name and not any(entry == dom for _, entry in rows):
+                new = rows + [(("\n" if rows and not rows[-1][0].endswith("\n") else "") + dom + "\n", dom)]
+            else:
+                new = rows
+            if new != rows:
+                changes.append((path, "".join(raw for raw, _ in new)))
+            if name == "direct":
+                direct = new
+            else:
+                proxy = new
+        domain_report([d for _, d in direct if d], [d for _, d in proxy if d])
+        for path, content in changes:
+            write_file(path, content, 0o600)
     except (OSError, ValueError, UnicodeError) as exc:
         die("не удалось изменить исключения: %s" % exc)
     return 0
@@ -516,20 +578,20 @@ def build_base_singbox(c):
                             "detour": "proxy"})
         direct["domain_resolver"] = {"server": "dns-ru", "strategy": "ipv4_only"}
         exc_p, exc_d = read_domains(EXC_PROXY), read_domains(EXC_DIRECT)
-        # Приоритет: исключения «через туннель» > заблокированные в РФ > исключения «напрямую» > российские
-        if exc_p:
-            dns_rules.append({"domain_suffix": exc_p, "action": "route", "server": "dns-remote"})
-            proxy_rule({"domain_suffix": exc_p})
-        if grd:
-            dns_rules.append({"rule_set": grd, "action": "route", "server": "dns-remote"})
-            proxy_rule({"rule_set": grd})
+        # R11: direct > proxy > Russian Geosite/GOV > blocked > suffix > GeoIP.
         if exc_d:
             dns_rules.append({"domain_suffix": exc_d, "action": "route", "server": "dns-ru"})
             rules.append({"domain_suffix": exc_d, "action": "route", "outbound": "direct"})
+        if exc_p:
+            dns_rules.append({"domain_suffix": exc_p, "action": "route", "server": "dns-remote"})
+            proxy_rule({"domain_suffix": exc_p})
         dns_rules.append({"domain_suffix": GOV_SUFFIX, "action": "route", "server": "dns-ru"})
         rules.append({"domain_suffix": GOV_SUFFIX, "action": "route", "outbound": "direct"})
         dns_rules.append({"rule_set": dom, "action": "route", "server": "dns-ru"})
         rules.append({"rule_set": dom, "action": "route", "outbound": "direct"})
+        if grd:
+            dns_rules.append({"rule_set": grd, "action": "route", "server": "dns-remote"})
+            proxy_rule({"rule_set": grd})
         if suffix:
             tld = ["ru", "su", "xn--p1ai"]
             dns_rules.append({"domain_suffix": tld, "action": "route", "server": "dns-ru"})
