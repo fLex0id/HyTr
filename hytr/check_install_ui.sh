@@ -91,6 +91,35 @@ grep -F 'choose family "Семейство IP клиентского входа"
 grep -F 'choose mode "Обфускация" "$(cf HY_MODE salamander)" "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется поддержка клиента"' dist/hytr.sh
 echo 'PASS DNS defaults, existing/explicit values, DNS labels, consistent obfuscation order'
 
+# Existing UI fixture: exercise the changed defaults with a real terminal and
+# an isolated read-only address inventory, not operating-system changes.
+cat >"$d/address-ui.sh" <<'ADDR_UI'
+set -euo pipefail
+source <(sed '$d' dist/hytr.sh)
+CFG=()
+hytr_dns_dependencies() { return 0; }
+hytr_hosts_prepare() { return 0; }
+hytr_ipv4_ready() { return 0; }
+hytr_ipv6_source() { return 1; }
+hytr_ipv4_device() { [[ $1 == 192.168.10.3 ]] && echo eth0; }
+hytr_ipv4_candidates() { echo 192.168.10.3; }
+hytr_egress_addresses() { echo 192.168.10.3; }
+case $1 in
+  ingress) answer=$(hytr_pick_ingress_address 0.0.0.0) ;;
+  egress-new) hytr_egress_select answer new ;;
+  egress-empty) hytr_egress_addresses() { return 0; }; hytr_egress_select answer new ;;
+  egress-saved-off) CFG[EGRESS_IP]=''; hytr_egress_select answer new ;;
+  *) exit 1 ;;
+esac
+printf 'SELECTED=%s\n' "$answer"
+ADDR_UI
+printf '\n' | script -qec "bash '$d/address-ui.sh' ingress" /dev/null | grep -F 'SELECTED=0.0.0.0'
+printf '2\n1\n' | script -qec "bash '$d/address-ui.sh' ingress" /dev/null | grep -F 'SELECTED=192.168.10.3'
+printf '\n\n' | script -qec "bash '$d/address-ui.sh' egress-new" /dev/null | grep -F 'SELECTED=192.168.10.3'
+printf '\n' | script -qec "bash '$d/address-ui.sh' egress-empty" /dev/null | tr -d '\r' | grep -Fx 'SELECTED='
+printf '\n' | script -qec "bash '$d/address-ui.sh' egress-saved-off" /dev/null | tr -d '\r' | grep -Fx 'SELECTED='
+echo 'PASS address selection defaults and saved-off preference'
+
 # Arbitrary names, both formats, all three modes. No real secrets in fixtures.
 user_names(){ printf '%s\n' custom gw; }
 tt_link(){ printf 'tt://FIXTURE-%s\n' "$1"; }

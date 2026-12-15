@@ -127,6 +127,13 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   ! grep -Fq 'counter redirect' "$d/dual-nft"
   [[ $(hytr_ingress_cmd status) == 'ipv4 10.99.0.1' ]]
   if hytr_ingress_cmd dual; then exit 1; fi
+  [[ ${CFG[HY_LISTEN]} == 10.99.0.1 ]]
+  hytr_ipv4_ready() { return 0; }
+  hytr_ipv6_source() { echo 2606:4700:abce::1; }
+  CFG[HY_LISTEN]=0.0.0.0
+  settings_transaction() { echo "unexpected settings transaction"; return 99; }
+  if hytr_ingress_cmd dual 10.99.0.1; then exit 1; fi
+  [[ ${CFG[HY_LISTEN]} == 0.0.0.0 ]]
   CFG[HY_HOP]=''
   hy_guard
   ! grep -q 'counter redirect\|counter dnat' "$d/dual-nft"

@@ -120,6 +120,7 @@ hytr_ingress_cmd() {
       [[ $selected == 0.0.0.0 ]] || hytr_ipv4_device "$selected" >/dev/null || { err "IPv4 не назначен локальному интерфейсу"; return 1; }
       ;;
     dual)
+      [[ -z $selected ]] || { err "Dual Stack не принимает выделенный IP; выберите IPv4 или IPv6 с адресом"; return 1; }
       if hytr_ingress_dedicated "$old"; then err "Выделенный IPv4 несовместим с Dual Stack. Сначала явно выполните hytr ingress ipv4 0.0.0.0"; return 1; fi
       hytr_ipv4_ready && hytr_ipv6_source >/dev/null || { err "Для Dual Stack нужны IPv4 и глобальный IPv6"; return 1; }; selected=:: ;;
     ipv6) [[ -n $selected ]] || selected=$(hytr_ipv6_source) || return 1
