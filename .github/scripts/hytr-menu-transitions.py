@@ -115,7 +115,11 @@ def scenarios(role, mode, version):
     yield 'network', 'hytr_network_menu', 'complete', inputs + choices(0)
 
 
-def snapshot(script, version, only=None):
+def snapshot(script, version, only=None, *, scenario_version=None):
+    # The script's literal banner version and the selected input sequence are
+    # independent for a patched historical reference.
+    if scenario_version is None:
+        scenario_version = version
     result = {}
     with tempfile.TemporaryDirectory() as work:
         root = Path(work); conf = root / 'tt.conf'; stub = root / 'command'
@@ -123,7 +127,7 @@ def snapshot(script, version, only=None):
         for role in ('server', 'gateway'):
             for mode in MODES:
                 conf.write_text(f'EDITION="hytr"\nROLE="{role}"\nLINK_MODE="{mode}"\nLINK_TT_PORT="8443"\nPORT="8443"\nDOMAIN="vpn.example.test"\nHY_HOST="ingress.example.test"\nHY_PORT="4433"\nHY_MODE="none"\nHY_LISTEN="::"\n')
-                for name, menu, phase, inputs in scenarios(role, mode, version):
+                for name, menu, phase, inputs in scenarios(role, mode, scenario_version):
                     for term, width in (('dumb', 48), ('xterm-256color', 120)):
                         key = f'{role}/{mode}/{name}/{term}/{width}'
                         if only is not None and key not in only:
@@ -230,7 +234,7 @@ def main():
         with tempfile.TemporaryDirectory() as work:
             updated = Path(work) / 'reference-r08-r11.sh'
             updated.write_bytes(patched)
-            expected_r11 = snapshot(updated, '0.4.4', only=r11_keys)
+            expected_r11 = snapshot(updated, '0.3.6', only=r11_keys, scenario_version='0.4.4')
         if expected_r11.keys() != r11_keys or any(reference[k] == expected_r11[k] for k in r11_keys):
             raise SystemExit('R11 expected changes absent from reference captures')
         expected.update(expected_r11)
@@ -242,6 +246,15 @@ def main():
     differences = [k for k in expected if expected[k] != candidate[k]]
     changed = {k for k in reference if reference[k] != candidate[k]}
     if differences or changed != allowed:
+        # Keep the byte comparison strict; expose the first differing byte
+        # and a bounded raw context for the next diagnosis.
+        for key in differences:
+            wanted = base64.b64decode(expected[key])
+            actual = base64.b64decode(candidate[key])
+            offset = next((i for i, (x, y) in enumerate(zip(wanted, actual)) if x != y), min(len(wanted), len(actual)))
+            print(f'{key}: first differing byte {offset}; lengths {len(wanted)}/{len(actual)}', flush=True)
+            print(f'  expected: {wanted[max(0, offset-32):offset+96]!r}', flush=True)
+            print(f'  actual:   {actual[max(0, offset-32):offset+96]!r}', flush=True)
         raise SystemExit(f'menu transition regression: {differences}; unexpected delta: {sorted(changed ^ allowed)}')
     print(f'PASS {len(reference)} complete fixture menu transition transcripts: {len(reference) - len(allowed)} unchanged, {len(allowed)} exact approved deltas, all UTF-8')
 
