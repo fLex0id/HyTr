@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/scripts/hytr-menu-transitions.py'
       - '.github/workflows/hytr-menu-characterization.yml'
+      - '.github/workflows/hytr-alpha.yml'
       - 'hytr/**'
       - 'hyt/**'
       - 'src/**'
