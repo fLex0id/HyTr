@@ -91,10 +91,13 @@ def capture(script, conf, stub, phase, menu, term, width, inputs):
             os.close(slave)
 
 
-def scenarios(role, mode):
+def scenarios(role, mode, version):
     if role == 'gateway':
         yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 99, 2, 'n') + action(4, 1, 'y') + action(5) + action(6) + action(7) + action(8, 99, '02') + action(9, 'bad', 'off') + action(10) + action(11) + action(12, 0) + action(13, 0) + action(14) + action(15) + action(16) + action(17) + action(18, 'bad', 'n') + action(18, 'y') + action(19) + action(20) + action(21) + action(22) + action(23, 0) + action(24, 0) + action(25, '') + choices(0)
-        yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 8)), []) + sum((action(i, 'example.test') for i in (5, 6, 7, 13)), []) + action(9, '') + action(10, 1) + action(11, 2) + action(12, 1) + choices('q')
+        if version == '0.4.4':
+            yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 5, 6)), []) + action(7, '') + action(8, 1) + action(9, 2) + action(10, 1) + action(11, 'example.test') + choices('q')
+        else:
+            yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 8)), []) + sum((action(i, 'example.test') for i in (5, 6, 7, 13)), []) + action(9, '') + action(10, 1) + action(11, 2) + action(12, 1) + choices('q')
         yield 'certificates', 'hy_cert_menu', 'complete', action(1) + action(2) + action(3) + choices('')
     else:
         yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 'alice') + action(5, 'alice', 'n') + action(5, 'alice', 'y') + action(6, 'alice', 'n') + action(6, 'alice', 'y') + action(7) + action(8) + action(9, 0) + action(10) + action(11) + action(12) + action(13) + action(14) + action(15) + action(16) + action(17, 0) + action(18, 0) + choices(0)
@@ -120,7 +123,7 @@ def snapshot(script, version, only=None):
         for role in ('server', 'gateway'):
             for mode in MODES:
                 conf.write_text(f'EDITION="hytr"\nROLE="{role}"\nLINK_MODE="{mode}"\nLINK_TT_PORT="8443"\nPORT="8443"\nDOMAIN="vpn.example.test"\nHY_HOST="ingress.example.test"\nHY_PORT="4433"\nHY_MODE="none"\nHY_LISTEN="::"\n')
-                for name, menu, phase, inputs in scenarios(role, mode):
+                for name, menu, phase, inputs in scenarios(role, mode, version):
                     for term, width in (('dumb', 48), ('xterm-256color', 120)):
                         key = f'{role}/{mode}/{name}/{term}/{width}'
                         if only is not None and key not in only:
@@ -179,7 +182,7 @@ def main():
         except UnicodeDecodeError as exc:
             raise SystemExit(f'invalid UTF-8 in {key}: {exc}') from exc
     expected = dict(reference, **expected_mtu)
-    if args.version in ('0.4.1', '0.4.2'):
+    if args.version in ('0.4.1', '0.4.2', '0.4.4'):
         # Re-render the immutable reference with precisely three additive
         # maintenance entries. Existing inputs and raw bytes remain the oracle.
         r08_keys = {k for k in reference if k.split('/')[2] in ('management', 'incomplete')}
@@ -204,6 +207,30 @@ def main():
             raise SystemExit('R08 expected changes absent from reference captures')
         expected.update(expected_r08)
         allowed |= r08_keys
+    if args.version == '0.4.4':
+        # Reproduce only the reviewed routing-menu delta on the immutable baseline.
+        r11_keys = {k for k in reference if k.split('/')[2] == 'routing'}
+        patches = (
+            ('mi 5 "Исключение direct"; mi 6 "Исключение proxy"; mi 7 "Удалить исключение"; mi 8 "Список исключений"; mi 9 "UDP: auto/tunnel/block"; mi 10 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 11 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 13 "Почему выбран маршрут домена";',
+             'mi 5 "Список российского выхода"; mi 6 "Список зарубежного выхода"; mi 7 "UDP: auto/tunnel/block"; mi 8 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 9 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 10 "Защитный список" "$(cf RU_GUARD 1)"; mi 11 "Почему выбран маршрут домена";'),
+            ('      5|6|7) d=; ask d "Домен" "" "" ""; case $c in 5) "$BIN" ru add-direct "$d" ;; 6) "$BIN" ru add-proxy "$d" ;; 7) "$BIN" ru del "$d" ;; esac ;;\n      8) "$BIN" ru exceptions ;;\n      9) d=; choose d "UDP"',
+             '      5) "$BIN" ru edit-direct ;;\n      6) "$BIN" ru edit-proxy ;;\n      7) d=; choose d "UDP"'),
+            ('      13) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      10|11|12) d=; local default key\n        case $c in 10) default=$(cf RU_SUFFIX 1); key=suffix;; 11) default=$(cf RU_GEOIP 0); key=geoip;; 12) default=$(cf RU_GUARD 1); key=guard;; esac',
+             '      11) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      8|9|10) d=; local default key\n        case $c in 8) default=$(cf RU_SUFFIX 1); key=suffix;; 9) default=$(cf RU_GEOIP 0); key=geoip;; 10) default=$(cf RU_GUARD 1); key=guard;; esac'),
+        )
+        patched = baseline_bytes
+        for before, after in patches:
+            if patched.count(before.encode()) != 1:
+                raise SystemExit('R11 expected unique reference menu anchor: ' + before)
+            patched = patched.replace(before.encode(), after.encode(), 1)
+        with tempfile.TemporaryDirectory() as work:
+            updated = Path(work) / 'reference-r11-only.sh'
+            updated.write_bytes(patched)
+            expected_r11 = snapshot(updated, '0.4.4', only=r11_keys)
+        if expected_r11.keys() != r11_keys or any(reference[k] == expected_r11[k] for k in r11_keys):
+            raise SystemExit('R11 expected changes absent from reference captures')
+        expected.update(expected_r11)
+        allowed |= r11_keys
     if args.output:
         args.output.mkdir(parents=True, exist_ok=True)
         for name, data in [('reference', reference), ('candidate', candidate), ('hashes', hashes), ('approved-mtu', expected_mtu)]:

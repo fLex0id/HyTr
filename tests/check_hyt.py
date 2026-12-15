@@ -60,7 +60,14 @@ def client_config(directory, settings, pem, port, bad=None, mode="salamander"):
 
 
 def check_dns():
-    for name, expected in (("foreign.test","203.0.113.8"),("direct.test","203.0.113.9"),("blocked.test","203.0.113.8")):
+    r11 = hasattr(tt, "domain_replace")
+    cases = [("foreign.test","203.0.113.8"),("direct.test","203.0.113.9"),
+             ("blocked.test","203.0.113.9" if r11 else "203.0.113.8")]
+    if r11:
+        cases += [("guard-only.test","203.0.113.8"), ("user-direct.test","203.0.113.9"),
+                  ("child.user-direct.test","203.0.113.9"), ("user-proxy.test","203.0.113.8"),
+                  ("api.user-proxy.test","203.0.113.8")]
+    for name, expected in cases:
         for proto in ([], ["+tcp"]):
             result=subprocess.check_output(ns(CLIENT_NS,"dig","@127.0.0.1","-p","1053",name,"A","+short",
                                               "+time=4","+tries=1",*proto),text=True,timeout=10)
@@ -367,9 +374,17 @@ def main(bins, mode):
                 continue
             names = ["direct.test", "blocked.test"] if tag == "geosite-category-ru" else (
                 ["blocked.test"] if kind == "guard" else [tag + ".test"])
+            if hasattr(tt, "domain_replace"):
+                if tag == "geosite-category-ru":
+                    names.append("user-proxy.test")
+                if kind == "guard":
+                    names.extend(["guard-only.test", "user-direct.test"])
             source = d / (tag + ".json")
             source.write_text(json.dumps({"version": 3, "rules": [{"domain_suffix": names}]}))
             run(sb, "rule-set", "compile", "--output", str(pathlib.Path(tt.RULES_DIR) / (tag + ".srs")), str(source))
+        if hasattr(tt, "domain_replace"):
+            pathlib.Path(tt.EXC_DIRECT).write_text("# local\nuser-direct.test\n// section\n")
+            pathlib.Path(tt.EXC_PROXY).write_text("user-proxy.test\nchild.user-direct.test\n")
         settings = {"RU_DIRECT":"1","RU_GEOIP":"0","RU_GUARD":"1","RU_SUFFIX":"0",
                     "DOH":"custom","DOH_URL":"https://"+ORIGIN+":18444/dns-query",
                     "RU_DNS":"custom","RU_DNS_CUSTOM":ORIGIN,"HY_HOST":"vpn.test","HY_PORT":"18446",

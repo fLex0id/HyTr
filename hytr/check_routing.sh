@@ -15,19 +15,19 @@ import json, sys
 path, d = sys.argv[1:]
 rules = [
     {"domain_suffix":["force.test"],"action":"route","outbound":"proxy"},
-    {"rule_set":["guard"],"action":"route","outbound":"proxy"},
-    {"rule_set":["direct"],"action":"route","outbound":"direct"}
+    {"rule_set":["direct"],"action":"route","outbound":"direct"},
+    {"rule_set":["guard"],"action":"route","outbound":"proxy"}
 ]
 dns = [{"domain_suffix":["force.test"],"server":"dns-remote"}] + [
-    {"rule_set":[tag], "server": server} for tag, server in (("guard","dns-remote"),("direct","dns-ru"))]
+    {"rule_set":[tag], "server": server} for tag, server in (("direct","dns-ru"),("guard","dns-remote"))]
 json.dump({"route":{"rules":rules,"final":"proxy","rule_set":[{"type":"local","tag":t,"path":f"{d}/{t}.srs"} for t in ("direct","guard")]},
            "dns":{"rules":dns,"final":"dns-remote"}},open(path,"w"))
 PY
 hytr_ru_explain blocked.test >"$d/blocked"
-grep -F 'Маршрут TCP: proxy' "$d/blocked"
-grep -F 'SRS:guard' "$d/blocked"
-grep -F 'ниже по приоритету: direct' "$d/blocked"
-grep -F 'DNS: dns-remote' "$d/blocked"
+grep -F 'Маршрут TCP: direct' "$d/blocked"
+grep -F 'SRS:direct' "$d/blocked"
+grep -F 'ниже по приоритету: proxy' "$d/blocked"
+grep -F 'DNS: dns-ru' "$d/blocked"
 hytr_ru_explain sub.direct.test >"$d/direct"
 grep -F 'Маршрут TCP: direct' "$d/direct"
 grep -F 'DNS: dns-ru' "$d/direct"

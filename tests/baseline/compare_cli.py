@@ -82,7 +82,7 @@ def capture(script):
 
 def expected_r08_cli(cli, version):
     """Apply exact approved R08/R10 deltas; never modify the frozen reference."""
-    if version not in ("0.4.1", "0.4.2"):
+    if version not in ("0.4.1", "0.4.2", "0.4.4"):
         return cli
     result = dict(cli)
     anchor = "  cert [status|select|renew]   источник TLS-сертификатов и продление\n"
@@ -92,10 +92,15 @@ def expected_r08_cli(cli, version):
         if value[1].count(anchor) != 1:
             raise ValueError("R08 help anchor mismatch")
         value[1] = value[1].replace(anchor, addition + anchor, 1)
-        if version == "0.4.2":
+        if version in ("0.4.2", "0.4.4"):
             value[1] = value[1].replace("ingress [status|ipv4|ipv6|dual] [IPv6]", "ingress [status|ipv4|ipv6|dual] [IP]", 1)
+        if version == "0.4.4":
+            before = "           ru add-direct DOMAIN | add-proxy DOMAIN | del DOMAIN | exceptions\n"
+            if value[1].count(before) != 1:
+                raise ValueError("R11 help anchor mismatch")
+            value[1] = value[1].replace(before, before + "           ru edit-direct | edit-proxy   редактирование пользовательских списков\n", 1)
         result[key] = value
-    if version == "0.4.2":
+    if version in ("0.4.2", "0.4.4"):
         # Exact approved R10 delta, preserving original color and spacing.
         for key, value in cli.items():
             if isinstance(value, list):

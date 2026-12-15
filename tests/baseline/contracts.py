@@ -124,7 +124,7 @@ if __name__ == "__main__":
     if args.save_reference:
         args.save_reference.write_text(reference)
     expected_candidate = reference
-    if args.version in ("0.4.1", "0.4.2"):
+    if args.version in ("0.4.1", "0.4.2", "0.4.4"):
         expected_data = json.loads(reference)
         expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
         for key, value in list(expected_data.items()):

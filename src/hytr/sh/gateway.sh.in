@@ -251,8 +251,10 @@ manifest = os.path.join(sys.argv[2], "sources.conf")
 kinds = {}
 if os.path.isfile(manifest):
     for line in open(manifest):
-        kind, tag, _ = line.split()
-        kinds[tag] = kind
+        parts = line.split("#", 1)[0].split()
+        if parts:
+            kind, tag, _ = parts
+            kinds[tag] = kind
 for r in c["route"].get("rule_set", []):
     path = r["path"]
     if os.path.dirname(path) != sys.argv[2]:
@@ -309,8 +311,14 @@ ru_exc_change() {
   if [[ $kind == edit-* ]]; then op=domain-replace; kind=${kind#edit-}; fi
   bk=$(mktemp -d) || return 1
   snapshot_files "$bk" "$ETC" ru-direct.list ru-proxy.list || { rm -rf "${bk:?}"; return 1; }
-  if py "$op" "$kind" "$d" &&
-     { [[ $(cf RU_DIRECT 0) != 1 ]] || gw_apply >>"$LOG" 2>&1; }; then
+  local rc=0 name same=1
+  py "$op" "$kind" "$d" || rc=1
+  for name in ru-direct.list ru-proxy.list; do
+    if [[ -f $bk/$name.absent && ! -e $ETC/$name && ! -L $ETC/$name ]]; then continue; fi
+    files_equal "$bk/$name" "$ETC/$name" || same=0
+  done
+  if (( same )); then rm -rf "${bk:?}"; return "$rc"; fi
+  if (( rc == 0 )) && { [[ $(cf RU_DIRECT 0) != 1 ]] || gw_apply >>"$LOG" 2>&1; }; then
     rm -rf "${bk:?}"; return 0
   fi
   if restore_files "$bk" "$ETC" ru-direct.list ru-proxy.list &&
@@ -329,7 +337,7 @@ ru_exc_fingerprint() {
 }
 
 ru_exc_editor() ( # no global lock while the human is editing; commit reacquires it
-  local kind=$1 path editor work baseline
+  local kind=$1 path editor work baseline initial
   [[ -t 0 && -t 1 ]] || { warn "Редактор требует терминал"; return 1; }
   case $kind in direct) path=$EXC_D;; proxy) path=$EXC_P;; *) return 1;; esac
   if command -v nano >/dev/null; then editor=nano
@@ -345,9 +353,10 @@ ru_exc_editor() ( # no global lock while the human is editing; commit reacquires
     [[ $(ru_exc_fingerprint "$work/list") == "$baseline" ]] || { warn "Список изменился; откройте его заново"; return 1; }
   fi
   chmod 600 "$work/list" || return 1
+  initial=$(ru_exc_fingerprint "$work/list") || return 1
   while :; do
     "$editor" "$work/list" || return 1
-    if [[ $baseline != missing && $(ru_exc_fingerprint "$work/list") == "$baseline" ]]; then note "Без изменений"; return 0; fi
+    if [[ $(ru_exc_fingerprint "$work/list") == "$initial" ]]; then note "Без изменений"; return 0; fi
     if "$BIN" ru "edit-$kind" "$work/list" "$baseline"; then return 0; fi
     yesno "Вернуться в редактор?" y || return 1
   done
