@@ -43,6 +43,10 @@ cmp "$fixture/empty" "$EXC_D"
 before=$(wc -l <"$fixture/applies")
 ru_exc_commit direct "$fixture/empty" "$(ru_exc_fingerprint "$EXC_D")"
 [[ $(wc -l <"$fixture/applies") == "$before" ]]
+# A genuinely zero-byte file is valid as well as a comment-only file.
+: >"$fixture/zero"
+ru_exc_commit proxy "$fixture/zero" "$(ru_exc_fingerprint "$EXC_P")"
+[[ -f $EXC_P && ! -s $EXC_P ]]
 python3 - "$fixture/embedded.py" "$fixture" <<'PY'
 import importlib.util, pathlib, sys
 s=importlib.util.spec_from_file_location("embedded",sys.argv[1])

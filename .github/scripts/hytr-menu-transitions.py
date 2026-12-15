@@ -208,8 +208,12 @@ def main():
         expected.update(expected_r08)
         allowed |= r08_keys
     if args.version == '0.4.4':
-        # Reproduce only the reviewed routing-menu delta on the immutable baseline.
-        r11_keys = {k for k in reference if k.split('/')[2] == 'routing'}
+        # Reproduce the reviewed routing-menu delta on top of R08. The main
+        # gateway menu also visits the routing submenu (action 12, then 0).
+        # Preserve its already approved R08 entries and compare the combined
+        # raw transcript, not only the standalone routing submenu.
+        r11_keys = {k for k in reference if k.split('/')[2] == 'routing'
+                    or (k.startswith('gateway/') and k.split('/')[2] == 'management')}
         patches = (
             ('mi 5 "Исключение direct"; mi 6 "Исключение proxy"; mi 7 "Удалить исключение"; mi 8 "Список исключений"; mi 9 "UDP: auto/tunnel/block"; mi 10 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 11 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 12 "Защитный список" "$(cf RU_GUARD 1)"; mi 13 "Почему выбран маршрут домена";',
              'mi 5 "Список российского выхода"; mi 6 "Список зарубежного выхода"; mi 7 "UDP: auto/tunnel/block"; mi 8 "Доменные суффиксы .ru/.su/.рф" "$(cf RU_SUFFIX 1)"; mi 9 "GeoIP при неизвестном домене" "$(cf RU_GEOIP 0)"; mi 10 "Защитный список" "$(cf RU_GUARD 1)"; mi 11 "Почему выбран маршрут домена";'),
@@ -218,13 +222,13 @@ def main():
             ('      13) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      10|11|12) d=; local default key\n        case $c in 10) default=$(cf RU_SUFFIX 1); key=suffix;; 11) default=$(cf RU_GEOIP 0); key=geoip;; 12) default=$(cf RU_GUARD 1); key=guard;; esac',
              '      11) d=; ask d "Домен" "" "" ""; "$BIN" ru explain "$d" ;;\n      8|9|10) d=; local default key\n        case $c in 8) default=$(cf RU_SUFFIX 1); key=suffix;; 9) default=$(cf RU_GEOIP 0); key=geoip;; 10) default=$(cf RU_GUARD 1); key=guard;; esac'),
         )
-        patched = baseline_bytes
+        # 'patched' retains exactly the R08 changes above.
         for before, after in patches:
             if patched.count(before.encode()) != 1:
                 raise SystemExit('R11 expected unique reference menu anchor: ' + before)
             patched = patched.replace(before.encode(), after.encode(), 1)
         with tempfile.TemporaryDirectory() as work:
-            updated = Path(work) / 'reference-r11-only.sh'
+            updated = Path(work) / 'reference-r08-r11.sh'
             updated.write_bytes(patched)
             expected_r11 = snapshot(updated, '0.4.4', only=r11_keys)
         if expected_r11.keys() != r11_keys or any(reference[k] == expected_r11[k] for k in r11_keys):
