@@ -179,7 +179,7 @@ def main():
         except UnicodeDecodeError as exc:
             raise SystemExit(f'invalid UTF-8 in {key}: {exc}') from exc
     expected = dict(reference, **expected_mtu)
-    if args.version == '0.4.1':
+    if args.version in ('0.4.1', '0.4.2'):
         # Re-render the immutable reference with precisely three additive
         # maintenance entries. Existing inputs and raw bytes remain the oracle.
         r08_keys = {k for k in reference if k.split('/')[2] in ('management', 'incomplete')}

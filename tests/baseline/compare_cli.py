@@ -81,8 +81,8 @@ def capture(script):
 
 
 def expected_r08_cli(cli, version):
-    """Only the exact approved help addition; never modify the frozen reference."""
-    if version != "0.4.1":
+    """Apply exact approved R08/R10 deltas; never modify the frozen reference."""
+    if version not in ("0.4.1", "0.4.2"):
         return cli
     result = dict(cli)
     anchor = "  cert [status|select|renew]   источник TLS-сертификатов и продление\n"
@@ -92,7 +92,46 @@ def expected_r08_cli(cli, version):
         if value[1].count(anchor) != 1:
             raise ValueError("R08 help anchor mismatch")
         value[1] = value[1].replace(anchor, addition + anchor, 1)
+        if version == "0.4.2":
+            value[1] = value[1].replace("ingress [status|ipv4|ipv6|dual] [IPv6]", "ingress [status|ipv4|ipv6|dual] [IP]", 1)
         result[key] = value
+    if version == "0.4.2":
+        # Exact approved R10 delta, preserving original color and spacing.
+        for key, value in cli.items():
+            if isinstance(value, list):
+                continue
+            lines = value.split("\r\n")
+            start = next(i for i, line in enumerate(lines) if "Новая установка" in line)
+            def change(line, before, after):
+                if before not in line:
+                    raise ValueError("R10 reference anchor: " + before)
+                return line.replace(before, after, 1)
+            def entry(line, number, name, new_number, new_name):
+                return change(change(line, f"{number:2d}", f"{new_number:2d}"), f"{name:30}", f"{new_name:30}")
+            def note(i, old, new):
+                return change(lines[start+i], old, new)
+            old = lines[start:start+17]
+            expected = [
+                note(0, "Новая установка", "Основной режим"),
+                entry(old[5], 2, "Reverse interserver link", 1, "Reverse Link (рекомендуется)"),
+                note(6, "Обратное межсерверное соединение", "VPS-2 инициирует соединение с VPS-1."),
+                note(7, "Начните с VPS-1", "Начните с VPS-1; TrustTunnel в приватном канале."),
+                note(8, "VPS-1 (п. 2)", "VPS-1 (п. 1)"),
+                "",
+                note(0, "Новая установка", "Альтернативные режимы"),
+                entry(old[9], 3, "Direct interserver link", 2, "Direct Link"),
+                note(10, "Прямое соединение через межсерверный транспорт", "VPS-1 инициирует соединение с VPS-2."),
+                note(11, "Начните с VPS-2", "Начните с VPS-2; TrustTunnel в приватном канале."),
+                note(12, "VPS-2 (п. 3)", "VPS-2 (п. 2)"),
+                entry(old[1], 1, "Direct TrustTunnel", 3, "Direct TrustTunnel"),
+                old[2], old[3],
+                old[4].replace("(п. 1,", "(п. 3,"),
+                "", note(14, "Продолжение установки", "Сопряжение и выход"),
+                entry(old[15], 4, "Join by pairing code", 4, "Подключить второй VPS"),
+                old[16],
+            ]
+            lines[start:start+17] = expected
+            result[key] = "\r\n".join(lines).replace("→ пункт 1 → роль шлюза", "→ пункт 3 → роль шлюза", 1)
     return result
 
 
@@ -127,4 +166,4 @@ if __name__ == "__main__":
     differences = [key for key in expected if expected[key] != actual[key]]
     if differences:
         raise SystemExit(f"CLI differences: {differences}")
-    print(f"PASS {len(original)} CLI and PTY comparisons (only approved version and exact R08 help delta)")
+    print(f"PASS {len(original)} CLI and PTY comparisons (only approved version and exact R08/R10 deltas)")

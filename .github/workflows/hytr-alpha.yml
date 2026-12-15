@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml', 'components.toml', 'components.lock.json', 'build/**', 'config/**']
   workflow_dispatch:
 permissions:
@@ -209,7 +209,7 @@ jobs:
           sha256sum dist/hytr.sh > "$RUNNER_TEMP/tested-hytr.sha256"
           sha256sum components.lock.json > "$RUNNER_TEMP/tested-lock.sha256"
       - name: Compare release CLI and PTY transcripts at gate A
-        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/main')
+        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/feature/hytr-0.4.2' || github.ref == 'refs/heads/main')
         run: |
           set -euo pipefail
           curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
@@ -272,6 +272,7 @@ jobs:
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_IPV6=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_OUTER_DUAL=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_CROSS=1 python3 tests/check_hytr.py "$1" gecko' check "$RUNNER_TEMP/tt-bins"
+          sudo unshare -n -m --propagation private bash -c 'ip link set lo up; TEST_INGRESS_IPV4=1 python3 tests/check_hytr.py "$1" salamander' check "$RUNNER_TEMP/tt-bins"
       - name: Actual installed menus, removal and TP access
         if: ${{ !cancelled() && matrix.mode == 'direct' && steps.direct-fixtures.outcome == 'success' }}
         run: |

@@ -1,4 +1,4 @@
-# HYTR 0.4.0
+# HYTR 0.4.2 — кандидат
 
 Автономный сетевой шлюз для двух VPS. Полное актуальное руководство, режимы, команды, требования и описание структуры: [README проекта](https://github.com/fLex0id/HyTr#readme).
 
@@ -7,3 +7,5 @@
 Установка (root): скачать `hytr.sh` и `hytr.sh.sha256` из [релиза](https://github.com/fLex0id/HyTr/releases/latest), выполнить `sha256sum -c hytr.sh.sha256 && bash hytr.sh install`. Управление: `hytr`. Удаление: `bash hytr-uninstall.sh` после проверки его SHA256. При обновлении существующей пары использовать `hytr update`, не деинсталлятор.
 
 Исходники собираются `python3 hytr/build.py`; установщик не требует сборки на VPS. Утверждённые компоненты определены lock-файлом. Подробности и планы: [VALIDATION](https://github.com/fLex0id/HyTr/blob/main/docs/VALIDATION.md), [ROADMAP](https://github.com/fLex0id/HyTr/blob/main/docs/ROADMAP.md).
+
+Изменения кандидата и порядок нового меню: [README](../README.md). Стабильная версия 0.4.1 до отдельного разрешения на выпуск.
