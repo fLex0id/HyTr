@@ -111,7 +111,7 @@ case $1 in
   egress-saved-off) CFG[EGRESS_IP]=''; hytr_egress_select answer new ;;
   *) exit 1 ;;
 esac
-printf 'SELECTED=%s\n' "$answer"
+printf '\nSELECTED=%s\n' "$answer"
 ADDR_UI
 printf '\n' | script -qec "bash '$d/address-ui.sh' ingress" /dev/null | grep -F 'SELECTED=0.0.0.0'
 printf '2\n1\n' | script -qec "bash '$d/address-ui.sh' ingress" /dev/null | grep -F 'SELECTED=192.168.10.3'
