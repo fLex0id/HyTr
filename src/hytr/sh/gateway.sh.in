@@ -377,7 +377,7 @@ ru_exc_add() {
   [[ -n $d ]] || ask d "Домен (поддомены тоже)" "" "" ""
   d=$(norm_dom "$d") || return 1
   ru_exc_change "$kind" "$d" || return 1
-  ok "$d и поддомены: $([[ $kind == direct ]] && echo напрямую || echo 'через туннель')$([[ $(cf RU_DIRECT 0) == 1 ]] || echo ' (после включения режима РФ)')"
+  ok "$d и поддомены добавлены в $kind$([[ $(cf RU_DIRECT 0) == 1 ]] || echo ' (после включения режима РФ)')"
 }
 
 ru_exc_del() {
