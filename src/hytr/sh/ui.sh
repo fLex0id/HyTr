@@ -175,7 +175,7 @@ card_end() { printf '  %s└─────────────────�
 # Меню: mhead "Группа"; mi N "Пункт" ["значение справа"]; mpick ПЕРЕМЕННАЯ
 mhead() { printf '\n  %s%s%s\n' "$c_dim" "$1" "$c_0"; }
 mi()    { printf '    %s%2s%s  %s%s%s%s\n' "$c_acc" "$1" "$c_0" "$(pad "$2" "${MI_W:-30}")" "$c_dim" "${3:-}" "$c_0"; }
-mpick() { local a; echo; IFS= read -r -p "$(ui_prompt "Выбор")" a || a=0; printf -v "$1" '%s' "$(trim "$a")"; }
+mpick() { local a; echo; IFS= read -r -p "$(ui_prompt "${3:-Выбор}" "${2:-}")" a || a=0; a=$(trim "$a"); printf -v "$1" '%s' "${a:-${2:-}}"; }
 pause() { [[ -t 0 ]] || return 0; echo; read -r -s -n 1 -p "  ${c_dim}Любая клавиша — назад${c_0}" _ || true; echo; }
 
 dot_state() { # dot_state служба → цветной «● работает» / «● остановлена»

@@ -121,7 +121,9 @@ hy_hop_check() { # диапазон порт-Hysteria
 hy_guard() {
   local dns uid hop port table='' table6='' listen
   listen=$(cf HY_LISTEN 0.0.0.0)
-  if [[ $listen != :: && $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned "$listen" || { err "Недоступен IPv6 входа"; return 1; }; fi
+  if hytr_ingress_dedicated "$listen"; then
+    hytr_ipv4_device "$listen" >/dev/null || { err "Недоступен выделенный IPv4 входа"; return 1; }
+  elif [[ $listen != :: && $listen != 0.0.0.0 ]]; then hytr_ipv6_assigned "$listen" || { err "Недоступен IPv6 входа"; return 1; }; fi
   uid=$(id -u sing-box) || return 1
   dns=$(python3 -I - "$HY_CONFIG" <<'PY'
 import ipaddress,json,sys
@@ -146,14 +148,18 @@ PY
     hy_valid_port "$port" || { err "Недопустимый порт Hysteria2"; return 1; }
     port=$((10#$port))
     hy_hop_check "$hop" "$port" || return 1
+    local rule4="fib daddr type local udp dport $hop counter redirect to :$port"
+    if hytr_ingress_dedicated "$listen"; then
+      rule4="ip daddr $listen udp dport $hop counter dnat to $listen:$port"
+    fi
     table="table ip hytr_hop {
   chain prerouting {
     type nat hook prerouting priority dstnat; policy accept;
-    iifname != \"lo\" fib daddr type local udp dport $hop counter redirect to :$port
+    iifname != \"lo\" $rule4
   }
 }"
   fi
-  if [[ -n $hop && $listen != 0.0.0.0 ]]; then
+  if [[ -n $hop && $listen == *:* ]]; then
     if [[ $listen == :: ]]; then
       table6="table ip6 hytr_hop {
   chain prerouting {
@@ -222,10 +228,12 @@ gw_health() {
     listen=$(cf HY_LISTEN 0.0.0.0)
     if [[ $listen == 0.0.0.0 || $listen == :: ]]; then
       nft list table ip hytr_hop | grep -F "redirect to :$(cf HY_PORT)" >/dev/null || { err "IPv4 Port hopping не включился"; return 1; }
+    elif hytr_ingress_dedicated "$listen"; then
+      nft list table ip hytr_hop | grep -F "dnat to $listen:$(cf HY_PORT)" >/dev/null || { err "IPv4 Port hopping не включился"; return 1; }
     fi
     if [[ $listen == :: ]]; then
       nft list table ip6 hytr_hop | grep -F "redirect to :$(cf HY_PORT)" >/dev/null || { err "IPv6 Port hopping не включился"; return 1; }
-    elif [[ $listen != 0.0.0.0 ]]; then
+    elif [[ $listen == *:* ]]; then
       nft list table ip6 hytr_hop | grep -F "dnat to [$listen]:$(cf HY_PORT)" >/dev/null || { err "IPv6 Port hopping не включился"; return 1; }
     fi
   fi
@@ -355,14 +363,18 @@ gw_install() {
   host=$(norm_domain "$host") || die "Некорректный FQDN"
   hytr_hosts_prepare "$host"
   listen=$(cf HY_LISTEN 0.0.0.0)
-  if (( ! existing )); then
-    listen=$(hytr_pick_ingress_address "$listen") || die "IPv6 входа не готов"
+  if (( ! existing )) && [[ ! -v CFG[HY_LISTEN] ]]; then
+    listen=$(hytr_pick_ingress_address "$listen") || die "IP входа не готов"
   elif [[ $listen == :: ]]; then
-    hytr_ipv6_source >/dev/null || die "IPv6 входа недоступен"
+    hytr_ipv6_source >/dev/null && hytr_ipv4_ready || die "Dual Stack входа недоступен"
+  elif hytr_ingress_dedicated "$listen"; then
+    hytr_ipv4_device "$listen" >/dev/null || die "Сохранённый IPv4 входа недоступен"
   elif [[ $listen != 0.0.0.0 ]]; then
     hytr_ipv6_routed "$listen" || die "Сохранённый IPv6 входа недоступен"
   fi
-  if [[ $listen == :: ]]; then note "Вход: Dual Stack; TLS SNI $host"; elif [[ $listen != 0.0.0.0 ]]; then note "Вход: IPv6 $listen; TLS SNI остаётся $host"; fi
+  if [[ $listen == :: ]]; then note "Вход: Dual Stack; TLS SNI $host"
+  elif hytr_ingress_dedicated "$listen"; then note "Вход: выделенный IPv4 $listen; TLS SNI остаётся $host"
+  elif [[ $listen != 0.0.0.0 ]]; then note "Вход: IPv6 $listen; TLS SNI остаётся $host"; fi
   if (( existing )); then
     port=${port:-$(cf HY_PORT)}
     hy_valid_port "$port" && [[ $((10#$port)) == "$(cf HY_PORT)" ]] || die "Изменение порта существующей установки не поддерживается"
@@ -470,8 +482,10 @@ gw_renew() {
 }
 gw_status() {
   kv "Вход" "$(cf HY_HOST):$(cf HY_PORT)/UDP · $(cf HY_MODE)"
-  local dns_summary
-  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$(public_ip)"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi
+  local dns_summary dns_ip
+  dns_ip=$(cf HY_LISTEN 0.0.0.0)
+  if ! hytr_ingress_dedicated "$dns_ip"; then dns_ip=$(public_ip); fi
+  if dns_summary=$(hytr_server_dns_check "$(cf HY_HOST)" "$dns_ip"); then ok "DNS/NSS: $dns_summary"; else warn "DNS/NSS: $dns_summary"; fi
   kv "Адрес входа" "$(cf HY_LISTEN 0.0.0.0)"
   kv "TrustTunnel" "$(ep_info)"
   kv "Port hopping" "$(cf HY_HOP выключен)"
@@ -542,7 +556,7 @@ hytr $SELF_VERSION · Hysteria2 + TrustTunnel
            obfs salamander|none|gecko | hop [A-B|off] | endpoint | repin | ru status|update|enable|disable
            ru add-direct DOMAIN | add-proxy DOMAIN | del DOMAIN | exceptions
            udp auto|tunnel|block | disable | enable | renew
-           ingress [status|ipv4|ipv6|dual] [IPv6]
+           ingress [status|ipv4|ipv6|dual] [IP]
            show NAME [auto|ipv4|ipv6|all] | qr NAME [auto|ipv4|ipv6]
 EOF
 }

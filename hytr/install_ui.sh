@@ -40,7 +40,7 @@ hytr_install_intro() {
       note "2. VPS-1: выберите пункт 4, введите код и ключ TrustTunnel, настройте шлюз." ;;
     *)
       note "1. VPS-2: установите TrustTunnel и получите ключ для шлюза (hytr key ИМЯ)."
-      note "2. VPS-1: bash hytr.sh install → пункт 1 → роль шлюза; введите ключ TrustTunnel." ;;
+      note "2. VPS-1: bash hytr.sh install → пункт 3 → роль шлюза; введите ключ TrustTunnel." ;;
   esac
   note "Текущий этап: $action"
   hytr_event INFO "Режим: $mode; этап: $action"
@@ -64,21 +64,22 @@ hytr_welcome() {
 hytr_initial_menu() {
   banner "HYTR $SELF_VERSION" "Hysteria2 · TrustTunnel · Reverse Proxy"
   section "Мастер установки" "VPS-1 — входной шлюз; VPS-2 — зарубежный выход." "Важно: выберите режим до начала работ на первом VPS."
-  mhead "Новая установка"
-  mi 1 "Direct TrustTunnel"
+  mhead "Основной режим"
+  mi 1 "Reverse Link (рекомендуется)"
+  note "     VPS-2 инициирует соединение с VPS-1."
+  note "     Начните с VPS-1; TrustTunnel в приватном канале."
+  note "     VPS-1 (п. 1) → VPS-2 (п. 4) → VPS-1 (hytr install)"
+  mhead "Альтернативные режимы"
+  mi 2 "Direct Link"
+  note "     VPS-1 инициирует соединение с VPS-2."
+  note "     Начните с VPS-2; TrustTunnel в приватном канале."
+  note "     VPS-2 (п. 2) → VPS-1 (п. 4)"
+  mi 3 "Direct TrustTunnel"
   note "     Прямое соединение без дополнительного транспорта"
   note "     Начните с VPS-2"
-  note "     VPS-2 (п. 1, сервер) → VPS-1 (п. 1, шлюз)"
-  mi 2 "Reverse interserver link"
-  note "     Обратное межсерверное соединение"
-  note "     Начните с VPS-1" 
-  note "     VPS-1 (п. 2) → VPS-2 (п. 4) → VPS-1 (hytr install)"
-  mi 3 "Direct interserver link"
-  note "     Прямое соединение через межсерверный транспорт"
-  note "     Начните с VPS-2"
-  note "     VPS-2 (п. 3) → VPS-1 (п. 4)"
-  mhead "Продолжение установки"
-  mi 4 "Join by pairing code"
+  note "     VPS-2 (п. 3, сервер) → VPS-1 (п. 3, шлюз)"
+  mhead "Сопряжение и выход"
+  mi 4 "Подключить второй VPS"
   note "     Подключить второй VPS по полученному коду"
   echo
   mi 0 "Выход"
@@ -115,7 +116,7 @@ hytr_install_memo() {
           note "Введите ключ TrustTunnel и завершите настройку шлюза (этап 3/3)." ;;
         *)
           ok "ЭТАП 1/2 ЗАВЕРШЁН: VPS-2 готов."
-          note "ПЕРЕЙДИТЕ НА VPS-1: bash hytr.sh install → пункт 1 → роль шлюза."
+          note "ПЕРЕЙДИТЕ НА VPS-1: bash hytr.sh install → пункт 3 → роль шлюза."
           note "Введите ключ TrustTunnel; если HYTR уже установлен, используйте hytr install." ;;
       esac
       note "hytr users — пользователи; hytr key ИМЯ — ключ шлюза" ;;

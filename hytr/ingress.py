@@ -41,24 +41,29 @@ def hy_ingress_address(c):
     value = c.get("HY_LISTEN", "0.0.0.0")
     if value in ("0.0.0.0", "::"):
         return value
-    a = ipaddress.IPv6Address(value)
-    if not a.is_global or a.is_multicast or a not in ipaddress.IPv6Network("2000::/3") or a.scope_id is not None:
-        die("некорректный IPv6 шлюза")
+    try:
+        a = ipaddress.ip_address(value)
+    except ValueError:
+        die("некорректный IP шлюза")
+    if not a.is_global or a.is_multicast or (a.version == 6 and
+        (a not in ipaddress.IPv6Network("2000::/3") or a.scope_id is not None)):
+        die("некорректный IP шлюза")
     return str(a)
 
 def hy_profile_host(c, domain, family):
     import socket
     listen = hy_ingress_address(c)
-    if family == "auto":
-        return domain if listen in ("0.0.0.0", "::") else "["+listen+"]"
-    if family not in ("ipv4", "ipv6"):
+    if family not in ("auto", "ipv4", "ipv6"):
         die("профиль: auto, ipv4 или ipv6")
-    if family == "ipv4" and listen not in ("0.0.0.0", "::"):
-        die("IPv4 вход отключён")
+    if listen not in ("0.0.0.0", "::"):
+        actual = "ipv6" if ":" in listen else "ipv4"
+        if family not in ("auto", actual):
+            die(("IPv4" if family == "ipv4" else "IPv6")+" вход отключён")
+        return "["+listen+"]" if actual == "ipv6" else listen
+    if family == "auto":
+        return domain
     if family == "ipv6" and listen == "0.0.0.0":
         die("IPv6 вход отключён")
-    if family == "ipv6" and listen != "::":
-        return "["+listen+"]"
     af = socket.AF_INET if family == "ipv4" else socket.AF_INET6
     try:
         records = socket.getaddrinfo(domain, None, af, socket.SOCK_DGRAM)

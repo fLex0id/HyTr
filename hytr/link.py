@@ -39,6 +39,47 @@ def local6(value):
                     return dev
     raise ValueError("IPv6 address is not usable on a local interface")
 
+def local4_addresses():
+    """Usable locally assigned public IPv4 addresses; no address mutation."""
+    result = {}
+    for iface in ip_json("-4", "address", "show", "up", "scope", "global"):
+        if iface["ifname"] in ("lo", "wg-hytr"):
+            continue
+        for item in iface.get("addr_info", []):
+            if item.get("family") != "inet" or item.get("scope") != "global":
+                continue
+            try:
+                a = address(item["local"])
+            except ValueError:
+                continue
+            if a.version != 4 or item.get("preferred_life_time") == 0 or any(
+                item.get(flag) or flag in item.get("flags", [])
+                for flag in ("tentative", "dadfailed", "deprecated")
+            ):
+                continue
+            result[str(a)] = iface["ifname"]
+    return result
+
+def local4(value):
+    a = address(value)
+    if a.version != 4:
+        raise ValueError("Expected IPv4")
+    dev = local4_addresses().get(str(a))
+    if not dev:
+        raise ValueError("IPv4 address is not usable on a local interface")
+    return dev
+
+def ingress4_addresses(admin=""):
+    routes = ip_json("-4", "route", "get", "1.1.1.1")
+    if len(routes) != 1:
+        raise ValueError("No unique IPv4 route")
+    primary = routes[0].get("prefsrc") or routes[0].get("src")
+    if not primary:
+        raise ValueError("No IPv4 source")
+    for value in sorted(local4_addresses(), key=ipaddress.IPv4Address):
+        if value not in (primary, admin):
+            print(value)
+
 def source6(target=PROBE6):
     a=address(target)
     if a.version!=6: raise ValueError("Expected IPv6 destination")
@@ -362,6 +403,8 @@ def main():
     action=sys.argv[1]
     if action=="source6": print(source6(sys.argv[2] if len(sys.argv)>2 else PROBE6));return
     if action=="local6": print(local6(sys.argv[2]));return
+    if action=="local4": print(local4(sys.argv[2]));return
+    if action=="ingress4-addresses": ingress4_addresses(sys.argv[2]);return
     if action=="route6-from": print(route6_from(sys.argv[2]));return
     if action=="dns-records": print_dns_records(sys.argv[3], sys.argv[2]);return
     if action=="repair-hosts": repair_hosts(sys.argv[2]);return

@@ -7,6 +7,13 @@ hytr_ipv6_source() { python3 -c "$(hytr_link_python)" source6 "$@" 2>/dev/null; 
 hytr_ipv6_device() { python3 -c "$(hytr_link_python)" local6 "$1" 2>/dev/null; }
 hytr_ipv6_assigned() { hytr_ipv6_device "$1" >/dev/null; }
 hytr_ipv6_routed() { python3 -c "$(hytr_link_python)" route6-from "$1" >/dev/null 2>&1; }
+hytr_ipv4_device() { python3 -c "$(hytr_link_python)" local4 "$1" 2>/dev/null; }
+hytr_ipv4_candidates() {
+  local client client_port admin admin_port
+  read -r client client_port admin admin_port <<<"${SSH_CONNECTION:-}"
+  python3 -c "$(hytr_link_python)" ingress4-addresses "$admin" 2>/dev/null
+}
+hytr_ingress_dedicated() { [[ $1 != 0.0.0.0 && $1 != *:* ]]; }
 hytr_ipv6_report() {
   local a
   [[ ${HYTR_IPV6_REPORTED:-0} != 1 ]] || return 0
@@ -39,27 +46,49 @@ hytr_ipv6_fw_open() {
   return 0
 }
 hytr_open_ingress() {
-  local addr
+  local addr dev
   addr=$(cf HY_LISTEN 0.0.0.0)
   if [[ $addr == :: ]]; then
     local a
     a=$(hytr_ipv6_source) || return 1
     hytr_ipv4_ready || return 1
     hytr_ipv6_fw_open "$a" "$1" && fw_open "$@"
-  elif [[ $addr == 0.0.0.0 ]]; then fw_open "$@"; else hytr_ipv6_fw_open "$addr" "$1"; fi
+  elif [[ $addr == 0.0.0.0 ]]; then fw_open "$@"
+  elif hytr_ingress_dedicated "$addr"; then
+    dev=$(hytr_ipv4_device "$addr") || { err "IPv4 входа не назначен интерфейсу"; return 1; }
+    HYTR_FW_IF="$dev" fw_open "$@"
+  else hytr_ipv6_fw_open "$addr" "$1"; fi
 }
 hytr_ipv4_ready() { ip -4 route get 1.1.1.1 >/dev/null 2>&1; }
 hytr_pick_ingress_address() {
-  local selected=$1 family= default=ipv4 a selected6=
+  local selected=$1 family= default=ipv4 a selected6= choice= eligible
+  local -a addresses
   if [[ $selected == :: ]]; then
     hytr_ipv6_source >/dev/null && hytr_ipv4_ready || return 1
     printf '%s\n' ::; return
   fi
   if [[ $selected != 0.0.0.0 ]]; then
-    hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
+    if hytr_ingress_dedicated "$selected"; then
+      hytr_ipv4_device "$selected" >/dev/null || { err "Сохранённый IPv4 входа недоступен" >&2; return 1; }
+    else
+      hytr_ipv6_routed "$selected" || { err "Сохранённый IPv6 недоступен; автоматический переход на IPv4 запрещён" >&2; return 1; }
+    fi
     printf '%s\n' "$selected"; return
   fi
   # The interactive chooser writes to stderr; stdout contains the address only.
+  if [[ -t 0 ]] && hytr_ipv4_ready; then
+    eligible=$(hytr_ipv4_candidates) || eligible=
+    if [[ -n $eligible ]]; then
+      choose choice "Использовать отдельный IP для клиентских подключений?" off "off|Нет|" "dedicated|Да — выбрать дополнительный IPv4|" >&2
+      if [[ $choice == dedicated ]]; then
+        mapfile -t addresses <<<"$eligible"
+        pick_from selected "Дополнительный IPv4 клиентского входа" "${addresses[@]}" >&2 || return 1
+        hytr_ipv4_device "$selected" >/dev/null || return 1
+        note "Выделенный IPv4: только IPv4, Dual Stack недоступен. TLS SNI сохраняется." >&2
+        printf '%s\n' "$selected"; return
+      fi
+    fi
+  fi
   if a=$(hytr_ipv6_source); then
     if ! hytr_ipv4_ready; then printf '%s\n' "$a"; return; fi
     choose family "Семейство IP клиентского входа" "dual" "dual|Dual Stack|IPv4 и IPv6 одновременно" "ipv4|IPv4|Сохранить прежнее поведение" "ipv6|IPv6|Клиенту нужен доступ по IPv6" >&2
@@ -82,13 +111,21 @@ hytr_ingress_cmd() {
   local mode=${1:-status} selected=${2:-} old
   old=$(cf HY_LISTEN 0.0.0.0)
   case $mode in
-    status) case $old in 0.0.0.0) echo ipv4;; ::) echo dual;; *) printf 'ipv6 %s\n' "$old";; esac; return ;;
-    ipv4) hytr_ipv4_ready || { err "Нет IPv4-маршрута"; return 1; }; selected=0.0.0.0 ;;
-    dual) hytr_ipv4_ready && hytr_ipv6_source >/dev/null || { err "Для Dual Stack нужны IPv4 и глобальный IPv6"; return 1; }; selected=:: ;;
+    status) case $old in 0.0.0.0) echo ipv4;; ::) echo dual;; *:*) printf 'ipv6 %s\n' "$old";; *) printf 'ipv4 %s\n' "$old";; esac; return ;;
+    ipv4)
+      hytr_ipv4_ready || { err "Нет IPv4-маршрута"; return 1; }
+      if [[ -z $selected ]]; then
+        if hytr_ingress_dedicated "$old"; then selected=$old; else selected=0.0.0.0; fi
+      fi
+      [[ $selected == 0.0.0.0 ]] || hytr_ipv4_device "$selected" >/dev/null || { err "IPv4 не назначен локальному интерфейсу"; return 1; }
+      ;;
+    dual)
+      if hytr_ingress_dedicated "$old"; then err "Выделенный IPv4 несовместим с Dual Stack. Сначала явно выполните hytr ingress ipv4 0.0.0.0"; return 1; fi
+      hytr_ipv4_ready && hytr_ipv6_source >/dev/null || { err "Для Dual Stack нужны IPv4 и глобальный IPv6"; return 1; }; selected=:: ;;
     ipv6) [[ -n $selected ]] || selected=$(hytr_ipv6_source) || return 1
       hytr_ipv6_routed "$selected" || { err "IPv6 адрес или маршрут недоступен"; return 1; }
       selected=$(python3 -c 'import ipaddress,sys; print(ipaddress.IPv6Address(sys.argv[1]))' "$selected") || return 1 ;;
-    *) err "ingress status|ipv4|ipv6 [ADDRESS]|dual"; return 1 ;;
+    *) err "ingress status|ipv4 [ADDRESS]|ipv6 [ADDRESS]|dual"; return 1 ;;
   esac
   [[ $selected != "$old" ]] || return 0
   HY_TUNNEL_OPTIONAL=1
@@ -432,9 +469,9 @@ hytr_link_prepare() {
     hytr_install_intro "$mode" "$(if [[ $mode == reverse-hy2 ]]; then echo "VPS-1 — подготовка транспорта"; else echo "VPS-2 — подготовка транспорта"; fi)"
     HYTR_INTRO_SHOWN=1
     section "Параметры межсерверного транспорта"
-    choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется совместимый Hysteria2 на обоих VPS"
+    choose obfs "Межсерверная обфускация" gecko "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется совместимый Hysteria2 на обоих VPS"
     if a=$(hytr_ipv6_source); then
-      choose family "Семейство IP межсерверного транспорта" ipv4 "ipv4|IPv4|Совместимый режим" "ipv6|IPv6|Оба VPS должны поддерживать IPv6"
+      choose family "Семейство IP межсерверного транспорта" ipv6 "ipv4|IPv4|Совместимый режим" "ipv6|IPv6|Оба VPS должны поддерживать IPv6"
     else family=ipv4; note "IPv6 недоступен: межсерверный транспорт IPv4"; fi
     if [[ $family == ipv6 ]]; then
       ask ip "Публичный IPv6 этого VPS" "$a" "" "Глобальный IPv6, назначенный интерфейсу" hytr_ipv6_routed
@@ -480,6 +517,16 @@ hytr_link_prepare() {
   else
     hytr_install_memo pairing
   fi
+}
+hytr_install_choice() {
+  case $1 in
+    1|"") hytr_link_prepare reverse-hy2;;
+    2) hytr_link_prepare direct-hy2;;
+    3) hytr_manage install;;
+    4) hytr_link_prepare join;;
+    0|q|Q) return 0;;
+    *) err "Invalid choice"; return 1;;
+  esac
 }
 main() {
   local c cmd=${1:-}
@@ -578,15 +625,8 @@ main() {
     [[ $EUID == 0 ]] || die "Нужны права root"
     if [[ -t 0 && -z ${2:-} ]]; then
       hytr_initial_menu
-      mpick c
-      case $c in
-        1|"") hytr_manage install;;
-        2) hytr_link_prepare reverse-hy2;;
-        3) hytr_link_prepare direct-hy2;;
-        4) hytr_link_prepare join;;
-        0|q|Q) return 0;;
-        *) err "Invalid choice"; return 1;;
-      esac
+      mpick c 1 "Выберите режим"
+      hytr_install_choice "$c"
     else hytr_manage "$@"; fi
   else hytr_manage "$@"; fi
 }

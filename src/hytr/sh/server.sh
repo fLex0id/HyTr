@@ -505,7 +505,9 @@ srv_questions() {
     if hytr_srv_uses_webroot && [[ $PORT != 443 ]]; then warn "Проверка Let's Encrypt идёт через 80/tcp"; fi
   fi
 
-  hytr_egress_select HYTR_EGRESS_IP || die "Не удалось получить список выходных IP"
+  local egress_context=
+  [[ -n $(cf DOMAIN) || -v CFG[EGRESS_IP] ]] || egress_context=new
+  hytr_egress_select HYTR_EGRESS_IP "$egress_context" || die "Не удалось получить список выходных IP"
   card "Проверьте настройки"
   kv "Выход пользователей" "${HYTR_EGRESS_IP:-основной IP-адрес}"
   kv "Сервер" "$DOMAIN:$PORT  (TCP + UDP)"

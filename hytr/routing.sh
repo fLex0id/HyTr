@@ -81,7 +81,10 @@ hytr_egress_select() {
   hytr_dns_dependencies || return 1
   hytr_hosts_prepare "${DOMAIN:-$(cf DOMAIN)}" "${DECOY_DOMAIN:-$(cf DECOY_DOMAIN)}"
   local default=off eligible
-  [[ -z $current ]] || default=dedicated
+  if [[ -n $current ]]; then default=dedicated
+  elif [[ ${2:-} == new && ! -v CFG[EGRESS_IP] ]]; then
+    if eligible=$(hytr_egress_addresses) && [[ -n $eligible ]]; then default=dedicated; fi
+  fi
   while :; do
     mode=
     choose mode "Использовать отдельный IP-адрес для выхода пользовательского трафика в интернет?" "$default" \
