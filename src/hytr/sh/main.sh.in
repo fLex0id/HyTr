@@ -678,7 +678,9 @@ hytr_manage() {
   fi
   if [[ $cmd == transport ]]; then hytr_transport_cmd "$r"; return; fi
   if [[ $(role) == gateway && $cmd != install && $cmd != enable && $cmd != disable && $cmd != status && $cmd != list && $cmd != show && $cmd != qr && $cmd != help && $cmd != cert && $cmd != update && $cmd != logs && $cmd != doctor && $cmd != notify ]]; then
-    systemctl is-active --quiet sing-box || die "Шлюз остановлен; сначала hytr enable"
+    if [[ $cmd != ru || ( $r != enable && $r != update ) ]]; then
+      systemctl is-active --quiet sing-box || die "Шлюз остановлен; сначала hytr enable"
+    fi
   fi
   [[ $(role) != gateway ]] || hy_set_optional "$cmd" "$r"
   case $cmd in

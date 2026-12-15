@@ -59,6 +59,75 @@ def client_config(directory, settings, pem, port, bad=None, mode="salamander"):
     return p
 
 
+def check_r11_local_lists(d, sb, settings):
+    """Use the actual renderer, native SRS and the canonical shell validator."""
+    direct, proxy = pathlib.Path(tt.EXC_DIRECT), pathlib.Path(tt.EXC_PROXY)
+    originals = direct.read_bytes(), proxy.read_bytes()
+    # Check all empty/missing combinations without replacing the live fixture.
+    for left, right in ((None, None), ("# empty\n// section\n", ""), ("", originals[1]), (originals[0], None)):
+        for path, data in ((direct, left), (proxy, right)):
+            if data is None:
+                path.unlink(missing_ok=True)
+            elif isinstance(data, bytes):
+                path.write_bytes(data)
+            else:
+                path.write_text(data)
+        config = tt.build_singbox(settings)
+        for block, target in ((config["route"], "outbound"), (config["dns"], "server")):
+            assert all(rule.get("domain_suffix") != [] for rule in block["rules"])
+            assert any("geosite-category-ru" in rule.get("rule_set", []) for rule in block["rules"])
+            assert any("ru-blocked" in rule.get("rule_set", []) for rule in block["rules"])
+            assert block["final"] == ("proxy" if target == "outbound" else "dns-remote")
+        temp = d / "r11-empty.json"
+        temp.write_text(json.dumps(config))
+        run(sb, "check", "-c", str(temp))
+    direct.write_bytes(originals[0])
+    proxy.write_bytes(originals[1])
+    good, bad = "gen-20261201000000-AbCd12", "gen-20261208000000-EfGh34"
+    base = pathlib.Path(tt.RULES_DIR)
+    for generation in (good, bad):
+        root = base / generation
+        root.mkdir()
+        sources = []
+        for kind, tag, url in tt.RU_SETS:
+            if kind == "ip":
+                continue
+            shutil.copyfile(base / (tag + ".srs"), root / (tag + ".srs"))
+            sources.append(f"{kind} {tag} {url}\n")
+        (root / "sources.conf").write_text("".join(sources))
+    (base / bad / "geosite-category-ru.srs").write_bytes(b"corrupt")
+    conf = pathlib.Path(tt.CONF)
+    saved = conf.read_bytes()
+    conf.write_bytes(saved + f'RU_GENERATION="{bad}"\n'.encode())
+    fixture = d / "r11-local.py"
+    fixture.write_text(
+        "import importlib.util,sys\n"
+        "s=importlib.util.spec_from_file_location('fixture',sys.argv[1])\n"
+        "m=importlib.util.module_from_spec(s);s.loader.exec_module(m)\n"
+        "m.RULES_DIR=sys.argv[2]\n"
+        "sys.exit(m.main(['fixture',*sys.argv[3:]]))\n")
+    shell = r'''
+set -euo pipefail
+source <(sed '$d' "$1")
+ETC=$2; CONF=$ETC/tt.conf; RULES_DIR=$3; SB_BIN=$4; LOG=$5
+module=$6; wrapper=$7; good=$8; bad=$9
+py() { TT_ETC="$ETC" python3 -I "$wrapper" "$module" "$RULES_DIR" "$@"; }
+conf_load
+ru_local_valid "$good"
+if ru_local_valid "$bad"; then echo 'corrupt generation accepted'; exit 1; fi
+gw_set() { [[ $* == "RU_DIRECT 1 RU_GENERATION $good" && $HY_TUNNEL_OPTIONAL == 1 ]]; }
+ru_local_restore
+'''
+    try:
+        run("bash", "-c", shell, "fixture", str(ROOT / "dist/hyt.sh"), tt.ETC, tt.RULES_DIR,
+            str(sb), str(d / "r11-local.log"), str(MODULE), str(fixture), good, bad)
+    finally:
+        conf.write_bytes(saved)
+        shutil.rmtree(base / good)
+        shutil.rmtree(base / bad)
+    print("R11 native SRS validation, empty lists and older valid generation selection: OK", flush=True)
+
+
 def check_dns():
     r11 = hasattr(tt, "domain_replace")
     cases = [("foreign.test","203.0.113.8"),("direct.test","203.0.113.9"),
@@ -422,6 +491,8 @@ def main(bins, mode):
         (d/"trusttunnel_client.toml").chmod(0o640)
         tt.write_file(tt.CONF,"\n".join(f'{k}="{v}"' for k,v in settings.items())+"\n",0o600)
         tt.hy_cmd(["init","ci"])
+        if hasattr(tt, "domain_replace") and mode == "salamander" and not DEDICATED:
+            check_r11_local_lists(d, sb, settings)
         cfg=tt.build_singbox(settings)
         # Test-only trust anchor. Production configuration retains normal CA verification.
         for resolver in cfg["dns"]["servers"]:

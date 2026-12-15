@@ -69,6 +69,14 @@ PY
   gw_set() { echo 'unexpected reconfiguration' >&2; exit 99; }
   ru_download() { return 1; }
   if ru_update; then exit 1; fi
+  # Failed service can recover a generation; intentionally stopped service must not start.
+  ru_local_valid() { [[ $1 == "$older" ]]; }
+  gw_set() { [[ $* == "RU_DIRECT 1 RU_GENERATION $older" && $HY_TUNNEL_OPTIONAL == 1 ]] || return 1; echo "$*" >"$fixture/restore-failed"; }
+  systemctl() { [[ $1 == is-failed ]]; }
+  ru_enable
+  grep -Fx "RU_DIRECT 1 RU_GENERATION $older" "$fixture/restore-failed"
+  systemctl() { return 1; }
+  if (ru_enable); then exit 1; fi
   ru_local_valid() { return 1; }
   if ru_local_restore; then exit 1; fi
 )

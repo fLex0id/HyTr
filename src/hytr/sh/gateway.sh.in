@@ -216,6 +216,15 @@ ru_download() { # effective policy overrides (pairs), one immutable generation
 
 ru_update() {
   [[ $(cf RU_DIRECT 0) == 1 ]] || { note "Режим «российские сайты напрямую» выключен — обновлять нечего"; return 0; }
+  if ! systemctl is-active --quiet sing-box; then
+    if systemctl is-failed --quiet sing-box; then
+      warn "sing-box не запущен; проверяю локальный резерв без загрузки"
+      ru_local_restore || warn "Восстановление из локального резерва не выполнено"
+    else
+      warn "Шлюз остановлен; сначала hytr enable"
+    fi
+    return 1
+  fi
   ru_download || {
     warn "Обновление списков не выполнено"
     if ! ru_local_valid "$(cf RU_GENERATION)"; then
@@ -294,8 +303,10 @@ ru_local_restore() {
 }
 
 ru_enable() {
-  systemctl is-active --quiet sing-box || die "sing-box не запущен: сначала hytr enable"
-  if ! ru_local_restore; then
+  if ! systemctl is-active --quiet sing-box; then
+    systemctl is-failed --quiet sing-box || die "Шлюз остановлен; сначала hytr enable"
+    ru_local_restore || die "Не удалось восстановить шлюз из локального резерва"
+  elif ! ru_local_restore; then
     note "Пригодного локального поколения нет; загружаю списки через туннель…"
     ru_download RU_DIRECT 1 || die "Режим не включён — прежняя конфигурация сохранена"
   fi
