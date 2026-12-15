@@ -40,7 +40,7 @@ def local6(value):
     raise ValueError("IPv6 address is not usable on a local interface")
 
 def local4_addresses():
-    """Usable locally assigned public IPv4 addresses; no address mutation."""
+    """Usable locally assigned unicast IPv4 addresses; no address mutation."""
     result = {}
     for iface in ip_json("-4", "address", "show", "up", "scope", "global"):
         if iface["ifname"] in ("lo", "wg-hytr"):
@@ -49,21 +49,20 @@ def local4_addresses():
             if item.get("family") != "inet" or item.get("scope") != "global":
                 continue
             try:
-                a = address(item["local"])
+                a = ipaddress.IPv4Address(item["local"])
             except ValueError:
                 continue
-            if a.version != 4 or item.get("preferred_life_time") == 0 or any(
+            if (a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved or
+                a in ipaddress.IPv4Network("0.0.0.0/8") or item.get("preferred_life_time") == 0 or any(
                 item.get(flag) or flag in item.get("flags", [])
                 for flag in ("tentative", "dadfailed", "deprecated")
-            ):
+            )):
                 continue
             result[str(a)] = iface["ifname"]
     return result
 
 def local4(value):
-    a = address(value)
-    if a.version != 4:
-        raise ValueError("Expected IPv4")
+    a = ipaddress.IPv4Address(value)
     dev = local4_addresses().get(str(a))
     if not dev:
         raise ValueError("IPv4 address is not usable on a local interface")

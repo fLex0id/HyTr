@@ -25,10 +25,12 @@ from check_gateway import ORIGIN, CLIENT_NS, ORIGIN_NS, PORT, ns, setup_network
 V6=os.environ.get("TEST_OUTER_IPV6")=="1"
 DUAL=os.environ.get("TEST_OUTER_DUAL")=="1"
 CROSS=os.environ.get("TEST_INGRESS_CROSS")=="1"
-assert not (V6 and DUAL)
+DEDICATED=os.environ.get("TEST_INGRESS_IPV4")=="1"
+assert not (V6 and DUAL) and not (DEDICATED and (V6 or DUAL or CROSS))
 INGRESS6="2606:4700:abce::1"
+INGRESS4="10.99.0.1"
 FAMILY="ip6" if V6 else "ip"
-URI_HOST=f"[{INGRESS6}]" if V6 else "vpn.test"
+URI_HOST=f"[{INGRESS6}]" if V6 else (INGRESS4 if DEDICATED else "vpn.test")
 
 
 def client_curl(url, port=11080, timeout=8):
@@ -40,7 +42,7 @@ def client_curl(url, port=11080, timeout=8):
 def client_config(directory, settings, pem, port, bad=None, mode="salamander"):
     tls = {"enabled": True, "server_name": "wrong.test" if bad=="tls" else "vpn.test",
            "certificate_path": pem, "insecure": False}
-    hy = {"type":"hysteria2","tag":"hy","server":INGRESS6 if V6 else "198.51.100.1","server_port":18446,
+    hy = {"type":"hysteria2","tag":"hy","server":INGRESS6 if V6 else (INGRESS4 if DEDICATED else "198.51.100.1"),"server_port":18446,
           "password": "x"*64 if bad=="password" else settings["users"]["ci"],
           "obfs":{"type":mode,"password":"x"*64 if bad=="obfs" else settings["obfs"]},
           "tls":tls}
@@ -74,7 +76,7 @@ source <(sed '$d' "$1/dist/hyt.sh")
 HY_CONFIG=$2/config.json
 CFG[HY_PORT]=18446
 CFG[HY_HOP]=$3
-if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; elif [[ ${TEST_INGRESS_IPV4:-0} == 1 ]]; then CFG[HY_LISTEN]=10.99.0.1; fi
 hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d),hop)
@@ -90,8 +92,11 @@ def hop_test(d, binpath, settings, pem, mode):
     for hop in ("21000-21050","20000-20050"):       # changing the range replaces the rule
         apply_hop(d,hop)
     listing=subprocess.check_output(["nft","list","table",FAMILY,"hyt_hop"],text=True)
-    expected=f"dnat to [{INGRESS6}]:18446" if V6 else "redirect to :18446"
+    expected=f"dnat to [{INGRESS6}]:18446" if V6 else (f"dnat to {INGRESS4}:18446" if DEDICATED else "redirect to :18446")
     assert expected in listing and "20000-20050" in listing and "21000" not in listing, listing
+    if DEDICATED:
+        assert f"ip daddr {INGRESS4}" in listing
+        assert subprocess.run(["nft","list","table","ip6","hyt_hop"],capture_output=True).returncode!=0
     if DUAL:
         listing6=subprocess.check_output(["nft","list","table","ip6","hyt_hop"],text=True)
         assert "redirect to :18446" in listing6 and "20000-20050" in listing6 and "21000" not in listing6, listing6
@@ -139,6 +144,12 @@ def hop_test(d, binpath, settings, pem, mode):
                 time.sleep(1)
         assert hop_packets()>=2, "client did not hop"
         if DUAL: assert hop_packets("ip6")>=2, "IPv6 client did not hop"
+        if DEDICATED:
+            before=hop_packets()
+            run(*ns(CLIENT_NS,sys.executable,"-c",
+                     "import socket; socket.socket(socket.AF_INET,socket.SOCK_DGRAM).sendto(b'test',('198.51.100.1',20000))"))
+            time.sleep(.2)
+            assert hop_packets()==before, "other local IPv4 matched dedicated hopping rule"
     finally:
         run("nft","delete","table","inet","hyt_ci")
     apply_hop(d,"")
@@ -162,7 +173,7 @@ HY_CONFIG=$2/config.json
 TTC_DIR=$2
 PY=$2/embedded.py
 py_source >"$PY"
-if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; fi
+if [[ ${TEST_OUTER_DUAL:-0} == 1 ]]; then CFG[HY_LISTEN]=::; elif [[ ${TEST_OUTER_IPV6:-0} == 1 ]]; then CFG[HY_LISTEN]=2606:4700:abce::1; elif [[ ${TEST_INGRESS_IPV4:-0} == 1 ]]; then CFG[HY_LISTEN]=10.99.0.1; fi
 gw_guard && hy_guard && hy_guard
 """
     run("bash","-c",script,"test",str(ROOT),str(d))
@@ -177,7 +188,17 @@ gw_guard && hy_guard && hy_guard
     uri=urlsplit(out.getvalue().strip())
     query=parse_qs(uri.query)
     assert uri.username==settings["users"]["ci"] and uri.port==18446 and query["insecure"]==["0"]
-    assert uri.hostname==(INGRESS6 if V6 else "vpn.test") and query["sni"]==["vpn.test"]
+    assert uri.hostname==(INGRESS6 if V6 else (INGRESS4 if DEDICATED else "vpn.test")) and query["sni"]==["vpn.test"]
+    if DEDICATED:
+        assert generated["inbounds"][0]["listen"]==INGRESS4
+        for family in ("auto","ipv4"):
+            assert tt.hy_profile_host({"HY_LISTEN":INGRESS4},"vpn.test",family)==INGRESS4
+        try:
+            tt.hy_profile_host({"HY_LISTEN":INGRESS4},"vpn.test","ipv6")
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError("IPv6 profile accepted for dedicated IPv4")
     assert (query.get("obfs-password")==[settings["obfs"]])==(mode!="none")
     if mode!="none":
         assert query["obfs"]==[mode] and generated["inbounds"][0]["obfs"]["type"]==mode
@@ -198,11 +219,14 @@ gw_guard && hy_guard && hy_guard
         time.sleep(.5)
     else: raise RuntimeError("HY2 path failed: "+result.stderr.decode(errors="replace"))
     print("HYT",mode,"Hysteria2 -> TrustTunnel: OK",flush=True)
-    if DUAL or V6 or CROSS:
+    if DEDICATED:
+        listeners=subprocess.check_output(["ss","-H","-lun","sport = :18446"],text=True)
+        assert [line.split()[3] for line in listeners.splitlines()]==[f"{INGRESS4}:18446"], listeners
+    if DUAL or V6 or CROSS or DEDICATED:
         other=client_config(d,settings,pem,11088,mode=mode)
         alt=json.loads(other.read_text())
         alt["inbounds"]=alt["inbounds"][:1]
-        alt["outbounds"][0]["server"]="198.51.100.1" if V6 else INGRESS6
+        alt["outbounds"][0]["server"]="198.51.100.1" if V6 or DEDICATED else INGRESS6
         other.write_text(json.dumps(alt))
         with process(ns(CLIENT_NS,str(binpath),"run","-c",str(other)),d/"hy-other-family.log") as second:
             time.sleep(.5)
@@ -293,6 +317,9 @@ def main(bins, mode):
         # query (VPN_SS_WAITING_RECOVERY), unrelated to the static DNS test.
         run(*ns(ORIGIN_NS,"ip","address","add","203.0.113.9/32","dev","lo"))
         run("ip","route","add","203.0.113.9/32","via",ORIGIN)
+        if DEDICATED:
+            run("ip","address","add",INGRESS4+"/32","dev","ttc0")
+            run(*ns(CLIENT_NS,"ip","route","add",INGRESS4+"/32","via","198.51.100.1"))
         if V6 or DUAL or CROSS:
             print("TEST IPv6 client-side interface explicitly enabled",flush=True)
             run("ip","-6","address","add",INGRESS6+"/64","dev","ttc0","nodad")
@@ -349,6 +376,7 @@ def main(bins, mode):
                     "HY_CERT":pem,"HY_KEY":key,"HY_MODE":mode}
         if DUAL: settings["HY_LISTEN"]="::"
         elif V6: settings["HY_LISTEN"]=INGRESS6
+        elif DEDICATED: settings["HY_LISTEN"]=INGRESS4
         import io
         out=io.StringIO()
         raw_export=subprocess.check_output([endpoint,str(d/"vpn.toml"),str(d/"hosts.toml"),"-c","ci","-a","127.0.0.1:18443","--format","toml"],text=True,timeout=20)

@@ -80,7 +80,7 @@ hytr_egress_select() {
   [[ -t 0 ]] || return 0
   hytr_dns_dependencies || return 1
   hytr_hosts_prepare "${DOMAIN:-$(cf DOMAIN)}" "${DECOY_DOMAIN:-$(cf DECOY_DOMAIN)}"
-  local default=off eligible
+  local default=off eligible=
   if [[ -n $current ]]; then default=dedicated
   elif [[ ${2:-} == new && ! -v CFG[EGRESS_IP] ]]; then
     if eligible=$(hytr_egress_addresses) && [[ -n $eligible ]]; then default=dedicated; fi
@@ -91,7 +91,7 @@ hytr_egress_select() {
       "off|Нет|использовать основной IP-адрес" \
       "dedicated|Да|выбрать дополнительный IP-адрес"
     if [[ $mode == off ]]; then printf -v "$target" '%s' ""; return 0; fi
-    if ! eligible=$(hytr_egress_addresses); then
+    if [[ -z $eligible ]] && ! eligible=$(hytr_egress_addresses); then
       warn "Не удалось проверить инфраструктурные DNS-имена и маршруты. Выделенный IP не изменён."
       default=off; continue
     fi

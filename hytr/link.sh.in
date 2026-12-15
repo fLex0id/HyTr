@@ -87,7 +87,7 @@ hytr_pick_ingress_address() {
         note "Выделенный IPv4: только IPv4, Dual Stack недоступен. TLS SNI сохраняется." >&2
         printf '%s\n' "$selected"; return
       fi
-    fi
+    else note "Подходящий дополнительный IPv4 не найден; обычный вход." >&2; fi
   fi
   if a=$(hytr_ipv6_source); then
     if ! hytr_ipv4_ready; then printf '%s\n' "$a"; return; fi

@@ -77,6 +77,27 @@ class PairingTests(unittest.TestCase):
                 self.assertIn('iifname != { "lo", "wg-hytr" } tcp dport 8443 drop',server_guard)
                 self.assertIn('udp dport 8443 accept',server_guard)
                 self.assertNotIn("19080",server_guard)
+class IngressAddressTests(unittest.TestCase):
+    def test_local_ipv4_candidates(self):
+        def inventory(*args):
+            if "route" in args:
+                return [{"prefsrc": "192.168.10.2", "dev": "eth0"}]
+            return [{"ifname": "eth0", "addr_info": [
+                {"family": "inet", "scope": "global", "local": a}
+                for a in ("192.168.10.2", "192.168.10.3", "192.168.10.4", "169.254.1.1", "224.1.1.1")
+            ]}, {"ifname": "wg-hytr", "addr_info": [
+                {"family": "inet", "scope": "global", "local": "10.77.0.1"}
+            ]}]
+        with patch("link.ip_json", side_effect=inventory):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                link.ingress4_addresses("192.168.10.4")
+            self.assertEqual(out.getvalue().split(), ["192.168.10.3"])
+            self.assertEqual(link.local4("192.168.10.3"), "eth0")
+            for value in ("169.254.1.1", "224.1.1.1", "10.77.0.1", "192.168.10.7", "::"):
+                with self.assertRaises(ValueError):
+                    link.local4(value)
+
 class EgressInfrastructureTests(unittest.TestCase):
     def test_registered_domains_and_candidates(self):
         with tempfile.TemporaryDirectory() as d:

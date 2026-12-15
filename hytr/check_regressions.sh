@@ -105,6 +105,7 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   nft() { cat >"$d/dual-nft"; }
   ss() { return 0; }
   hytr_ipv6_assigned() { [[ $1 == 2606:4700:abce::1 ]]; }
+  hytr_ipv4_device() { [[ $1 == 10.99.0.1 ]] && echo eth0; }
   hy_ephemeral() { echo "32768 60999"; }
   CFG=([HY_PORT]=443 [HY_HOP]=20000-20050 [HY_LISTEN]=::)
   hy_guard
@@ -119,6 +120,13 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   hy_guard
   ! grep -Fxq 'table ip6 hytr_hop {' "$d/dual-nft"
   grep -Fx 'table ip hytr_hop {' "$d/dual-nft"
+  CFG[HY_LISTEN]=10.99.0.1
+  hy_guard
+  grep -F 'ip daddr 10.99.0.1 udp dport 20000-20050 counter dnat to 10.99.0.1:443' "$d/dual-nft"
+  ! grep -Fxq 'table ip6 hytr_hop {' "$d/dual-nft"
+  ! grep -Fq 'counter redirect' "$d/dual-nft"
+  [[ $(hytr_ingress_cmd status) == 'ipv4 10.99.0.1' ]]
+  if hytr_ingress_cmd dual; then exit 1; fi
   CFG[HY_HOP]=''
   hy_guard
   ! grep -q 'counter redirect\|counter dnat' "$d/dual-nft"

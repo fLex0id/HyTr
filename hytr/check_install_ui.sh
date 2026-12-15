@@ -6,10 +6,25 @@ trap 'rm -rf "$d"' EXIT
 ETC=$d; CONF=$d/tt.conf; LOG=$d/log
 touch "$LOG"
 hytr_initial_menu >"$d/menu"
-for label in 'Новая установка' 'Direct TrustTunnel' 'Reverse interserver link' 'Direct interserver link' 'Join by pairing code' 'Продолжение установки' 'Начните с VPS-1' 'Начните с VPS-2'; do
+for label in 'Основной режим' 'Reverse Link (рекомендуется)' 'Альтернативные режимы' 'Direct Link' 'Direct TrustTunnel' 'Сопряжение и выход' 'Подключить второй VPS' 'Начните с VPS-1' 'Начните с VPS-2'; do
   grep -F "$label" "$d/menu" >/dev/null
 done
 ! grep -F 'VPS-2 first' "$d/menu"
+(
+  hytr_link_prepare() { printf '%s\n' "$1"; }
+  hytr_manage() { printf '%s\n' "$1"; }
+  [[ $(hytr_install_choice "") == reverse-hy2 ]]
+  [[ $(hytr_install_choice 1) == reverse-hy2 ]]
+  [[ $(hytr_install_choice 2) == direct-hy2 ]]
+  [[ $(hytr_install_choice 3) == install ]]
+  [[ $(hytr_install_choice 4) == join ]]
+  [[ -z $(hytr_install_choice 0) ]]
+  # Exercise the actual default-aware read: Enter means 1; EOF remains exit.
+  mpick choice 1 "Выберите режим" <<<""
+  [[ $choice == 1 ]]
+  mpick choice 1 "Выберите режим" </dev/null
+  [[ $choice == 0 ]]
+)
 CFG=([ROLE]=gateway [LINK_MODE]=reverse-hy2)
 hytr_install_intro reverse-hy2 'VPS-1 — подготовка транспорта' >"$d/intro"
 grep -F '3. VPS-1: выполните hytr install' "$d/intro"
@@ -32,7 +47,7 @@ hytr_install_memo >"$d/direct-link"
 grep -F 'ПЕРЕЙДИТЕ НА VPS-1: bash hytr.sh install → пункт 4' "$d/direct-link"
 CFG=([ROLE]=server [LINK_MODE]=direct-tt)
 hytr_install_memo >"$d/direct-tt"
-grep -F 'ПЕРЕЙДИТЕ НА VPS-1: bash hytr.sh install → пункт 1' "$d/direct-tt"
+grep -F 'ПЕРЕЙДИТЕ НА VPS-1: bash hytr.sh install → пункт 3' "$d/direct-tt"
 CFG=()
 hy_welcome server >"$d/direct"
 grep -F 'VPS-2 — настройка TrustTunnel' "$d/direct"
@@ -70,8 +85,8 @@ dns_explain_app >"$d/dns-app"
 grep -F 'DoT (TCP/853)' "$d/dns-app"
 dns_explain_tunnel >"$d/dns-tunnel"
 grep -F 'DNS-over-HTTPS (DoH' "$d/dns-tunnel"
-grep -F 'choose obfs "Межсерверная обфускация" none "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется совместимый Hysteria2 на обоих VPS"' dist/hytr.sh
-grep -F 'choose family "Семейство IP межсерверного транспорта"' dist/hytr.sh
+grep -F 'choose obfs "Межсерверная обфускация" gecko "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется совместимый Hysteria2 на обоих VPS"' dist/hytr.sh
+grep -F 'choose family "Семейство IP межсерверного транспорта" ipv6' dist/hytr.sh
 grep -F 'choose family "Семейство IP клиентского входа"' dist/hytr.sh
 grep -F 'choose mode "Обфускация" "$(cf HY_MODE salamander)" "salamander|Salamander|" "none|Без обфускации|" "gecko|Gecko (экспериментальный)|Требуется поддержка клиента"' dist/hytr.sh
 echo 'PASS DNS defaults, existing/explicit values, DNS labels, consistent obfuscation order'

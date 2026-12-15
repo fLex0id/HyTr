@@ -45,9 +45,11 @@ def hy_ingress_address(c):
         a = ipaddress.ip_address(value)
     except ValueError:
         die("некорректный IP шлюза")
-    if not a.is_global or a.is_multicast or (a.version == 6 and
-        (a not in ipaddress.IPv6Network("2000::/3") or a.scope_id is not None)):
-        die("некорректный IP шлюза")
+    if a.version == 4:
+        if a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved or a in ipaddress.IPv4Network("0.0.0.0/8"):
+            die("некорректный IPv4 шлюза")
+    elif not a.is_global or a.is_multicast or a not in ipaddress.IPv6Network("2000::/3") or a.scope_id is not None:
+        die("некорректный IPv6 шлюза")
     return str(a)
 
 def hy_profile_host(c, domain, family):
