@@ -88,23 +88,38 @@ class TelegramTest(unittest.TestCase):
             self.assertNotIn(self.token, " ".join(args))
             self.assertIn(self.token, kw["input"])
             self.assertIn("chat_id=%40test_channel", kw["input"])
-            self.assertIn("--noproxy", args)
+            self.assertEqual(args[args.index("--noproxy") + 1], "")
+            self.assertEqual(args[args.index("--proxy") + 1], "socks5h://127.0.0.1:1080")
             return subprocess.CompletedProcess(args, 0, '{"ok":true}', "")
         self.assertEqual(deliver(self.token, "@test_channel", "report",
-                                 runner=runner), (True, None))
+                                 role="gateway", runner=runner), (True, None))
 
     def test_rate_limit(self):
         def runner(args, **kw):
             return subprocess.CompletedProcess(args, 0, json.dumps(
                 {"ok": False, "parameters": {"retry_after": 25}}), "")
-        self.assertEqual(deliver(self.token, "-10012345", "report", runner=runner),
+        self.assertEqual(deliver(self.token, "-10012345", "report", role="gateway", runner=runner),
                          (False, 25))
 
     def test_failed_delivery(self):
+        calls = []
         def runner(args, **kw):
+            calls.append(args)
             raise subprocess.TimeoutExpired(args, 15)
-        self.assertEqual(deliver(self.token, "-10012345", "report", runner=runner),
+        self.assertEqual(deliver(self.token, "-10012345", "report", role="gateway", runner=runner),
                          (False, None))
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][calls[0].index("--proxy") + 1], "socks5h://127.0.0.1:1080")
+
+    def test_terminal_egress_role(self):
+        def runner(args, **kw):
+            self.assertEqual(args[args.index("--proxy") + 1], "")
+            return subprocess.CompletedProcess(args, 0, '{"ok":true}', "")
+        self.assertEqual(deliver(self.token, "-10012345", "report", role="server", runner=runner), (True, None))
+
+    def test_unknown_role_rejected(self):
+        with self.assertRaises(ValueError):
+            deliver(self.token, "-10012345", "report", role="unknown")
 
 
 if __name__ == "__main__":
