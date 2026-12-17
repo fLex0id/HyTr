@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml', '.github/workflows/hytr-menu-characterization.yml', '.github/scripts/hytr-menu-transitions.py', 'components.toml', 'components.lock.json', 'build/**', 'config/**']
   workflow_dispatch:
 permissions:
@@ -21,6 +21,7 @@ jobs:
           persist-credentials: false
       - run: |
           python3 build/component_registry.py check
+          python3 -m unittest discover -s tests -p 'test_passive_health*.py' -v
           python3 -m unittest discover -s tests -p test_component_registry.py -v
           python3 hytr/build.py
           bash -n dist/hytr.sh
