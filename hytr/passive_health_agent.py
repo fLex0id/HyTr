@@ -137,18 +137,45 @@ def utc(t):
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
 
 
+STATUS_RU = {
+    "UNKNOWN": "⚪ Недостаточно данных",
+    "IDLE": "⚪ Нет пользовательской активности",
+    "HEALTHY": "🟢 Работает штатно",
+    "REACHABLE": "🟢 Путь доступен (активность не установлена)",
+    "DEGRADED": "🟠 Деградация",
+    "FILTERING_SUSPECTED": "🟠 Возможна внешняя фильтрация",
+    "LOCAL_FAILURE": "🔴 Локальный отказ",
+    "MAINTENANCE": "⚪ Обслуживание",
+    "RECOVERED": "🟢 Восстановлено",
+}
+LOCAL_RU = {
+    "active": "запущена", "failed": "ошибка",
+    "maintenance": "штатно остановлена", "unknown": "не установлено",
+}
+
+
+def delivery_ru(value):
+    if value.startswith("OK "):
+        return "доставлено " + value[3:]
+    return {"UNKNOWN": "нет данных", "PENDING": "ожидает доставки",
+            "CONFIG_ERROR": "ошибка настройки"}.get(value, "нет данных")
+
+
 def report(role, data, now, heading="Сводка"):
     node = "VPS-1" if role == "gateway" else "VPS-2"
     lines = ["HYTR PHM | " + heading, node + " | " + utc(now)]
     for name, state in data["states"].items():
-        local = data.get("local", {}).get(name, "unknown")
-        status = state.get("status", "UNKNOWN")
+        local = LOCAL_RU.get(data.get("local", {}).get(name, "unknown"), "не установлено")
+        period = state.get("window_period") or DEFAULT_PERIOD
+        last = state.get("last_window") or 0
+        fresh = 0 <= now - last <= period * 2
+        status = STATUS_RU.get(state.get("status"), STATUS_RU["UNKNOWN"]) if fresh else STATUS_RU["UNKNOWN"]
         incident = state.get("incident", "")
-        lines.append(f"{name}: {status} (служба: {local})"
-                     + (f"; инцидент {incident}" if incident else ""))
-    lines += ["Активность пользователей: UNKNOWN (нет подтверждённого источника)",
-              "Состояние второго узла: UNKNOWN (нет обмена телеметрией)",
-              "Telegram: " + data.get("last_delivery", "UNKNOWN"),
+        lines.append(f"{name}: {status} (служба: {local if fresh else 'нет свежих данных'})"
+                     + (f"; незакрытый инцидент: {STATUS_RU.get(incident, incident)}" if incident else ""))
+    lines += ["Активность пользователей: недостаточно данных (нет подтверждённого источника)",
+              "Состояние второго узла: недостаточно данных (нет обмена телеметрией)",
+              "Telegram: " + delivery_ru(data.get("last_delivery", "UNKNOWN")),
               "Причина сетевых ошибок не установлена. Автодействия: нет."]
     if data.get("dropped", 0):
         lines.append("Событий вытеснено из очереди: " + str(data["dropped"]))
@@ -204,7 +231,7 @@ def tick(role, link, period, data, now):
         change = advance(old, window, end, period)
         states[name] = asdict(change.state)
         if change.event:
-            events.append(name + ": " + change.event)
+            events.append(name + ": " + STATUS_RU[change.event])
     data["states"] = states
     data["local"] = {name: w.local for name, w in windows.items()}
     data["last_control"] = stamp
@@ -277,7 +304,7 @@ def agent_main(argv):
             enqueue(data, report(role, data, now, "Мониторинг настроен"))
             save_state(data)
             flush(role, data, now)
-            print("Настройки сохранены. Telegram: " + data["last_delivery"])
+            print("Настройки сохранены. Telegram: " + delivery_ru(data["last_delivery"]))
         elif action == "validate":
             credentials(CONFIG)
         elif action in ("status", "report"):
@@ -293,7 +320,7 @@ def agent_main(argv):
             enqueue(data, "HYTR PHM | Тест доставки | " + utc(now))
             save_state(data)
             flush(role, data, now)
-            print("Telegram: " + data["last_delivery"])
+            print("Telegram: " + delivery_ru(data["last_delivery"]))
         else:
             raise ValueError("unknown PHM action")
     return 0
