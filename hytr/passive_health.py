@@ -62,6 +62,7 @@ class State:
     incident: str = ""  # remains latched through idle/unknown/maintenance
     incident_since: int = 0
     last_window: Optional[int] = None
+    window_period: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -70,22 +71,28 @@ class Transition:
     event: Optional[str] = None  # notification only on confirmed incident/recovery
 
 
+DEFAULT_PERIOD = 300
+SUPPORTED_PERIODS = (120, 300)
+
+
 BAD = frozenset(("DEGRADED", "FILTERING_SUSPECTED", "LOCAL_FAILURE"))
 
 
-def advance(old: State, w: Window, window_end: int, period: int = 60) -> Transition:
+def advance(old: State, w: Window, window_end: int, period: int = DEFAULT_PERIOD) -> Transition:
     """Deduplicate windows; require persistence and positive recovery evidence.
 
     window_end is the end of a completed window, in seconds since epoch.
     After gaps, reboot, or clock rollback, callers must not reuse stale evidence.
+    A change of sampling period starts a new confirmation streak.
     An UNKNOWN result never clears a reported incident.
     """
-    if type(window_end) is not int or window_end <= 0 or period <= 0:
+    if type(window_end) is not int or window_end <= 0 or type(period) is not int or period not in SUPPORTED_PERIODS:
         raise ValueError("invalid observation time")
     if old.last_window is not None and window_end <= old.last_window:
         return Transition(old)
     status = classify(w)
-    consecutive = old.last_window is not None and window_end - old.last_window == period
+    consecutive = (old.last_window is not None and old.window_period == period
+                   and window_end - old.last_window == period)
     streak = old.streak + 1 if consecutive and old.candidate == status else 1
     incident, since, event = old.incident, old.incident_since, None
     confirmed = old.status
@@ -108,4 +115,4 @@ def advance(old: State, w: Window, window_end: int, period: int = 60) -> Transit
             confirmed = "UNKNOWN"
     else:
         confirmed = status
-    return Transition(State(confirmed, status, min(streak, 1000000), incident, since, window_end), event)
+    return Transition(State(confirmed, status, min(streak, 1000000), incident, since, window_end, period), event)
