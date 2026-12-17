@@ -34,23 +34,27 @@ def credentials(path=Path("/etc/tt/telegram.conf")):
     return token, chat
 
 
-def deliver(token, chat, message, proxy=None, runner=subprocess.run):
-    """No secrets in process arguments or exception text; no implicit fallback."""
+GATEWAY_PROXY = "socks5h://127.0.0.1:1080"
+
+
+def deliver(token, chat, message, *, role, runner=subprocess.run):
+    """Gateway is tunnel-only; server is the terminal egress. Never fall back."""
+    if role not in ("gateway", "server"):
+        raise ValueError("unsupported HYTR role")
+    proxy = GATEWAY_PROXY if role == "gateway" else ""
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{30,}", token):
         raise ValueError("invalid Telegram token")
     if not re.fullmatch(r"(?:-?[0-9]{5,}|@[A-Za-z0-9_]{5,32})", chat):
         raise ValueError("invalid Telegram chat")
     if not 1 <= len(message) <= 4000:
         raise ValueError("invalid Telegram message length")
-    if proxy not in (None, "socks5h://127.0.0.1:1080"):
-        raise ValueError("unsupported notification proxy")
     # urlencode produces ASCII without unescaped quote, newline or backslash.
     body = urlencode({"chat_id": chat, "text": message})
     config = ('url = "https://api.telegram.org/bot%s/sendMessage"\n'
               'data = "%s"\n') % (token, body)
     cmd = ["curl", "-q", "--silent", "--proto", "=https",
            "--connect-timeout", "5", "--max-time", "12",
-           "--max-filesize", "65536", "--proxy", proxy or "", "--noproxy", "",
+           "--max-filesize", "65536", "--proxy", proxy, "--noproxy", "",
            "--config", "-"]
     try:
         proc = runner(cmd, input=config, text=True, capture_output=True,
