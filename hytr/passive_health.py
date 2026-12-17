@@ -51,6 +51,8 @@ def classify(w: Window) -> str:
             and w.failures is not None and w.failures == 0
             and w.successes == w.attempts):
         return "HEALTHY"
+    if w.control_ok is True:
+        return "REACHABLE"  # positive scoped control, user activity unknown
     return "UNKNOWN"
 
 
@@ -101,12 +103,12 @@ def advance(old: State, w: Window, window_end: int, period: int = DEFAULT_PERIOD
         if streak >= required:
             confirmed = status
             if not incident:
-                incident, since, event = status, window_end - (streak - 1) * period, status
+                incident, since, event = status, max(0, window_end - streak * period), status
             elif incident != status:
                 incident, event = status, status
         elif not incident:
             confirmed = "UNKNOWN"
-    elif status == "HEALTHY":
+    elif status in ("HEALTHY", "REACHABLE"):
         if streak >= 2:
             confirmed = status
             if incident:
