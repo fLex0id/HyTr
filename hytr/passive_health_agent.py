@@ -252,6 +252,12 @@ def agent_main(argv):
     if role not in ("gateway", "server") or period not in SUPPORTED_PERIODS:
         raise ValueError("invalid PHM role or interval")
     link = mode in ("reverse-hy2", "direct-hy2")
+    if action == "legacy-send":
+        if not CONFIG.exists():
+            return 0
+        token, chat = credentials(CONFIG)
+        message = sys.stdin.read(4001)
+        return 0 if deliver(token, chat, message, role=role)[0] else 1
     os.umask(0o077)
     private_root()
     with (ROOT / "lock").open("a") as lock:
