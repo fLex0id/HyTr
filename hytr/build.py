@@ -37,6 +37,10 @@ def main():
     code = read("hytr/link.py").rstrip()
     compile(py, "tt.py", "exec")
     compile(code, "link.py", "exec")
+    phm_runtime = "\n".join(line for line in read("hytr/passive_health_agent.py").splitlines()
+                            if not line.startswith(("from passive_health import ", "from passive_health_telegram import ")))
+    phm_code = "\n\n".join((read("hytr/passive_health.py"), read("hytr/passive_health_telegram.py"), phm_runtime))
+    compile(phm_code, "hytr-phm.py", "exec")
     # Shared B1 verification code, exact canonical lock and existing GPG key.
     # No tomllib or checkout dependency at runtime.
     component_code = (
@@ -94,6 +98,8 @@ def main():
         link, "\n", heredoc("hytr_link_python", code, "HYTR_LINK_PY_EOF"),
         "\n", read("hytr/component_inspect.sh"), "\n",
         heredoc("hytr_component_python", component_code, "HYTR_COMPONENT_PY_EOF"),
+        "\n", read("hytr/passive_health.sh"), "\n",
+        heredoc("hytr_phm_python", phm_code, "HYTR_PHM_EOF"),
         heredoc("hytr_uninstall_source", read("tools/hytr-uninstall.sh"), "HYTR_UNINSTALL_EOF"),
         'main "$@"\n',
     ))
