@@ -163,7 +163,7 @@ def delivery_ru(value):
 
 def report(role, data, now, heading="Сводка"):
     node = "VPS-1" if role == "gateway" else "VPS-2"
-    lines = ["HYTR PHM | " + heading, node + " | " + utc(now)]
+    lines = ["HYTR · Мониторинг сети", heading, node + " | " + utc(now)]
     for name, state in data["states"].items():
         local = LOCAL_RU.get(data.get("local", {}).get(name, "unknown"), "не установлено")
         period = state.get("window_period") or DEFAULT_PERIOD
@@ -249,11 +249,11 @@ def tick(role, link, period, data, now):
 def configure(data):
     if not sys.stdin.isatty():
         raise ValueError("interactive terminal required")
-    print("HYTR: ID получателя (личный chat_id, -100... или @канал).")
-    chat = input("Chat ID: ").strip()
+    print("HYTR: ID получателя (личный ID, -100... или @канал).")
+    chat = input("ID получателя: ").strip()
     token = getpass.getpass("Токен бота (@BotFather): ").strip()
     if not re.fullmatch(r"(?:-?[0-9]{5,}|@[A-Za-z0-9_]{5,32})", chat):
-        raise ValueError("некорректный Chat ID")
+        raise ValueError("некорректный ID получателя")
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{30,}", token):
         raise ValueError("некорректный токен бота")
     try:
@@ -317,7 +317,7 @@ def agent_main(argv):
                 save_state(data)
                 flush(role, data, now)
         elif action == "test":
-            enqueue(data, "HYTR PHM | Тест доставки | " + utc(now))
+            enqueue(data, "HYTR · Тест доставки | " + utc(now))
             save_state(data)
             flush(role, data, now)
             print("Telegram: " + delivery_ru(data["last_delivery"]))
