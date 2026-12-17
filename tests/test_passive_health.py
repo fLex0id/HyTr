@@ -44,40 +44,59 @@ class PassiveHealthTest(unittest.TestCase):
         bad = Window(local="active", attempts=8, successes=1, failures=7)
         good = Window(local="active", attempts=3, successes=3, failures=0)
         state = State()
-        for t in (60, 120):
+        for t in (300, 600):
             result = advance(state, bad, t)
             self.assertIsNone(result.event)
             state = result.state
-        result = advance(state, bad, 180)
+        result = advance(state, bad, 900)
         self.assertEqual(result.event, "DEGRADED")
         state = result.state
-        self.assertIsNone(advance(state, bad, 180).event)
-        result = advance(state, bad, 240)
+        self.assertIsNone(advance(state, bad, 900).event)
+        result = advance(state, bad, 1200)
         self.assertIsNone(result.event)
         state = result.state
         idle = Window(local="active", attempts=0, successes=0, failures=0,
                       control_ok=True)
-        for t, w in ((300, Window(local="active")), (360, idle),
-                     (420, Window(local="maintenance")), (480, good)):
+        for t, w in ((1500, Window(local="active")), (1800, idle),
+                     (2100, Window(local="maintenance")), (2400, good)):
             result = advance(state, w, t)
             self.assertIsNone(result.event)
             self.assertEqual(result.state.incident, "DEGRADED")
             state = result.state
-        self.assertEqual(advance(state, good, 540).event, "RECOVERED")
+        self.assertEqual(advance(state, good, 2700).event, "RECOVERED")
 
     def test_gap_resets_confirmation(self):
         bad = Window(local="active", control_ok=False)
-        state = advance(State(), bad, 60).state
-        state = advance(state, bad, 120).state
-        self.assertIsNone(advance(state, bad, 240).event)
+        state = advance(State(), bad, 300).state
+        state = advance(state, bad, 600).state
+        self.assertIsNone(advance(state, bad, 1200).event)
 
     def test_local_failure_and_maintenance(self):
         self.assertEqual(classify(Window(local="failed")), "LOCAL_FAILURE")
         self.assertEqual(classify(Window(local="maintenance", control_ok=False)),
                          "MAINTENANCE")
-        state = advance(State(), Window(local="failed"), 60).state
-        self.assertEqual(advance(state, Window(local="failed"), 120).event,
+        state = advance(State(), Window(local="failed"), 300).state
+        self.assertEqual(advance(state, Window(local="failed"), 600).event,
                          "LOCAL_FAILURE")
+
+    def test_two_minute_option(self):
+        bad = Window(local="active", control_ok=False)
+        state = advance(State(), bad, 120, period=120).state
+        state = advance(state, bad, 240, period=120).state
+        self.assertEqual(advance(state, bad, 360, period=120).event, "DEGRADED")
+
+    def test_period_change_resets_streak(self):
+        bad = Window(local="active", control_ok=False)
+        state = advance(State(), bad, 120, period=120).state
+        state = advance(state, bad, 240, period=120).state
+        result = advance(state, bad, 540, period=300)
+        self.assertIsNone(result.event)
+        self.assertEqual(result.state.streak, 1)
+        self.assertEqual(result.state.window_period, 300)
+
+    def test_unsupported_period(self):
+        with self.assertRaises(ValueError):
+            advance(State(), Window(), 60, period=60)
 
 
 class TelegramTest(unittest.TestCase):
