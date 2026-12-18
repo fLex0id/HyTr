@@ -37,11 +37,11 @@ def credentials(path=Path("/etc/tt/telegram.conf")):
 GATEWAY_PROXY = "socks5h://127.0.0.1:1080"
 
 
-def request(token, method, *, role, body=None, runner=subprocess.run):
+def api_request(token, method, *, role, body=None, runner=subprocess.run):
     """Distinguish a valid Bot API error from absence of a verified response."""
     if role not in ("gateway", "server"):
         raise ValueError("unsupported HYTR role")
-    if method not in ("getMe", "sendMessage"):
+    if method not in ("getMe", "sendMessage", "getUpdates", "setMyCommands") or (method in ("getUpdates", "setMyCommands") and role != "server"):
         raise ValueError("unsupported Bot API method")
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{30,}", token):
         raise ValueError("invalid Telegram token")
@@ -50,27 +50,31 @@ def request(token, method, *, role, body=None, runner=subprocess.run):
     if body is not None:
         config += 'data = "%s"\n' % urlencode(body)
     cmd = ["curl", "-q", "--silent", "--proto", "=https",
-           "--connect-timeout", "5", "--max-time", "12",
+           "--connect-timeout", "5", "--max-time", "27" if method == "getUpdates" else "12",
            "--max-filesize", "65536", "--proxy", proxy, "--noproxy", "",
            "--config", "-"]
     try:
         proc = runner(cmd, input=config, text=True, capture_output=True,
-                      timeout=15, check=False)
+                      timeout=30 if method == "getUpdates" else 15, check=False)
         if proc.returncode:
-            return "no_response", None
+            return "no_response", None, None
         response = json.loads(proc.stdout)
         if not isinstance(response, dict):
-            return "no_response", None
+            return "no_response", None, None
         if response.get("ok") is True:
-            return "ok", None
+            return "ok", None, response.get("result")
         if response.get("ok") is not False or type(response.get("error_code")) is not int:
-            return "no_response", None
+            return "no_response", None, None
         parameters = response.get("parameters", {})
         delay = parameters.get("retry_after") if isinstance(parameters, dict) else None
-        return "api_error", delay if type(delay) is int and delay > 0 else None
+        return "api_error", delay if type(delay) is int and delay > 0 else None, None
     except (OSError, ValueError, subprocess.SubprocessError):
-        return "no_response", None
+        return "no_response", None, None
 
+
+def request(token, method, *, role, body=None, runner=subprocess.run):
+    outcome, delay, _ = api_request(token, method, role=role, body=body, runner=runner)
+    return outcome, delay
 
 def deliver(token, chat, message, *, role, runner=subprocess.run):
     if not re.fullmatch(r"(?:-?[0-9]{5,}|@[A-Za-z0-9_]{5,32})", chat):

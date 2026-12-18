@@ -14,7 +14,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from passive_health import DEFAULT_PERIOD, SUPPORTED_PERIODS, State, Window, advance
-from passive_health_telegram import credentials, deliver, probe
+from passive_health_telegram import credentials, deliver, probe, api_request
+from passive_health_central import (push_peer, peer_listener, peer_fresh, peer_event,
+    command_for, KEYBOARD, BOT_COMMANDS, MAX_PENDING, link_key)
+import hashlib
+import threading
 
 ROOT = Path("/var/lib/tt/phm")
 CONFIG = Path("/etc/tt/telegram.conf")
@@ -71,6 +75,8 @@ def unit(name):
                             "-p", "UnitFileState", name], capture_output=True,
                            text=True, timeout=4, check=False)
         props = dict(line.split("=", 1) for line in p.stdout.splitlines() if "=" in line)
+        if props.get("LoadState") == "not-found":
+            return "failed"
         if p.returncode or props.get("LoadState") != "loaded":
             return "unknown"
         active = props.get("ActiveState")
@@ -78,8 +84,8 @@ def unit(name):
             return "active"
         if active == "failed":
             return "failed"
-        if active == "inactive" and props.get("UnitFileState") in ("disabled", "masked"):
-            return "maintenance"
+        if active == "inactive":
+            return "maintenance" if props.get("UnitFileState") in ("disabled", "masked") else "failed"
     except (OSError, subprocess.SubprocessError):
         pass
     return "unknown"
@@ -115,24 +121,17 @@ def observations(role, link, now, previous, period):
         ingress = unit("sing-box.service")
         tt = unit("trusttunnel-client.service")
         result["Клиентский вход (служба)"] = Window(local=ingress, local_only=True)
-        result["Клиентский путь IPv4/IPv6"] = Window()
         result["TrustTunnel (локально)"] = Window(local=tt, local_only=True)
         control = None
         if unit("tt-watchdog.timer") == "active" and tt == "active":
             control, previous = watchdog_control(now, previous, period)
         result["Исходящий путь через каскад"] = Window(
             local="active" if tt == "active" else "unknown", control_ok=control)
-        result["Российский выход"] = Window()
-        result["DNS напрямую"] = Window()
-        result["DNS через туннель"] = Window()
     else:
         result["TrustTunnel (локально)"] = Window(local=unit("trusttunnel.service"), local_only=True)
-        result["Зарубежный выход"] = Window()
-        result["DNS зарубежного выхода"] = Window()
     if link:
         result["Межсерверный Hysteria2 (служба)"] = Window(local=unit("hytr-transport.service"), local_only=True)
         result["WireGuard (служба)"] = Window(local=unit("wg-quick@wg-hytr.service"), local_only=True)
-        result["Межсерверный путь"] = Window()
     return result, previous
 
 
@@ -177,26 +176,127 @@ def reference_ru(data, now):
     return labels.get(ref.get("outcome"), "нет данных") + " (" + utc(at) + ")"
 
 
-def report(role, data, now, heading="Сводка"):
-    node = "VPS-1" if role == "gateway" else "VPS-2"
-    lines = ["HYTR · Мониторинг сети", heading, node + " | " + utc(now)]
-    for name, state in data["states"].items():
-        local = LOCAL_RU.get(data.get("local", {}).get(name, "unknown"), "не установлено")
-        period = state.get("window_period") or DEFAULT_PERIOD
+MEASUREMENT_NAMES = {
+    "Клиентский вход (служба)": "ingress", "TrustTunnel (локально)": "tt",
+    "Исходящий путь через каскад": "cascade", "Межсерверный Hysteria2 (служба)": "hysteria",
+    "WireGuard (служба)": "wg",
+}
+LABELS = {"ingress": "Hysteria2 (sing-box)", "tt": "TrustTunnel", "cascade": "Выход через каскад",
+          "hysteria": "Межсерверный Hysteria2", "wg": "WireGuard"}
+SYMBOL = {"ok": "🟢", "failed": "🔴", "stopped": "⚪", "degraded": "🟠", "uncertain": "🟠"}
+TEXT = {"ok": "работает", "failed": "служба не работает", "stopped": "штатно остановлена",
+        "degraded": "проверка не прошла", "uncertain": "состояние не подтверждено"}
+
+
+def snapshot(data, now, period=DEFAULT_PERIOD):
+    out = {}
+    for name, state in data.get("states", {}).items():
+        key = MEASUREMENT_NAMES.get(name)
         last = state.get("last_window") or 0
-        fresh = 0 <= now - last <= period * 2
-        status = STATUS_RU.get(state.get("status"), STATUS_RU["UNKNOWN"]) if fresh else STATUS_RU["UNKNOWN"]
-        incident = state.get("incident", "")
-        lines.append(f"{name}: {status} (служба: {local if fresh else 'нет свежих данных'})"
-                     + (f"; незакрытый инцидент: {STATUS_RU.get(incident, incident)}" if incident else ""))
-    lines += ["Активность пользователей: недостаточно данных (нет подтверждённого источника)",
-              "Состояние второго узла: недостаточно данных (нет обмена телеметрией)",
-              "Telegram (предыдущая доставка): " + delivery_ru(data.get("last_delivery", "UNKNOWN")),
-              "Telegram (внешний контроль): " + reference_ru(data, now),
-              "Причина сетевых ошибок не установлена. Автодействия: нет."]
-    if data.get("dropped", 0):
-        lines.append("Событий вытеснено из очереди: " + str(data["dropped"]))
+        p = state.get("window_period") or DEFAULT_PERIOD
+        if not key or not last or not 0 <= now - last <= 2 * p:
+            continue
+        candidate = state.get("candidate", "UNKNOWN")
+        local = data.get("local", {}).get(name)
+        if key == "cascade":
+            v = {"REACHABLE": "ok", "HEALTHY": "ok", "DEGRADED": "degraded"}.get(candidate)
+            if v is None and state.get("incident"):
+                v = "uncertain"
+        else:
+            v = {"active": "ok", "failed": "failed", "maintenance": "stopped"}.get(local)
+            if v is None and state.get("incident"):
+                v = "uncertain"
+        if v:
+            out[key] = v
+    tick_at = data.get("last_tick", 0)
+    if not 0 <= now - tick_at <= 2 * period:
+        tick_at, out = 0, {}
+    return {"at": tick_at, "period": period, "measurements": out}
+
+
+def short_time(t):
+    return datetime.fromtimestamp(t, timezone.utc).strftime("%d.%m %H:%M UTC")
+
+
+def node_report(role, snap, *, link_only=False):
+    node = "VPS-1" if role == "gateway" else "VPS-2"
+    lines = ["🖥 HYTR · " + node]
+    if not snap.get("at"):
+        return "\n".join(lines + ["🟠 Нет свежих данных"])
+    m = snap.get("measurements", {})
+    keys = ("hysteria", "wg") if link_only else ("ingress", "tt", "cascade", "hysteria", "wg")
+    for key in keys:
+        if key not in m:
+            continue
+        value = m[key]
+        label = "TrustTunnelClient" if key == "tt" and role == "gateway" else LABELS[key]
+        description = "доступен (watchdog)" if key == "cascade" and value == "ok" else TEXT[value]
+        lines.append(f"{SYMBOL[value]} {label}: {description}")
+    if len(lines) == 1:
+        lines.append("🟠 Нет подтверждённых измерений")
+    lines.append("Наблюдение: " + short_time(snap["at"]))
     return "\n".join(lines)
+
+
+def report(role, data, now, heading="Сводка", period=DEFAULT_PERIOD):
+    lines = [node_report(role, snapshot(data, now, period))]
+    if heading != "Сводка":
+        lines.insert(0, heading)
+    if role == "server" and data.get("reference_period") and data.get("reference", {}).get("at"):
+        text = reference_ru(data, now)
+        if text != "нет свежих данных":
+            lines.append("Telegram: " + text)
+    if data.get("queue"):
+        lines.append("Ожидает отправки: " + str(len(data["queue"])))
+    if data.get("dropped", 0):
+        lines.append("Вытеснено событий: " + str(data["dropped"]))
+    return "\n".join(lines)
+
+
+def load_hub():
+    path = ROOT / "hub.json"
+    if not path.exists():
+        return {"pending": [], "seen": []}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("invalid hub state")
+    return data
+
+
+def save_hub(data):
+    atomic(ROOT / "hub.json", json.dumps(data, ensure_ascii=False) + "\n")
+
+
+def central_report(command, data, hub, now, period, link):
+    local = snapshot(data, now, period)
+    peer = hub.get("peer", {}).get("snapshot", {}) if peer_fresh(hub, now) else {}
+    if command == "vps1":
+        return node_report("gateway", peer) if link else "VPS-1: центральная телеметрия доступна в режимах Link."
+    if command == "vps2":
+        return report("server", data, now, period=period)
+    if command == "link":
+        if not link:
+            return "🔗 HYTR · Direct TrustTunnel\nПриватного межсерверного канала WireGuard нет."
+        lines = ["🔗 HYTR · Межсерверное соединение"]
+        for key in ("hysteria", "wg"):
+            states = [peer.get("measurements", {}).get(key), local.get("measurements", {}).get(key)]
+            if any(states):
+                lines.append(LABELS[key] + ": " + " / ".join(SYMBOL[v] if v else "—" for v in states) + " (VPS-1 / VPS-2)")
+        if peer:
+            lines.append("🟢 Обмен телеметрией: подтверждён " + short_time(hub["peer"]["received"]))
+            v = peer.get("measurements", {}).get("cascade")
+            if v:
+                lines.append(SYMBOL[v] + " Выход через каскад: " + ("доступен (watchdog)" if v == "ok" else TEXT[v]))
+        else:
+            lines.append("🟠 VPS-1: нет свежей телеметрии")
+        return "\n".join(lines)
+    if command == "status":
+        pieces = ["📊 HYTR · Общая сводка", central_report("vps1", data, hub, now, period, link),
+                  central_report("vps2", data, hub, now, period, link)]
+        if link and peer:
+            pieces.append("🟢 Межсерверный обмен подтверждён")
+        return "\n\n".join(pieces)
+    return "HYTR · Мониторинг\nВыбери необходимый отчёт."
 
 
 def enqueue(data, message):
@@ -207,6 +307,8 @@ def enqueue(data, message):
 
 
 def flush(role, data, now):
+    if role != "server":
+        return
     if not data["queue"] or now < data.get("retry_at", 0):
         return
     try:
@@ -229,6 +331,8 @@ def flush(role, data, now):
 
 
 def reference_tick(role, data, now):
+    if role != "server":
+        return
     period = data.get("reference_period", 0)
     if period not in REFERENCE_PERIODS or not period:
         return
@@ -251,6 +355,19 @@ def reference_tick(role, data, now):
         data["retry_at"] = max(data.get("retry_at", 0), now + delay)
 
 
+def gateway_sync(data, period, now, link):
+    if not link:
+        return
+    if now < data.get("peer_retry_at", 0):
+        return
+    ok, ack = push_peer(snapshot(data, now, period), data["queue"][0] if data["queue"] else None, now=now)
+    data["peer_retry_at"] = 0 if ok else now + period
+    if ack:
+        data["queue"].pop(0)
+    data["last_peer_sync"] = now if ok else data.get("last_peer_sync", 0)
+    save_state(data)
+
+
 def tick(role, link, period, data, now):
     end = now // period * period
     try:
@@ -266,6 +383,7 @@ def tick(role, link, period, data, now):
             streak=0, last_window=None, window_period=None, status="UNKNOWN"))
             for name, state in data["states"].items()}
         data["last_control"] = 0
+        data["peer_retry_at"] = 0
         data["reference"] = {}
         data["reference_retry_at"] = 0
         data["retry_at"] = 0
@@ -285,15 +403,162 @@ def tick(role, link, period, data, now):
     data["local"] = {name: w.local for name, w in windows.items()}
     data["last_control"] = stamp
     data["last_tick"] = end
-    if events:
-        enqueue(data, report(role, data, now, "; ".join(events)))
-    if now - data.get("last_daily", 0) >= DAY:
+    if events and (role == "server" or link):
+        enqueue(data, report(role, data, now, "; ".join(events), period))
+    if role == "server" and now - data.get("last_daily", 0) >= DAY:
         if not events:
-            enqueue(data, report(role, data, now))
+            enqueue(data, central_report("status", data, load_hub(), now, period, link))
         data["last_daily"] = now
-    reference_tick(role, data, now)
     save_state(data)
-    flush(role, data, now)
+    if role == "gateway":
+        gateway_sync(data, period, now, link)
+
+
+def hub_main(link, period):
+    # Single getUpdates consumer on VPS-2, independent of the local sampler.
+    with (ROOT / "hub.lock").open("a") as owner:
+        try:
+            fcntl.flock(owner, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return 0
+        lock, stop = threading.Lock(), threading.Event()
+        worker = None
+        if link:
+            worker = threading.Thread(target=peer_listener, args=(stop, load_hub, save_hub, lock), daemon=True)
+            worker.start()
+        try:
+            while True:
+                now = int(time.time())
+                try:
+                    token, chat = credentials(CONFIG)
+                except (OSError, ValueError):
+                    stop.wait(15)
+                    continue
+                fingerprint = hashlib.sha256((token + "\n" + chat).encode()).hexdigest()
+                with lock:
+                    hub = load_hub()
+                    if hub.get("bot") != fingerprint:
+                        if hub.get("bot"):
+                            hub["pending"], hub["seen"] = [], []
+                        hub.update(bot=fingerprint, offset=0, commands_set=False, menu_sent=False, api_retry_at=0)
+                    pending = hub.setdefault("pending", [])
+                    if link and len(pending) < MAX_PENDING:
+                        event = peer_event(hub, now)
+                        if event:
+                            pending.append(event)
+                    save_hub(hub)
+                    retry_at = hub.get("api_retry_at", 0)
+                    alert = pending[0] if pending else None
+                if now < retry_at:
+                    stop.wait(min(10, retry_at - now))
+                    continue
+                # Drain one receiver alert and one local queued report at most per cycle.
+                if alert:
+                    sent, delay = deliver(token, chat, alert, role="server")
+                    with lock:
+                        hub = load_hub()
+                        if sent and hub.get("pending", []) and hub["pending"][0] == alert:
+                            hub["pending"].pop(0)
+                        elif not sent:
+                            hub["api_retry_at"] = now + max(900, delay or 0)
+                        save_hub(hub)
+                    if not sent:
+                        continue
+                with (ROOT / "lock").open("a") as local_lock:
+                    try:
+                        fcntl.flock(local_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        data = load_state()
+                    else:
+                        data = load_state()
+                        # Read credential settings again within the sampler lock.
+                        if credentials(CONFIG) == (token, chat):
+                            if data["queue"]:
+                                flush("server", data, now)
+                            else:
+                                reference_tick("server", data, now)
+                                save_state(data)
+                if data.get("retry_at", 0) > now:
+                    with lock:
+                        hub = load_hub()
+                        hub["api_retry_at"] = max(hub.get("api_retry_at", 0), data["retry_at"])
+                        save_hub(hub)
+                    continue
+                if not re.fullmatch(r"[1-9][0-9]{4,19}", chat):
+                    # Channel/group notifications remain possible; interactive
+                    # commands require a single numeric private user/chat ID.
+                    stop.wait(10)
+                    continue
+                with lock:
+                    hub = load_hub()
+                    commands_set, offset, menu_sent = hub.get("commands_set"), hub.get("offset", 0), hub.get("menu_sent")
+                if not commands_set:
+                    outcome, delay, _ = api_request(token, "setMyCommands", role="server", body={"commands": json.dumps(BOT_COMMANDS, ensure_ascii=False)})
+                    with lock:
+                        hub = load_hub()
+                        if outcome == "ok":
+                            hub["commands_set"] = True
+                            commands_set = True
+                        elif delay:
+                            hub["api_retry_at"] = now + delay
+                        save_hub(hub)
+                    if delay:
+                        continue
+                if commands_set and not menu_sent:
+                    outcome, delay, _ = api_request(token, "sendMessage", role="server", body={
+                        "chat_id": chat, "text": "HYTR · Мониторинг\nВыбери необходимый отчёт.",
+                        "reply_markup": json.dumps(KEYBOARD, ensure_ascii=False)})
+                    with lock:
+                        hub = load_hub()
+                        if outcome == "ok":
+                            hub["menu_sent"] = True
+                        elif delay:
+                            hub["api_retry_at"] = now + delay
+                        save_hub(hub)
+                    if delay:
+                        continue
+                outcome, delay, updates = api_request(token, "getUpdates", role="server", body={
+                    "timeout": 20, "limit": 10, "offset": offset, "allowed_updates": '["message"]'})
+                if outcome != "ok" or not isinstance(updates, list):
+                    with lock:
+                        hub = load_hub()
+                        hub["api_retry_at"] = int(time.time()) + max(15, delay or 0)
+                        save_hub(hub)
+                    continue
+                for update in updates:
+                    if not isinstance(update, dict) or type(update.get("update_id")) is not int:
+                        continue
+                    uid = update["update_id"]
+                    if uid < offset:
+                        continue
+                    current = int(time.time())
+                    cmd = command_for(update, chat, current)
+                    if cmd:
+                        # Never reply to a stale recipient after reconfiguration.
+                        if credentials(CONFIG) != (token, chat):
+                            break
+                        with lock:
+                            hub = load_hub()
+                        msg = central_report(cmd, load_state(), hub, current, period, link)
+                        outcome, delay, _ = api_request(token, "sendMessage", role="server", body={
+                            "chat_id": chat, "text": msg, "reply_markup": json.dumps(KEYBOARD, ensure_ascii=False)})
+                        if outcome != "ok":
+                            with lock:
+                                hub = load_hub()
+                                hub["api_retry_at"] = current + max(15, delay or 0)
+                                save_hub(hub)
+                            break  # do not advance offset before successful delivery
+                    offset = uid + 1
+                    with lock:
+                        hub = load_hub()
+                        hub["offset"] = offset
+                        save_hub(hub)
+                # In case the API/proxy returns immediately with no updates, avoid spin.
+                stop.wait(1)
+        finally:
+            stop.set()
+            if worker:
+                worker.join(timeout=5)
 
 
 def configure(data):
@@ -332,13 +597,20 @@ def agent_main(argv):
         raise ValueError("invalid PHM role or interval")
     link = mode in ("reverse-hy2", "direct-hy2")
     if action == "legacy-send":
-        if not CONFIG.exists():
-            return 0
-        token, chat = credentials(CONFIG)
-        message = sys.stdin.read(4001)
-        return 0 if deliver(token, chat, message, role=role)[0] else 1
+        # The old watchdog never talks to Telegram from VPS-1 in central mode.
+        return 0
     os.umask(0o077)
     private_root()
+    if action == "validate":
+        if role == "server":
+            credentials(CONFIG)
+        elif link:
+            link_key()
+        return 0
+    if action == "hub":
+        if role != "server":
+            raise ValueError("hub belongs to VPS-2")
+        return hub_main(link, period)
     with (ROOT / "lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -355,37 +627,49 @@ def agent_main(argv):
             value = int(action.split(":", 1)[1])
             if value not in REFERENCE_PERIODS:
                 raise ValueError("invalid reference interval")
+            if role != "server":
+                print("Внешний контроль Telegram настраивается только на VPS-2.")
+                return 0
             data["reference_period"] = value
             data["reference"] = {}
             data["reference_retry_at"] = 0
             save_state(data)
             print("Внешний контроль: " + (str(value // 60) + " мин" if value else "выключен"))
         elif action == "setup":
-            configure(data)
+            if role == "server":
+                configure(data)
+            elif link:
+                link_key()
+            else:
+                print("Direct TrustTunnel: только локальный мониторинг на VPS-1.")
             if not data["states"]:
                 windows, _ = observations(role, link, now, 0, period)
                 data["states"] = {name: asdict(State()) for name in windows}
-            enqueue(data, report(role, data, now, "Мониторинг настроен"))
-            data["last_daily"] = now
+            data["last_daily"] = now if role == "server" else 0
             save_state(data)
-            flush(role, data, now)
-            print("Настройки сохранены. Telegram: " + delivery_ru(data["last_delivery"]))
-        elif action == "validate":
-            credentials(CONFIG)
+            print("Настройки сохранены. Telegram работает только через VPS-2.")
         elif action in ("status", "report"):
-            print(report(role, data, now))
+            print(report(role, data, now, period=period))
             print("Очередь:", len(data["queue"]))
             if data.get("last_tick"):
                 print("Последний цикл:", utc(data["last_tick"]))
             if action == "report":
-                enqueue(data, report(role, data, now, "Ручной отчёт"))
+                if role == "gateway" and not link:
+                    print("Direct TrustTunnel: отчёт доступен локально.")
+                    return 0
+                enqueue(data, report(role, data, now, "Ручной отчёт", period))
                 save_state(data)
-                flush(role, data, now)
+                if role == "gateway":
+                    gateway_sync(data, period, now, link)
         elif action == "test":
-            enqueue(data, "HYTR · Тест доставки | " + utc(now))
+            if role == "gateway" and not link:
+                print("Direct TrustTunnel: центральная телеметрия не подключена.")
+                return 1
+            enqueue(data, "HYTR · Тест доставки " + ("VPS-1 → VPS-2" if role == "gateway" else "VPS-2 → Telegram") + " | " + utc(now))
             save_state(data)
-            flush(role, data, now)
-            print("Telegram (последняя доставка): " + delivery_ru(data["last_delivery"]))
+            if role == "gateway":
+                gateway_sync(data, period, now, link)
+            print("Тест поставлен в очередь центра мониторинга.")
             if data["queue"]:
                 print("Сообщения в очереди:", len(data["queue"]))
         else:

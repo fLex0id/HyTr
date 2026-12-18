@@ -124,7 +124,7 @@ if __name__ == "__main__":
     if args.save_reference:
         args.save_reference.write_text(reference)
     expected_candidate = reference
-    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5"):
+    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5", "0.4.6"):
         expected_data = json.loads(reference)
         expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
         for key, value in list(expected_data.items()):
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                 raise ValueError("R08 menu anchor mismatch: " + key)
             line = f"    {number:2d}  {'Обслуживание и удаление':30}\r\n"
             value = value.replace(anchor, line + anchor, 1)
-            if args.version == "0.4.5" and phase == "complete":
+            if args.version in ("0.4.5", "0.4.6") and phase == "complete":
                 if role == "gateway":
                     old = f"    22  {'Уведомления Telegram':30}"
                     if value.count(old) != 1:

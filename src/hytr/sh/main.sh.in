@@ -489,7 +489,21 @@ gw_status() {
   kv "Адрес входа" "$(cf HY_LISTEN 0.0.0.0)"
   kv "TrustTunnel" "$(ep_info)"
   kv "Port hopping" "$(cf HY_HOP выключен)"
-  systemctl is-active sing-box trusttunnel-client tt-watchdog.timer hytr-cert.timer || true
+  mhead "Службы и таймеры"
+  local unit state status_color status_text KV_W=20
+  for unit in sing-box trusttunnel-client tt-watchdog.timer hytr-cert.timer; do
+    state=$(systemctl is-active "$unit" 2>/dev/null || true)
+    case $state in
+      active)       status_color=$c_ok; status_text="активно" ;;
+      inactive)     status_color=$c_warn; status_text="неактивно" ;;
+      failed)       status_color=$c_err; status_text="ошибка" ;;
+      activating)   status_color=$c_warn; status_text="запускается" ;;
+      deactivating) status_color=$c_warn; status_text="останавливается" ;;
+      reloading)    status_color=$c_warn; status_text="перезагружается" ;;
+      *)            status_color=$c_warn; status_text="состояние неизвестно" ;;
+    esac
+    kv "$unit" "${status_color}●${c_0} $status_text"
+  done
   ss -lunp "sport = :$(cf HY_PORT)"
   ru_status
   kv "Выход через туннель" "$(gw_exit_ip || echo недоступен)"
@@ -704,7 +718,8 @@ hytr_manage() {
     egress) need_role server; hytr_egress_cmd "$r" "${3:-}" ;;
     apply) hytr_dns_dependencies || return 1
       hytr_hosts_prepare "$(cf DOMAIN)" "$(cf DECOY_DOMAIN)" "$(cf HY_HOST)"
-      hytr_link_upgrade_apply ;;
+      hytr_link_upgrade_apply || return 1
+      hytr_phm_migrate || warn "Мониторинг не обновлён; повторите hytr monitor enable" ;;
     update) self_update ;;
     users) need_role server; users_table ;;
     key) need_role server; creds exists "$r" || die "Нет пользователя"; gw_key "$r" ;;

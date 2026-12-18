@@ -93,14 +93,14 @@ def capture(script, conf, stub, phase, menu, term, width, inputs):
 
 def scenarios(role, mode, version):
     if role == 'gateway':
-        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 99, 2, 'n') + action(4, 1, 'y') + action(5) + action(6) + action(7) + action(8, 99, '02') + action(9, 'bad', 'off') + action(10) + action(11) + action(12, 0) + action(13, 0) + action(14) + action(15) + action(16) + action(17) + action(18, 'bad', 'n') + action(18, 'y') + action(19) + action(20) + action(21) + (action(22, 0) if version == '0.4.5' else action(22)) + action(23, 0) + action(24, 0) + action(25, '') + choices(0)
-        if version in ('0.4.4', '0.4.5'):
+        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 99, 2, 'n') + action(4, 1, 'y') + action(5) + action(6) + action(7) + action(8, 99, '02') + action(9, 'bad', 'off') + action(10) + action(11) + action(12, 0) + action(13, 0) + action(14) + action(15) + action(16) + action(17) + action(18, 'bad', 'n') + action(18, 'y') + action(19) + action(20) + action(21) + (action(22, 0) if version in ('0.4.5', '0.4.6') else action(22)) + action(23, 0) + action(24, 0) + action(25, '') + choices(0)
+        if version in ('0.4.4', '0.4.5', '0.4.6'):
             yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 5, 6)), []) + action(7, '') + action(8, 1) + action(9, 2) + action(10, 1) + action(11, 'example.test') + choices('q')
         else:
             yield 'routing', 'hy_ru_menu', 'complete', action(99) + sum((action(i) for i in (1, 2, 3, 4, 8)), []) + sum((action(i, 'example.test') for i in (5, 6, 7, 13)), []) + action(9, '') + action(10, 1) + action(11, 2) + action(12, 1) + choices('q')
         yield 'certificates', 'hy_cert_menu', 'complete', action(1) + action(2) + action(3) + choices('')
     else:
-        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 'alice') + action(5, 'alice', 'n') + action(5, 'alice', 'y') + action(6, 'alice', 'n') + action(6, 'alice', 'y') + action(7) + action(8) + action(9, 0) + action(10) + action(11) + action(12) + action(13) + action(14) + action(15) + action(16) + action(17, 0) + action(18, 0) + (action(20, 0) if version == '0.4.5' else []) + choices(0)
+        yield 'management', 'hy_menu', 'complete', action(99) + action(1) + action(2, '!', 'alice') + action(3, 'alice') + action(4, 'alice') + action(5, 'alice', 'n') + action(5, 'alice', 'y') + action(6, 'alice', 'n') + action(6, 'alice', 'y') + action(7) + action(8) + action(9, 0) + action(10) + action(11) + action(12) + action(13) + action(14) + action(15) + action(16) + action(17, 0) + action(18, 0) + (action(20, 0) if version in ('0.4.5', '0.4.6') else []) + choices(0)
         yield 'certificates', 'hy_cert_menu', 'complete', action(1) + action(3) + choices('')
     yield 'incomplete', 'hy_menu', 'incomplete', action(99) + action(1) + action(2) + action(3) + action(4, 0) + choices('Q')
     inputs = action(99) + action(1)
@@ -186,7 +186,7 @@ def main():
         except UnicodeDecodeError as exc:
             raise SystemExit(f'invalid UTF-8 in {key}: {exc}') from exc
     expected = dict(reference, **expected_mtu)
-    if args.version in ('0.4.1', '0.4.2', '0.4.4', '0.4.5'):
+    if args.version in ('0.4.1', '0.4.2', '0.4.4', '0.4.5', '0.4.6'):
         # Re-render the immutable reference with precisely three additive
         # maintenance entries. Existing inputs and raw bytes remain the oracle.
         r08_keys = {k for k in reference if k.split('/')[2] in ('management', 'incomplete')}
@@ -211,7 +211,7 @@ def main():
             raise SystemExit('R08 expected changes absent from reference captures')
         expected.update(expected_r08)
         allowed |= r08_keys
-    if args.version in ('0.4.4', '0.4.5'):
+    if args.version in ('0.4.4', '0.4.5', '0.4.6'):
         # Reproduce the reviewed routing-menu delta on top of R08. The main
         # gateway menu also visits the routing submenu (action 12, then 0).
         # Preserve its already approved R08 entries and compare the combined
@@ -239,7 +239,7 @@ def main():
             raise SystemExit('R11 expected changes absent from reference captures')
         expected.update(expected_r11)
         allowed |= r11_keys
-    if args.version == '0.4.5':
+    if args.version in ('0.4.5', '0.4.6'):
         phm_keys = {k for k in reference if k.split('/')[2] == 'management'}
         patches = (
             ('mi 22 "Уведомления Telegram"', 'mi 22 "Мониторинг и Telegram"'),
@@ -274,12 +274,17 @@ hytr_monitor_menu() {
     [[ $c == 0 ]]
 }
 """
+        if args.version == '0.4.6':
+            oracle = oracle.replace('section "Пассивный мониторинг HYTR"', 'section "Мониторинг HYTR"')
+            oracle = oracle.replace('mi 1 "Настроить Telegram и включить"', 'if [[ $(role) == server ]]; then mi 1 "Настроить Telegram и включить"; else mi 1 "Включить телеметрию VPS-1"; fi')
+            oracle = oracle.replace('mi 4 "Тест Telegram"', 'if [[ $(role) == server ]]; then mi 4 "Тест Telegram"; else mi 4 "Тест связи с VPS-2"; fi')
+            oracle = oracle.replace('mi 9 "Контроль Telegram: 15 минут"', 'if [[ $(role) == server ]]; then\n    mi 9 "Контроль Telegram: 15 минут"').replace('mi 12 "Выключить внешний контроль"', 'mi 12 "Выключить внешний контроль"\n    fi')
         with tempfile.TemporaryDirectory() as work:
             updated = Path(work) / 'reference-r08-r11-phm.sh'
             # Last line is main invocation; the fixture strips it before sourcing.
             head, last = patched.rstrip(b'\n').rsplit(b'\n', 1)
             updated.write_bytes(head + b'\n' + oracle.encode() + b'\n' + last + b'\n')
-            expected_phm = snapshot(updated, '0.3.6', only=phm_keys, scenario_version='0.4.5')
+            expected_phm = snapshot(updated, '0.3.6', only=phm_keys, scenario_version=args.version)
         if expected_phm.keys() != phm_keys:
             raise SystemExit('PHM missing management scenarios')
         expected.update(expected_phm)

@@ -198,16 +198,19 @@ hytr_link_preflight() {
 }
 hytr_overlay_firewall() {
   local port=$1 zone proto rule
+  shift
+  local -a protocols=("$@")
+  (( ${#protocols[@]} )) || protocols=(tcp udp)
   case $(fw_kind) in
     ufw)
-      for proto in tcp udp; do
+      for proto in "${protocols[@]}"; do
         ufw allow in on wg-hytr from 10.77.0.1 to 10.77.0.2 port "$port" proto "$proto" comment hytr-overlay >>"$LOG" 2>&1 || return 1
       done ;;
     firewalld)
       zone=$(firewall-cmd --get-zone-of-interface=wg-hytr 2>/dev/null) || zone=
       [[ -n $zone && $zone != "no zone" ]] || zone=$(firewall-cmd --get-default-zone) || return 1
       [[ $zone =~ ^[a-zA-Z0-9_-]+$ ]] || return 1
-      for proto in tcp udp; do
+      for proto in "${protocols[@]}"; do
         rule="rule family=\"ipv4\" source address=\"10.77.0.1/32\" destination address=\"10.77.0.2/32\" port port=\"$port\" protocol=\"$proto\" accept"
         local scope
         for scope in runtime permanent; do
@@ -220,6 +223,27 @@ hytr_overlay_firewall() {
         done
       done ;;
   esac
+}
+# Render the existing owned guard, with exactly one narrow telemetry rule
+# only while the VPS-2 monitor is enabled. No public socket/firewall rule.
+hytr_link_active_guard() {
+  local output=$1 source="$HYTR_LINK/guard.nft" public=0 hub=0
+  [[ -f $source && ! -L $source && $(stat -c '%u:%a' "$source") == 0:600 ]] || return 1
+  if [[ $(role) == server ]]; then
+    [[ $(cf LINK_PUBLIC_TT 0) == 1 ]] && public=1
+    if [[ -f $ETC/phm-hub-enabled ]]; then
+      [[ $(cf LINK_TT_PORT) != 18745 ]] || return 1
+      hub=1
+    fi
+  fi
+  awk -v public="$public" -v hub="$hub" '
+    public && index($0, "iifname != { \"lo\", \"wg-hytr\" }") { next }
+    hub && $0 == "  iifname \"wg-hytr\" drop" {
+      print "  iifname \"wg-hytr\" ip saddr 10.77.0.1 ip daddr 10.77.0.2 tcp dport 18745 accept"; found++
+    }
+    { print }
+    END { if (hub && found != 1) exit 1 }
+  ' "$source" >"$output"
 }
 hytr_link_apply() {
   hytr_hysteria_matches || { err "Транспорт не соответствует утверждённому компоненту; выполните hytr components update"; return 1; }
@@ -266,9 +290,7 @@ EOF
 EOF
   local active_guard
   active_guard=$(mktemp "$HYTR_LINK/guard.XXXXXX") || return 1
-  if [[ $r == server && $(cf LINK_PUBLIC_TT 0) == 1 ]]; then
-    grep -vF 'iifname != { "lo", "wg-hytr" }' "$HYTR_LINK/guard.nft" >"$active_guard" || { rm -f "$active_guard"; return 1; }
-  else cp "$HYTR_LINK/guard.nft" "$active_guard" || { rm -f "$active_guard"; return 1; }; fi
+  hytr_link_active_guard "$active_guard" || { rm -f "$active_guard"; return 1; }
   "$nftbin" -c -f "$active_guard" && mv -f "$active_guard" "$HYTR_LINK/guard-active.nft" || { rm -f "$active_guard"; return 1; }
   systemctl daemon-reload && systemctl enable hytr-link-guard.service || return 1
   if systemctl is-active --quiet hytr-link-guard.service; then
@@ -283,6 +305,9 @@ EOF
   fi
   if [[ $r == server ]]; then
     hytr_overlay_firewall "$tt_port" || return 1
+    if [[ -f $ETC/phm-hub-enabled ]]; then
+      [[ $tt_port != 18745 ]] && hytr_overlay_firewall 18745 tcp || return 1
+    fi
     if [[ $(cf LINK_PUBLIC_TT 0) == 1 ]]; then fw_open "$tt_port/tcp" "$tt_port/udp" || return 1
     else fw_close "$tt_port/tcp" "$tt_port/udp" || return 1; fi
   fi

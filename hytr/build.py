@@ -37,9 +37,11 @@ def main():
     code = read("hytr/link.py").rstrip()
     compile(py, "tt.py", "exec")
     compile(code, "link.py", "exec")
-    phm_runtime = "\n".join(line for line in read("hytr/passive_health_agent.py").splitlines()
+    phm_runtime = read("hytr/passive_health_agent.py")
+    phm_runtime = re.sub(r"^from passive_health_central import \([^)]*\)\n", "", phm_runtime, flags=re.M)
+    phm_runtime = "\n".join(line for line in phm_runtime.splitlines()
                             if not line.startswith(("from passive_health import ", "from passive_health_telegram import ")))
-    phm_code = "\n\n".join((read("hytr/passive_health.py"), read("hytr/passive_health_telegram.py"), phm_runtime))
+    phm_code = "\n\n".join((read("hytr/passive_health.py"), read("hytr/passive_health_telegram.py"), read("hytr/passive_health_central.py"), phm_runtime))
     compile(phm_code, "hytr-phm.py", "exec")
     # Shared B1 verification code, exact canonical lock and existing GPG key.
     # No tomllib or checkout dependency at runtime.

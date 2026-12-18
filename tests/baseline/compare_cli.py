@@ -82,7 +82,7 @@ def capture(script):
 
 def expected_r08_cli(cli, version):
     """Apply exact approved R08/R10 deltas; never modify the frozen reference."""
-    if version not in ("0.4.1", "0.4.2", "0.4.4", "0.4.5"):
+    if version not in ("0.4.1", "0.4.2", "0.4.4", "0.4.5", "0.4.6"):
         return cli
     result = dict(cli)
     anchor = "  cert [status|select|renew]   источник TLS-сертификатов и продление\n"
@@ -92,17 +92,17 @@ def expected_r08_cli(cli, version):
         if value[1].count(anchor) != 1:
             raise ValueError("R08 help anchor mismatch")
         value[1] = value[1].replace(anchor, addition + anchor, 1)
-        if version in ("0.4.2", "0.4.4", "0.4.5"):
+        if version in ("0.4.2", "0.4.4", "0.4.5", "0.4.6"):
             value[1] = value[1].replace("ingress [status|ipv4|ipv6|dual] [IPv6]", "ingress [status|ipv4|ipv6|dual] [IP]", 1)
-        if version in ("0.4.4", "0.4.5"):
+        if version in ("0.4.4", "0.4.5", "0.4.6"):
             before = "           ru add-direct DOMAIN | add-proxy DOMAIN | del DOMAIN | exceptions\n"
             if value[1].count(before) != 1:
                 raise ValueError("R11 help anchor mismatch")
             value[1] = value[1].replace(before, before + "           ru edit-direct | edit-proxy   редактирование пользовательских списков\n", 1)
-        if version == "0.4.5":
+        if version in ("0.4.5", "0.4.6"):
             value[1] = value[1].replace(anchor, "  monitor setup|status|enable|disable|report|test|period 2|5\n  monitor reference 0|15|30|60   внешний контроль Telegram (минуты)\n" + anchor, 1)
         result[key] = value
-    if version in ("0.4.2", "0.4.4", "0.4.5"):
+    if version in ("0.4.2", "0.4.4", "0.4.5", "0.4.6"):
         # Exact approved R10 delta, preserving original color and spacing.
         for key, value in cli.items():
             if isinstance(value, list):
