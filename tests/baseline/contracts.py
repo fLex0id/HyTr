@@ -146,6 +146,27 @@ if __name__ == "__main__":
                 else:
                     value = value.replace(anchor, f"    20  {'Мониторинг и Telegram':30}\r\n" + anchor, 1)
             expected_data[key] = value
+        if args.version == "0.4.6":
+            # Approved DNS reliability change only: the frozen fixture uses
+            # 1.14.8 and RU_DIRECT off. Keep the 0.3.6 reference immutable.
+            # Construct the exact permitted delta from the frozen baseline,
+            # never normalize or discard candidate DNS configuration.
+            retry_rules = [
+                {"action": "evaluate", "server": "dns-remote", "timeout": "3s"},
+                {"match_response": True, "action": "respond"},
+                {"action": "route", "server": "dns-remote", "timeout": "7s"},
+            ]
+            for mode in MODES:
+                key = f"gateway/{mode}/config.json"
+                record = expected_data[key]
+                config = json.loads(record["text"])
+                dns = config["dns"]
+                if "rules" in dns or dns["final"] != "dns-remote":
+                    raise ValueError("unexpected frozen DNS contract: " + key)
+                if json.dumps(config, ensure_ascii=False, indent=2) + "\n" != record["text"]:
+                    raise ValueError("unexpected frozen renderer format: " + key)
+                dns["rules"] = retry_rules
+                record["text"] = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
         expected_candidate = encoded(expected_data)
     for label, expected, actual in (
         ("frozen reference", (HERE/"0.3.6"/"contracts.json").read_text(), reference),
