@@ -6,7 +6,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hytr"))
 from passive_health import Window, State, advance, classify
-from passive_health_telegram import deliver
+from passive_health_telegram import deliver, probe
 
 
 class PassiveHealthTest(unittest.TestCase):
@@ -113,10 +113,66 @@ class TelegramTest(unittest.TestCase):
         self.assertEqual(deliver(self.token, "@test_channel", "report",
                                  role="gateway", runner=runner), (True, None))
 
+    def test_reference_api_error_is_not_network_failure(self):
+        def runner(args, **kw):
+            self.assertIn("/getMe", kw["input"])
+            self.assertNotIn("data =", kw["input"])
+            self.assertNotIn(self.token, " ".join(args))
+            self.assertEqual(args[args.index("--proxy") + 1], "socks5h://127.0.0.1:1080")
+            return subprocess.CompletedProcess(args, 0, '{"ok":false,"error_code":401}', "")
+        self.assertEqual(probe(self.token, role="gateway", runner=runner), ("api_error", None))
+
+    def test_real_curl_uses_remote_socks_resolution(self):
+        import os
+        import socket
+        import threading
+        from unittest.mock import patch
+        import passive_health_telegram as transport
+        received = []
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(1)
+            listener.settimeout(4)
+            port = listener.getsockname()[1]
+            def exact(sock, size):
+                data = b""
+                while len(data) < size:
+                    chunk = sock.recv(size - len(data))
+                    if not chunk:
+                        raise EOFError()
+                    data += chunk
+                return data
+            def socks():
+                client, _ = listener.accept()
+                with client:
+                    client.settimeout(3)
+                    greeting = exact(client, 2)
+                    exact(client, greeting[1])
+                    client.sendall(b"\x05\x00")
+                    header = exact(client, 4)
+                    received.append(header)
+                    if header == b"\x05\x01\x00\x03":
+                        received.append(exact(client, exact(client, 1)[0]))
+                        received.append(exact(client, 2))
+                    # Reject CONNECT; curl must not switch to a direct route.
+                    client.sendall(b"\x05\x05\x00\x01\x00\x00\x00\x00\x00\x00")
+            thread = threading.Thread(target=socks, daemon=True)
+            thread.start()
+            with patch.object(transport, "GATEWAY_PROXY", "socks5h://127.0.0.1:" + str(port)), \
+                 patch.dict(os.environ, {"NO_PROXY": "*", "no_proxy": "*"}):
+                self.assertEqual(probe(self.token, role="gateway"), ("no_response", None))
+            thread.join(5)
+        self.assertEqual(received, [b"\x05\x01\x00\x03", b"api.telegram.org", b"\x01\xbb"])
+
+    def test_reference_invalid_json_is_not_reachable(self):
+        def runner(args, **kw):
+            return subprocess.CompletedProcess(args, 0, '{"ok":false}', "")
+        self.assertEqual(probe(self.token, role="server", runner=runner), ("no_response", None))
+
     def test_rate_limit(self):
         def runner(args, **kw):
             return subprocess.CompletedProcess(args, 0, json.dumps(
-                {"ok": False, "parameters": {"retry_after": 25}}), "")
+                {"ok": False, "error_code": 429, "parameters": {"retry_after": 25}}), "")
         self.assertEqual(deliver(self.token, "-10012345", "report", role="gateway", runner=runner),
                          (False, 25))
 

@@ -549,6 +549,7 @@ hytr $SELF_VERSION · Hysteria2 + TrustTunnel
   menu | status | apply | update | components | version | logs | speedtest | doctor
   uninstall [--check|--yes|--help]   обслуживание и удаление HYTR
   monitor setup|status|enable|disable|report|test|period 2|5
+  monitor reference 0|15|30|60   внешний контроль Telegram (минуты)
   cert [status|select|renew]   источник TLS-сертификатов и продление
   dns [remote|direct]          настройки DNS
   server: add NAME | del NAME | users | key NAME | link NAME

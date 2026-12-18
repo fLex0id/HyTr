@@ -140,6 +140,10 @@ else
   ! systemctl is-active --quiet trusttunnel-client.service
   ! nft list table inet hytr_guard >/dev/null 2>&1
 fi
+for p in /etc/systemd/system/hytr-phm.timer /etc/systemd/system/hytr-phm.service /var/lib/tt/phm /etc/tt/telegram.conf; do
+  [[ ! -e $p && ! -L $p ]] || { echo "PHM remains: $p"; exit 1; }
+done
+! systemctl is-active --quiet hytr-phm.timer
 backup=$(find /root -maxdepth 1 -type d -name "hytr-uninstall-*" -printf "%T@ %p\n" | sort -nr | sed -n "1p" | cut -d" " -f2-)
 [[ -n $backup && $(stat -c %a "$backup") == 700 ]]
 tar -tzf "$backup/files.tar.gz" >/dev/null

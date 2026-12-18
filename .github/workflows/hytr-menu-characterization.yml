@@ -1,7 +1,7 @@
 name: HYTR menu characterization
 on:
   push:
-    branches: [feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4]
+    branches: [feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor]
     paths:
       - '.github/scripts/hytr-menu-transitions.py'
       - '.github/workflows/hytr-menu-characterization.yml'

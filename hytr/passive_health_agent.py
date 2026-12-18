@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from passive_health import DEFAULT_PERIOD, SUPPORTED_PERIODS, State, Window, advance
-from passive_health_telegram import credentials, deliver
+from passive_health_telegram import credentials, deliver, probe
 
 ROOT = Path("/var/lib/tt/phm")
 CONFIG = Path("/etc/tt/telegram.conf")
@@ -22,6 +22,7 @@ WATCHDOG = Path("/var/lib/tt/watchdog")
 TIMER = "hytr-phm.timer"
 MAX_QUEUE = 64
 DAY = 86400
+REFERENCE_PERIODS = (0, 900, 1800, 3600)
 
 
 def atomic(path, content):
@@ -113,23 +114,25 @@ def observations(role, link, now, previous, period):
     if role == "gateway":
         ingress = unit("sing-box.service")
         tt = unit("trusttunnel-client.service")
-        result["Клиентский вход IPv4"] = Window(local=ingress)
-        result["Клиентский вход IPv6"] = Window(local=ingress)
-        result["TrustTunnel (локально)"] = Window(local=tt)
+        result["Клиентский вход (служба)"] = Window(local=ingress, local_only=True)
+        result["Клиентский путь IPv4/IPv6"] = Window()
+        result["TrustTunnel (локально)"] = Window(local=tt, local_only=True)
         control = None
         if unit("tt-watchdog.timer") == "active" and tt == "active":
             control, previous = watchdog_control(now, previous, period)
-        result["Исходящий путь через каскад"] = Window(local=tt, control_ok=control)
+        result["Исходящий путь через каскад"] = Window(
+            local="active" if tt == "active" else "unknown", control_ok=control)
         result["Российский выход"] = Window()
         result["DNS напрямую"] = Window()
         result["DNS через туннель"] = Window()
     else:
-        result["TrustTunnel (локально)"] = Window(local=unit("trusttunnel.service"))
+        result["TrustTunnel (локально)"] = Window(local=unit("trusttunnel.service"), local_only=True)
         result["Зарубежный выход"] = Window()
         result["DNS зарубежного выхода"] = Window()
     if link:
-        result["Межсерверный Hysteria2"] = Window(local=unit("hytr-transport.service"))
-        result["WireGuard"] = Window(local=unit("wg-quick@wg-hytr.service"))
+        result["Межсерверный Hysteria2 (служба)"] = Window(local=unit("hytr-transport.service"), local_only=True)
+        result["WireGuard (служба)"] = Window(local=unit("wg-quick@wg-hytr.service"), local_only=True)
+        result["Межсерверный путь"] = Window()
     return result, previous
 
 
@@ -139,6 +142,7 @@ def utc(t):
 
 STATUS_RU = {
     "UNKNOWN": "⚪ Недостаточно данных",
+    "LOCAL_OK": "🟢 Локальная служба работает",
     "IDLE": "⚪ Нет пользовательской активности",
     "HEALTHY": "🟢 Работает штатно",
     "REACHABLE": "🟢 Путь доступен (активность не установлена)",
@@ -161,6 +165,18 @@ def delivery_ru(value):
             "CONFIG_ERROR": "ошибка настройки"}.get(value, "нет данных")
 
 
+def reference_ru(data, now):
+    ref = data.get("reference", {})
+    at, period = ref.get("at", 0), data.get("reference_period", 0)
+    if not period:
+        return "отдельная проверка выключена"
+    if not at or not 0 <= now - at <= period * 2:
+        return "нет свежих данных"
+    labels = {"ok": "API отвечает", "api_error": "API отвечает, ошибка бота",
+              "no_response": "нет подтверждённого ответа", "unknown": "нет данных"}
+    return labels.get(ref.get("outcome"), "нет данных") + " (" + utc(at) + ")"
+
+
 def report(role, data, now, heading="Сводка"):
     node = "VPS-1" if role == "gateway" else "VPS-2"
     lines = ["HYTR · Мониторинг сети", heading, node + " | " + utc(now)]
@@ -175,7 +191,8 @@ def report(role, data, now, heading="Сводка"):
                      + (f"; незакрытый инцидент: {STATUS_RU.get(incident, incident)}" if incident else ""))
     lines += ["Активность пользователей: недостаточно данных (нет подтверждённого источника)",
               "Состояние второго узла: недостаточно данных (нет обмена телеметрией)",
-              "Telegram: " + delivery_ru(data.get("last_delivery", "UNKNOWN")),
+              "Telegram (предыдущая доставка): " + delivery_ru(data.get("last_delivery", "UNKNOWN")),
+              "Telegram (внешний контроль): " + reference_ru(data, now),
               "Причина сетевых ошибок не установлена. Автодействия: нет."]
     if data.get("dropped", 0):
         lines.append("Событий вытеснено из очереди: " + str(data["dropped"]))
@@ -211,18 +228,50 @@ def flush(role, data, now):
     save_state(data)
 
 
+def reference_tick(role, data, now):
+    period = data.get("reference_period", 0)
+    if period not in REFERENCE_PERIODS or not period:
+        return
+    if now < data.get("retry_at", 0) or now < data.get("reference_retry_at", 0):
+        return
+    if now - data.get("reference", {}).get("at", 0) < period:
+        return
+    # Reports/queued notifications already generate traffic; do not add a probe
+    # in the same cycle. No reference probe without explicit opt-in.
+    if data["queue"]:
+        return
+    try:
+        token, _ = credentials(CONFIG)
+        outcome, delay = probe(token, role=role)
+    except (OSError, ValueError):
+        outcome, delay = "unknown", None
+    data["reference"] = {"at": now, "outcome": outcome}
+    if delay:
+        data["reference_retry_at"] = now + delay
+        data["retry_at"] = max(data.get("retry_at", 0), now + delay)
+
+
 def tick(role, link, period, data, now):
     end = now // period * period
-    if end <= 0 or end == data.get("last_tick", 0):
+    try:
+        boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
+    except OSError:
+        boot = ""
+    rebooted = bool(boot and data.get("boot_id") and boot != data["boot_id"])
+    if end <= 0 or (end == data.get("last_tick", 0) and not rebooted):
         return
-    if end < data.get("last_tick", 0):
+    if end < data.get("last_tick", 0) or rebooted:
         # Clock rollback: retain incidents but discard evidence continuity.
         data["states"] = {name: asdict(replace(State(**state), candidate="UNKNOWN",
             streak=0, last_window=None, window_period=None, status="UNKNOWN"))
             for name, state in data["states"].items()}
         data["last_control"] = 0
+        data["reference"] = {}
+        data["reference_retry_at"] = 0
         data["retry_at"] = 0
-        data["last_daily"] = now
+        if not rebooted:
+            data["last_daily"] = now
+    data["boot_id"] = boot
     windows, stamp = observations(role, link, now, data.get("last_control", 0), period)
     events = []
     states = {}
@@ -242,6 +291,7 @@ def tick(role, link, period, data, now):
         if not events:
             enqueue(data, report(role, data, now))
         data["last_daily"] = now
+    reference_tick(role, data, now)
     save_state(data)
     flush(role, data, now)
 
@@ -267,6 +317,8 @@ def configure(data):
         data["retry_at"] = 0
         data["last_daily"] = 0
         data["last_delivery"] = "UNKNOWN"
+        data["reference"] = {}
+        data["reference_retry_at"] = 0
         save_state(data)
         atomic(CONFIG, "TOKEN=" + token + "\nCHAT=" + chat + "\n")
 
@@ -299,9 +351,22 @@ def agent_main(argv):
         now = int(time.time())
         if action == "tick":
             tick(role, link, period, data, now)
+        elif action.startswith("reference:"):
+            value = int(action.split(":", 1)[1])
+            if value not in REFERENCE_PERIODS:
+                raise ValueError("invalid reference interval")
+            data["reference_period"] = value
+            data["reference"] = {}
+            data["reference_retry_at"] = 0
+            save_state(data)
+            print("Внешний контроль: " + (str(value // 60) + " мин" if value else "выключен"))
         elif action == "setup":
             configure(data)
+            if not data["states"]:
+                windows, _ = observations(role, link, now, 0, period)
+                data["states"] = {name: asdict(State()) for name in windows}
             enqueue(data, report(role, data, now, "Мониторинг настроен"))
+            data["last_daily"] = now
             save_state(data)
             flush(role, data, now)
             print("Настройки сохранены. Telegram: " + delivery_ru(data["last_delivery"]))
@@ -320,7 +385,9 @@ def agent_main(argv):
             enqueue(data, "HYTR · Тест доставки | " + utc(now))
             save_state(data)
             flush(role, data, now)
-            print("Telegram: " + delivery_ru(data["last_delivery"]))
+            print("Telegram (последняя доставка): " + delivery_ru(data["last_delivery"]))
+            if data["queue"]:
+                print("Сообщения в очереди:", len(data["queue"]))
         else:
             raise ValueError("unknown PHM action")
     return 0

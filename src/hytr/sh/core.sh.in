@@ -313,7 +313,8 @@ unit_up() { # unit_up юнит [секунд] — служба активна 3 
 tg_send() {
   [[ -r $ETC/telegram.conf ]] || return 0
   # The existing watchdog now uses the same tunnel-only, secret-safe delivery.
-  # PHM has its own persistent queue; legacy watchdog remains independent.
+  # The monitor owns alerting while enabled; watchdog recovery itself is unchanged.
+  systemctl is-active --quiet hytr-phm.timer && return 0
   printf '%s' "$(hostname -s): $1" | hytr_phm_run legacy-send
 }
 tg_setup() { hytr_monitor_cmd setup; }

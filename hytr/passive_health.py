@@ -16,6 +16,7 @@ class Window:
     failures: Optional[int] = None  # terminal transport failures in that cohort
     control_ok: Optional[bool] = None  # existing, fresh independent health evidence
     external_corroboration: bool = False  # independent path evidence, not silence
+    local_only: bool = False  # local service observation, not path evidence
 
     def __post_init__(self):
         if self.local not in ("active", "failed", "maintenance", "unknown"):
@@ -28,6 +29,8 @@ class Window:
                 raise ValueError("inconsistent observation cohort")
         if self.control_ok is not None and type(self.control_ok) is not bool:
             raise ValueError("invalid control evidence")
+        if type(self.local_only) is not bool:
+            raise ValueError("invalid local observation scope")
         if type(self.external_corroboration) is not bool:
             raise ValueError("invalid external evidence")
 
@@ -40,6 +43,8 @@ def classify(w: Window) -> str:
         return "LOCAL_FAILURE"
     if w.local != "active":
         return "UNKNOWN"
+    if w.local_only:
+        return "LOCAL_OK"
     if w.attempts is not None and w.failures is not None:
         if w.attempts >= 3 and w.failures * 2 >= w.attempts:
             return "FILTERING_SUSPECTED" if w.external_corroboration else "DEGRADED"
@@ -108,10 +113,10 @@ def advance(old: State, w: Window, window_end: int, period: int = DEFAULT_PERIOD
                 incident, event = status, status
         elif not incident:
             confirmed = "UNKNOWN"
-    elif status in ("HEALTHY", "REACHABLE"):
+    elif status in ("HEALTHY", "REACHABLE", "LOCAL_OK"):
         if streak >= 2:
             confirmed = status
-            if incident:
+            if incident and (status != "LOCAL_OK" or incident == "LOCAL_FAILURE"):
                 event, incident, since = "RECOVERED", "", 0
         elif not incident:
             confirmed = "UNKNOWN"

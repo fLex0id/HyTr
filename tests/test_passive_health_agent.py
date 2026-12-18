@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "hytr"))
 import passive_health_agent as agent
-from passive_health import State, Window, classify
+from passive_health import State, Window, classify, advance
 
 
 class RuntimeTest(unittest.TestCase):
@@ -25,6 +25,49 @@ class RuntimeTest(unittest.TestCase):
         stale = agent.report("gateway", data, 901)
         self.assertIn("Недостаточно данных", stale)
         self.assertNotIn("Работает штатно", stale)
+
+    def test_local_recovery_not_path_health(self):
+        failed = Window(local="failed", local_only=True)
+        active = Window(local="active", local_only=True)
+        state = advance(State(), failed, 300).state
+        state = advance(state, failed, 600).state
+        self.assertEqual(state.incident, "LOCAL_FAILURE")
+        state = advance(state, active, 900).state
+        recovered = advance(state, active, 1200)
+        self.assertEqual(recovered.event, "RECOVERED")
+        self.assertEqual(recovered.state.status, "LOCAL_OK")
+        self.assertEqual(classify(Window(local="active")), "UNKNOWN")
+
+    def test_external_reference_opt_in_interval_and_rate_limit(self):
+        data = {"queue": [], "reference_period": 0}
+        with patch.object(agent, "credentials", return_value=("token", "chat")), \
+             patch.object(agent, "probe", return_value=("api_error", 1800)) as call:
+            agent.reference_tick("gateway", data, 1000)
+            call.assert_not_called()
+            data["reference_period"] = 900
+            agent.reference_tick("gateway", data, 1000)
+            self.assertEqual(data["reference"]["outcome"], "api_error")
+            self.assertEqual(data["retry_at"], 2800)
+            agent.reference_tick("gateway", data, 2000)
+            call.assert_called_once_with("token", role="gateway")
+            self.assertIn("API отвечает", agent.reference_ru(data, 1001))
+            self.assertIn("нет свежих данных", agent.reference_ru(data, 2901))
+
+    def test_no_extra_probe_with_queued_report(self):
+        data = {"queue": ["report"], "reference_period": 900}
+        with patch.object(agent, "probe") as call:
+            agent.reference_tick("gateway", data, 1000)
+            call.assert_not_called()
+
+    def test_observations_do_not_claim_network_health_from_service(self):
+        with patch.object(agent, "unit", return_value="active"), \
+             patch.object(agent, "watchdog_control", return_value=(True, 123)):
+            result, stamp = agent.observations("gateway", True, 1000, 0, 300)
+        self.assertEqual(stamp, 123)
+        self.assertEqual(classify(result["Клиентский путь IPv4/IPv6"]), "UNKNOWN")
+        self.assertEqual(classify(result["Клиентский вход (служба)"]), "LOCAL_OK")
+        self.assertEqual(classify(result["Межсерверный путь"]), "UNKNOWN")
+        self.assertEqual(classify(result["Исходящий путь через каскад"]), "REACHABLE")
 
     def test_queue_bounded(self):
         data = {"queue": [], "dropped": 0}

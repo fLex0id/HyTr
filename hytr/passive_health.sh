@@ -93,6 +93,9 @@ hytr_monitor_cmd() {
       if [[ -f /etc/systemd/system/hytr-phm.timer ]]; then
         systemctl disable --now hytr-phm.timer && systemctl stop hytr-phm.service
       fi ;;
+    reference)
+      [[ $# == 2 && ( $2 == 0 || $2 == 15 || $2 == 30 || $2 == 60 ) ]] || { err "hytr monitor reference 0|15|30|60"; return 1; }
+      hytr_phm_run "reference:$(( $2 * 60 ))" ;;
     period)
       [[ $# == 2 && ( $2 == 2 || $2 == 5 ) ]] || { err "hytr monitor period 2|5"; return 1; }
       hytr_phm_owned_units || return 1
@@ -106,7 +109,7 @@ hytr_monitor_cmd() {
         rm -f "$tmp"; return 1
       fi
       if (( enabled )); then systemctl restart hytr-phm.timer; fi ;;
-    *) note "hytr monitor setup|status|enable|disable|report|test|period 2|5"; return 1 ;;
+    *) note "hytr monitor setup|status|enable|disable|report|test|period 2|5|reference 0|15|30|60"; return 1 ;;
   esac
 }
 hytr_monitor_menu() {
@@ -118,9 +121,13 @@ hytr_monitor_menu() {
     mi 3 "Отправить отчёт"
     mi 4 "Тест Telegram"
     mi 5 "Включить с сохранёнными настройками"
-    mi 6 "Отключить"
+    mi 6 "Отключить мониторинг"
     mi 7 "Интервал 5 минут"
     mi 8 "Интервал 2 минуты"
+    mi 9 "Контроль Telegram: 15 минут"
+    mi 10 "Контроль Telegram: 30 минут"
+    mi 11 "Контроль Telegram: 60 минут"
+    mi 12 "Выключить внешний контроль"
     mi 0 "Назад"
     mpick c
     case $c in
@@ -128,6 +135,8 @@ hytr_monitor_menu() {
       3) "$BIN" monitor report;; 4) "$BIN" monitor test;;
       5) "$BIN" monitor enable;; 6) "$BIN" monitor disable;;
       7) "$BIN" monitor period 5;; 8) "$BIN" monitor period 2;;
+      9) "$BIN" monitor reference 15;; 10) "$BIN" monitor reference 30;;
+      11) "$BIN" monitor reference 60;; 12) "$BIN" monitor reference 0;;
       0|q|Q|"") return 0;; *) warn "Неизвестный пункт";;
     esac
     pause

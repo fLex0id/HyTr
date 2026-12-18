@@ -37,21 +37,18 @@ def credentials(path=Path("/etc/tt/telegram.conf")):
 GATEWAY_PROXY = "socks5h://127.0.0.1:1080"
 
 
-def deliver(token, chat, message, *, role, runner=subprocess.run):
-    """Gateway is tunnel-only; server is the terminal egress. Never fall back."""
+def request(token, method, *, role, body=None, runner=subprocess.run):
+    """Distinguish a valid Bot API error from absence of a verified response."""
     if role not in ("gateway", "server"):
         raise ValueError("unsupported HYTR role")
-    proxy = GATEWAY_PROXY if role == "gateway" else ""
+    if method not in ("getMe", "sendMessage"):
+        raise ValueError("unsupported Bot API method")
     if not re.fullmatch(r"[0-9]+:[A-Za-z0-9_-]{30,}", token):
         raise ValueError("invalid Telegram token")
-    if not re.fullmatch(r"(?:-?[0-9]{5,}|@[A-Za-z0-9_]{5,32})", chat):
-        raise ValueError("invalid Telegram chat")
-    if not 1 <= len(message) <= 4000:
-        raise ValueError("invalid Telegram message length")
-    # urlencode produces ASCII without unescaped quote, newline or backslash.
-    body = urlencode({"chat_id": chat, "text": message})
-    config = ('url = "https://api.telegram.org/bot%s/sendMessage"\n'
-              'data = "%s"\n') % (token, body)
+    proxy = GATEWAY_PROXY if role == "gateway" else ""
+    config = ('url = "https://api.telegram.org/bot%s/%s"\n') % (token, method)
+    if body is not None:
+        config += 'data = "%s"\n' % urlencode(body)
     cmd = ["curl", "-q", "--silent", "--proto", "=https",
            "--connect-timeout", "5", "--max-time", "12",
            "--max-filesize", "65536", "--proxy", proxy, "--noproxy", "",
@@ -60,14 +57,30 @@ def deliver(token, chat, message, *, role, runner=subprocess.run):
         proc = runner(cmd, input=config, text=True, capture_output=True,
                       timeout=15, check=False)
         if proc.returncode:
-            return False, None
+            return "no_response", None
         response = json.loads(proc.stdout)
         if not isinstance(response, dict):
-            return False, None
+            return "no_response", None
         if response.get("ok") is True:
-            return True, None
+            return "ok", None
+        if response.get("ok") is not False or type(response.get("error_code")) is not int:
+            return "no_response", None
         parameters = response.get("parameters", {})
         delay = parameters.get("retry_after") if isinstance(parameters, dict) else None
-        return False, delay if type(delay) is int and delay > 0 else None
+        return "api_error", delay if type(delay) is int and delay > 0 else None
     except (OSError, ValueError, subprocess.SubprocessError):
-        return False, None
+        return "no_response", None
+
+
+def deliver(token, chat, message, *, role, runner=subprocess.run):
+    if not re.fullmatch(r"(?:-?[0-9]{5,}|@[A-Za-z0-9_]{5,32})", chat):
+        raise ValueError("invalid Telegram chat")
+    if not 1 <= len(message) <= 4000:
+        raise ValueError("invalid Telegram message length")
+    outcome, delay = request(token, "sendMessage", role=role,
+                              body={"chat_id": chat, "text": message}, runner=runner)
+    return outcome == "ok", delay
+
+
+def probe(token, *, role, runner=subprocess.run):
+    return request(token, "getMe", role=role, runner=runner)
