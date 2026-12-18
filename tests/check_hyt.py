@@ -97,7 +97,14 @@ def check_r11_local_lists(d, sb, settings):
             os.environ["TT_SB_VERSION"] = "1.14.8"
             modern = tt.build_singbox(settings_retry)
             assert legacy["route"] == modern["route"]
-            assert legacy["dns"]["servers"] == modern["dns"]["servers"]
+            # Only the external DoH transport opts out of persistent TCP.
+            expected_servers = [
+                dict(server, headers={"Connection": "close"})
+                if server["tag"] == "dns-remote" else server
+                for server in legacy["dns"]["servers"]
+            ]
+            assert modern["dns"]["servers"] == expected_servers
+            assert next(s for s in modern["dns"]["servers"] if s["tag"] == "dns-remote")["detour"] == "proxy"
             assert legacy["dns"]["final"] == modern["dns"]["final"] == "dns-remote"
             expected = []
             for rule in legacy["dns"].get("rules", []) + [{"action": "route", "server": "dns-remote"}]:

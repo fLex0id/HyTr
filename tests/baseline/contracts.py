@@ -165,6 +165,10 @@ if __name__ == "__main__":
                     raise ValueError("unexpected frozen DNS contract: " + key)
                 if json.dumps(config, ensure_ascii=False, indent=2) + "\n" != record["text"]:
                     raise ValueError("unexpected frozen renderer format: " + key)
+                remote = [server for server in dns["servers"] if server["tag"] == "dns-remote"]
+                if len(remote) != 1 or remote[0].get("detour") != "proxy" or "headers" in remote[0]:
+                    raise ValueError("unexpected frozen remote DNS transport: " + key)
+                remote[0]["headers"] = {"Connection": "close"}
                 dns["rules"] = retry_rules
                 record["text"] = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
         expected_candidate = encoded(expected_data)

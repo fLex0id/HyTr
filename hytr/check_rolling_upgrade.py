@@ -296,7 +296,9 @@ while True:
                 {'match_response':True,'action':'respond'},
                 {'action':'route','server':'dns-remote','timeout':'7s'},
             ], 'new retry rules not installed by real updater'
-            assert next(x for x in installed_dns['servers'] if x['tag']=='dns-remote')['detour']=='proxy'
+            remote_dns = next(x for x in installed_dns['servers'] if x['tag']=='dns-remote')
+            assert remote_dns['detour']=='proxy'
+            assert remote_dns['headers']=={'Connection':'close'}, 'single-use external HTTPS not installed by real updater'
             traffic('candidate / candidate',origin)
             for n,paths in ((G,gp),(E,ep)):
                 assert protect(n,paths)==before[n]
@@ -319,6 +321,13 @@ while True:
             assert candidate_recovery['udp_attempts'] == 1, 'candidate UDP did not recover on the original first attempt'
             assert candidate_recovery['dns_attempts'] == 1, 'candidate DNS exceeded the original 8s query timeout'
             assert candidate_recovery['bulk_attempts'] == 1, 'candidate bulk transfer did not pass on the original first attempt'
+            # The inherited stale-connection fault was intermittent in the
+            # historical lab. Exercise two additional genuine interruptions
+            # after rolling update; each uses the original hard criteria.
+            for cycle in (2, 3):
+                result = fault_recovery(f'candidate / candidate cycle={cycle}', origin)
+                assert all(result[k] == 1 for k in ('udp_attempts', 'dns_attempts', 'bulk_attempts')), f'first-attempt recovery failed in cycle {cycle}: {result}'
+            print('PASS three original-budget Link recovery cycles after rolling update', flush=True)
             # Valid negative replies are not a transport failure and must
             # never trigger a second DNS transaction.
             neg=f'negative-{time.monotonic_ns()}.negative-ci.test'

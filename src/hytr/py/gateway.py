@@ -524,10 +524,17 @@ def build_base_singbox(c):
     dns_rules, rule_sets = [], []
     version = re.fullmatch(r"v?(\d+)\.(\d+)\.\d+", os.environ.get("TT_SB_VERSION", ""))
     retry_doh = bool(version and tuple(map(int, version.groups())) >= (1, 14))
+    if retry_doh:
+        # A persistent DoH stream can outlive a broken Link and remain
+        # unusable even after new TCP/UDP traffic works. Go's HTTP/1.1 and
+        # HTTP/2 clients interpret Connection: close as a single-use
+        # connection; HTTP/2 does not send the connection-specific header.
+        # Apply only to external DNS, not domestic or legacy DNS.
+        servers[0]["headers"] = {"Connection": "close"}
 
     def remote_dns_rule(match):
         if retry_doh:
-            # A recovered proxy can still have an expired HTTP stream.
+            # A fresh DoH connection can still fail transiently.
             # sing-box resets HTTPS transport on the first attempt's timeout.
             # Evaluate once, return ANY valid DNS response (including NXDOMAIN),
             # otherwise retry using the SAME resolver, TLS verification and
