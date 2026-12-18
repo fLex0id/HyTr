@@ -139,3 +139,42 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   ! grep -q 'counter redirect\|counter dnat' "$d/dual-nft"
   echo 'PASS Dual Stack and single-family hopping transactions'
 )
+
+# Gateway status must label every systemd unit and preserve failure distinctions.
+(
+  export NO_COLOR=1
+  c_ok= c_warn= c_err= c_dim= c_0=
+  CFG=([HY_HOST]=vpn.test [HY_PORT]=4433 [HY_MODE]=salamander [HY_LISTEN]=192.0.2.10)
+  hytr_ingress_dedicated() { return 0; }
+  hytr_server_dns_check() { echo fixture; }
+  ep_info() { echo fixture; }
+  ss() { return 0; }
+  ru_status() { return 0; }
+  gw_exit_ip() { echo 192.0.2.20; }
+  systemctl() {
+    [[ $# == 2 && $1 == is-active ]] || return 1
+    printf '%s\n' "$2" >>"$d/status-units"
+    if [[ ${mixed:-0} == 0 ]]; then echo active; return 0; fi
+    case $2 in
+      sing-box) echo active ;;
+      trusttunnel-client) echo failed; return 3 ;;
+      tt-watchdog.timer) echo inactive; return 3 ;;
+      hytr-cert.timer) return 4 ;;
+      *) return 1 ;;
+    esac
+  }
+  gw_status >"$d/gateway-status"
+  for unit in sing-box trusttunnel-client tt-watchdog.timer hytr-cert.timer; do
+    grep -F "$(pad "$unit" 20) ● активно" "$d/gateway-status"
+  done
+  printf '%s\n' sing-box trusttunnel-client tt-watchdog.timer hytr-cert.timer >"$d/expected-units"
+  cmp "$d/status-units" "$d/expected-units"
+  mixed=1
+  gw_status >"$d/gateway-status-mixed"
+  grep -F "$(pad sing-box 20) ● активно" "$d/gateway-status-mixed"
+  grep -F "$(pad trusttunnel-client 20) ● ошибка" "$d/gateway-status-mixed"
+  grep -F "$(pad tt-watchdog.timer 20) ● неактивно" "$d/gateway-status-mixed"
+  grep -F "$(pad hytr-cert.timer 20) ● состояние неизвестно" "$d/gateway-status-mixed"
+  ! grep -Ex '(active|inactive|failed|unknown)' "$d/gateway-status-mixed"
+  echo 'PASS gateway status labels active, failed, inactive and unavailable units'
+)
