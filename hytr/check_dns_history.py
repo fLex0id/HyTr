@@ -183,6 +183,15 @@ def protect(n, extra):
     return node(n, 'sha256sum', *paths).stdout
 
 
+def nxdomain_check(origin):
+    qname=f'negative-{time.monotonic_ns()}.negative-ci.test'
+    p=node(G,'dig','@127.0.0.1','-p','1054',qname,'A','+noedns','+tries=1','+time=8',timeout=12)
+    assert b'status: NXDOMAIN' in p.stdout, p.stdout
+    audit=[x for x in (origin/'doh.log').read_text().splitlines() if qname in x.split()]
+    assert audit == [f'93.184.216.35 {qname} A'], f'valid NXDOMAIN must not trigger retry: {audit}'
+    print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
+
+
 def main():
     assert os.geteuid() == 0 and os.environ.get('GITHUB_ACTIONS') == 'true'
     bins, baseline = map(lambda x: Path(x).resolve(), sys.argv[1:3])
@@ -290,11 +299,13 @@ while True:
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
             run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
             traffic(historical_version, origin)
+            nxdomain_check(origin)
             results = []
             for cycle in range(1, 4):
                 result = fault_recovery(f'{historical_version} cycle={cycle}', origin)
                 results.append(result)
                 print(f'HISTORY CYCLE version={historical_version} cycle={cycle} result={json.dumps(result)}', flush=True)
+            nxdomain_check(origin)
             print(f'HISTORY RESULT version={historical_version} close={os.getenv("HYTR_DOH_CLOSE","0")} monitor={os.getenv("HYTR_HISTORY_MONITOR","0")} cycles={json.dumps(results)}',flush=True)
             # Diagnostic variants are not release gates. Preserve the original
             # first-attempt criterion, even if recovery ultimately succeeds.
