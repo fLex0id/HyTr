@@ -57,19 +57,84 @@ def probe():
     return p.returncode == 0 and p.stdout == MARK
 
 
-def traffic(label,origin):
-    wait_for(probe)
+def udp_probe():
     assert node(G, 'python3', '-c', "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(8); s.sendto(b'udp-ci',('127.0.0.1',1054)); assert s.recv(64)==b'udp-ci'", timeout=12).returncode == 0
+
+
+def dns_probe(origin):
     # DNS sniffing is intentional: the installed gateway must send this to
     # its configured DoH resolver through TrustTunnel, not to the UDP echo.
     # A unique name ensures that no cached answer can satisfy a later phase.
     qname=f"roll-{time.monotonic_ns()}.rolling-ci.test"
-    dns = node(G,'dig','@127.0.0.1','-p','1054',qname,'A','+short','+noedns','+tries=1','+time=8',timeout=12)
+    dns = node(G,'dig','@127.0.0.1','-p','1054',qname,'A','+short','+noedns','+tries=1','+time=8',timeout=12,check=False)
+    audit = [line for line in (origin/'doh.log').read_text().splitlines() if qname in line.split()]
+    # A wrong exit or an incorrect DNS answer is an integrity failure, not
+    # a retryable outage. Never accept an answer without the matching audit.
+    assert all(line == f"93.184.216.35 {qname} A" for line in audit), f'wrong DoH source: {audit}'
+    if dns.returncode:
+        raise RuntimeError(f'DNS probe rc={dns.returncode}: {dns.stdout[-500:]!r} {dns.stderr[-500:]!r}; origin audit={audit}')
     assert dns.stdout.strip()==b'203.0.113.42', dns.stdout
-    assert f"93.184.216.35 {qname} A" in (origin/'doh.log').read_text().splitlines(), 'DoH request did not originate on VPS-2'
+    assert audit, 'DoH request did not originate on VPS-2'
+
+
+def bulk_probe():
     bulk = node(G,'curl','-q','--noproxy','','--proxy','socks5h://127.0.0.1:11080','-fsS','--connect-timeout','3','--max-time','30',f'http://{ORIGIN}:18081/bulk',timeout=35)
     assert len(bulk.stdout)==1048576 and hashlib.sha256(bulk.stdout).hexdigest()==hashlib.sha256(bytes(range(256))*4096).hexdigest()
+
+
+def traffic(label,origin):
+    wait_for(probe)
+    udp_probe()
+    dns_probe(origin)
+    bulk_probe()
     print('PASS rolling upgrade TCP/UDP, DNS fixture and SHA256 bulk', label, flush=True)
+
+
+def recovery_traffic(origin, started, limit=125):
+    # The complete client path must converge within a single bounded window.
+    # A TCP marker alone cannot establish that the DNS transport recovered.
+    deadline = started + limit
+
+    def stage(name, fn, max_attempt):
+        attempt = 0
+        while time.monotonic() + max_attempt <= deadline:
+            attempt += 1
+            try:
+                if fn() is False:
+                    raise RuntimeError('probe did not return expected marker')
+            except (RuntimeError, sp.TimeoutExpired) as exc:
+                print(f'RECOVERY {name} attempt={attempt} elapsed={time.monotonic()-started:.2f}s: {exc}', flush=True)
+                time.sleep(1)
+            else:
+                print(f'PASS RECOVERY {name} attempts={attempt} elapsed={time.monotonic()-started:.2f}s', flush=True)
+                return attempt
+        raise RuntimeError(f'{name} did not recover within {limit}s total recovery budget')
+
+    stage('TCP', probe, 8)
+    udp_attempts = stage('UDP', udp_probe, 12)
+    dns_attempts = stage('DoH', lambda: dns_probe(origin), 12)
+    bulk_attempts = stage('SHA256 bulk', bulk_probe, 35)
+    # Verify a fresh complete suite once DNS is back; no restarts, cached
+    # DNS results or fallback are allowed. Integrity assertions fail directly.
+    stage('TCP confirmation', probe, 8)
+    stage('UDP confirmation', udp_probe, 12)
+    stage('fresh DoH confirmation', lambda: dns_probe(origin), 12)
+    elapsed = time.monotonic()-started
+    assert elapsed <= limit, 'full client recovery exceeded deadline'
+    result = dict(udp_attempts=udp_attempts, dns_attempts=dns_attempts, bulk_attempts=bulk_attempts, elapsed=round(elapsed, 2))
+    print(f'RECOVERY DIAGNOSTIC {result}', flush=True)
+    return result
+
+
+def fault_recovery(label, origin):
+    print(f'BEGIN transport fault recovery: {label}', flush=True)
+    node(E,'systemctl','stop','hytr-transport.service')
+    assert not probe(), 'direct fallback after link failure'
+    started = time.monotonic()
+    node(E,'systemctl','start','hytr-transport.service')
+    result = recovery_traffic(origin, started)
+    print(f'RECOVERY COMPARISON {label}: {result}', flush=True)
+    return result
 
 
 def version(n):
@@ -215,6 +280,7 @@ while True:
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
             run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
             traffic('0.4.5 / 0.4.5',origin)
+            baseline_recovery = fault_recovery('0.4.5 / 0.4.5', origin)
             gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
             ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
             before={G:protect(G,gp),E:protect(E,ep)}
@@ -239,10 +305,14 @@ while True:
                 return bool(json.loads(p.stdout).get('peer',{}).get('snapshot'))
             wait_for(telemetry,180)
             print('PASS rolling update real central telemetry',flush=True)
-            node(E,'systemctl','stop','hytr-transport.service')
-            assert not probe(), 'direct fallback after link failure'
-            node(E,'systemctl','start','hytr-transport.service')
-            traffic('recovery after transport failure',origin)
+            candidate_recovery = fault_recovery('candidate / candidate', origin)
+            print(f'RECOVERY A/B baseline={baseline_recovery} candidate={candidate_recovery}', flush=True)
+            # Do not relax the original acceptance criteria. Additional
+            # retries only diagnose recovery and compare the two revisions.
+            assert candidate_recovery['udp_attempts'] == 1, 'candidate UDP did not recover on the original first attempt'
+            assert candidate_recovery['dns_attempts'] == 1, 'candidate DNS exceeded the original 8s query timeout'
+            assert candidate_recovery['bulk_attempts'] == 1, 'candidate bulk transfer did not pass on the original first attempt'
+            print('PASS original recovery criteria and isolated baseline comparison', flush=True)
             print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
         except BaseException:
             for n in nodes:
