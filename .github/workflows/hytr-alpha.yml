@@ -27,7 +27,7 @@ jobs:
           bash -n dist/hytr.sh
           bash -n tools/hytr-uninstall.sh
           bash -n hytr/check_rolling_upgrade_node.sh
-          python3 -m py_compile hytr/check_rolling_upgrade.py
+          python3 -m py_compile hytr/check_rolling_upgrade.py hytr/check_rolling_doh.py
           bash dist/hytr.sh uninstall --help
           python3 -m unittest discover -s tests -p test_decoy.py -v
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
