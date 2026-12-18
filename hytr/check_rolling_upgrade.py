@@ -290,6 +290,13 @@ while True:
             node(E,'systemctl','is-active','--quiet','hytr-phm-hub.service')
             traffic('0.4.5 / candidate',origin)
             upgrade(G,candidate)
+            installed_dns = json.loads(node(G,'cat','/etc/sing-box/config.json').stdout)['dns']
+            assert installed_dns['rules'][-3:] == [
+                {'action':'evaluate','server':'dns-remote','timeout':'3s'},
+                {'match_response':True,'action':'respond'},
+                {'action':'route','server':'dns-remote','timeout':'7s'},
+            ], 'new retry rules not installed by real updater'
+            assert next(x for x in installed_dns['servers'] if x['tag']=='dns-remote')['detour']=='proxy'
             traffic('candidate / candidate',origin)
             for n,paths in ((G,gp),(E,ep)):
                 assert protect(n,paths)==before[n]
@@ -312,6 +319,13 @@ while True:
             assert candidate_recovery['udp_attempts'] == 1, 'candidate UDP did not recover on the original first attempt'
             assert candidate_recovery['dns_attempts'] == 1, 'candidate DNS exceeded the original 8s query timeout'
             assert candidate_recovery['bulk_attempts'] == 1, 'candidate bulk transfer did not pass on the original first attempt'
+            # Valid negative replies are not a transport failure and must
+            # never trigger a second DNS transaction.
+            neg=f'negative-{time.monotonic_ns()}.negative-ci.test'
+            p=node(G,'dig','@127.0.0.1','-p','1054',neg,'A','+noedns','+tries=1','+time=8',timeout=12)
+            assert b'status: NXDOMAIN' in p.stdout, p.stdout
+            assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.35 {neg} A']
+            print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
             print('PASS original recovery criteria and isolated baseline comparison', flush=True)
             print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
         except BaseException:
