@@ -310,30 +310,14 @@ unit_up() { # unit_up юнит [секунд] — служба активна 3 
 }
 
 # ── Telegram (по желанию) ─────────────────────────────────────────────────────
-tg_send() { # текст — через туннель, если он работает, иначе напрямую
-  local tok chat
+tg_send() {
   [[ -r $ETC/telegram.conf ]] || return 0
-  tok=$(sed -n 's/^TOKEN=//p' "$ETC/telegram.conf"); chat=$(sed -n 's/^CHAT=//p' "$ETC/telegram.conf")
-  [[ -n $tok && -n $chat ]] || return 0
-  local px=()
-  ss -Hlnt "sport = :$SOCKS_PORT" 2>/dev/null | grep -q . && px=(-x "socks5h://127.0.0.1:$SOCKS_PORT")
-  curl -fsS -m 15 "${px[@]}" "https://api.telegram.org/bot$tok/sendMessage" -d chat_id="$chat" \
-       --data-urlencode text="$(hostname -s): $1" >/dev/null 2>&1 \
-    || curl -fsS -m 15 "https://api.telegram.org/bot$tok/sendMessage" -d chat_id="$chat" \
-       --data-urlencode text="$(hostname -s): $1" >/dev/null 2>&1
+  # The existing watchdog now uses the same tunnel-only, secret-safe delivery.
+  # The monitor owns alerting while enabled; watchdog recovery itself is unchanged.
+  systemctl is-active --quiet hytr-phm.timer && return 0
+  printf '%s' "$(hostname -s): $1" | hytr_phm_run legacy-send
 }
-tg_setup() { # вопрос при установке; токен и chat_id → /etc/tt/telegram.conf
-  local tok='' chat=''
-  section "Уведомления в Telegram" "Сообщат, если туннель перестанет работать и когда он восстановится." \
-    "Нужны токен бота (у @BotFather) и ваш chat_id (например, у @userinfobot)."
-  yesno "Включить уведомления?" n || { rm -f "$ETC/telegram.conf"; return 0; }
-  ask tok "Токен бота" "" '^[0-9]+:[A-Za-z0-9_-]{30,}$' "Токен вида 123456789:AA…"
-  ask chat "chat_id" "" '^-?[0-9]{5,}$' "Число, например 123456789"
-  install -d -m 700 "$ETC"
-  (umask 077; printf 'TOKEN=%s\nCHAT=%s\n' "$tok" "$chat" >"$ETC/telegram.conf")
-  if tg_send "Уведомления TrustTunnel подключены ✓"; then ok "Тестовое сообщение отправлено"
-  else warn "Тестовое сообщение не дошло — проверьте токен и chat_id (позже: tt notify)"; fi
-}
+tg_setup() { hytr_monitor_cmd setup; }
 
 # ── самообновление скрипта ───────────────────────────────────────────────────
 SELF_UPDATED=0

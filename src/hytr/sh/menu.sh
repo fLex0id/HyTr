@@ -85,7 +85,7 @@ hy_menu() {
       mi 8 "Обфускация" "$(cf HY_MODE)"; mi 9 "Port hopping" "$(cf HY_HOP off)"
       mi 10 "DNS через туннель"; mi 11 "DNS напрямую"; mi 12 "Маршрутизация и списки"
       mi 13 "Сертификаты" "$(hy_cert_source)"
-      mhead "Обслуживание"; mi 14 "Обновить HYTR"; mi 15 "Обновить компоненты"; mi 16 "Журнал"; mi 17 "Тест скорости"; mi 18 "Остановить"; mi 19 "Запустить"; mi 20 "Применить"; mi 21 "Диагностика"; mi 22 "Уведомления Telegram"; mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 25 "Семейство IP входа"; mi 26 "Обслуживание и удаление"; mi 0 "Выход"
+      mhead "Обслуживание"; mi 14 "Обновить HYTR"; mi 15 "Обновить компоненты"; mi 16 "Журнал"; mi 17 "Тест скорости"; mi 18 "Остановить"; mi 19 "Запустить"; mi 20 "Применить"; mi 21 "Диагностика"; mi 22 "Мониторинг и Telegram"; mi 23 "Межсерверный транспорт"; mi 24 "Сеть и производительность"; mi 25 "Семейство IP входа"; mi 26 "Обслуживание и удаление"; mi 0 "Выход"
       mpick c
       case $c in
         1) "$BIN" list ;;
@@ -99,7 +99,7 @@ hy_menu() {
         12) hy_ru_menu ;; 13) hy_cert_menu ;;
         14) if "$BIN" update; then exec "$BIN" menu; fi ;; 15) "$BIN" components ;; 16) "$BIN" logs ;; 17) "$BIN" speedtest ;;
         18) yesno "Остановить шлюз?" n && "$BIN" disable ;; 19) "$BIN" enable ;; 20) "$BIN" apply ;;
-        21) "$BIN" doctor ;; 22) "$BIN" notify ;; 23) hytr_transport_menu ;; 24) hytr_network_menu ;; 25) hytr_ingress_menu ;;
+        21) "$BIN" doctor ;; 22) hytr_monitor_menu ;; 23) hytr_transport_menu ;; 24) hytr_network_menu ;; 25) hytr_ingress_menu ;;
         26) "$BIN" uninstall; [[ -e $CONF && -e $BIN ]] || return 0 ;;
         0|q|Q|"") return ;; *) warn "Неизвестный пункт" ;;
       esac
@@ -108,7 +108,7 @@ hy_menu() {
       kv "Транспорт" "$(cf LINK_MODE direct-tt)"
       mhead "Пользователи"; mi 1 "Список"; mi 2 "Добавить"; mi 3 "Ссылка"; mi 4 "Ключ для шлюза"; mi 5 "Сменить пароль"; mi 6 "Удалить"
       mhead "Сервер"; mi 7 "Состояние"; mi 8 "DNS приложений"; mi 9 "Сертификаты" "$(hy_cert_source)"
-      mhead "Обслуживание"; mi 10 "Обновить HYTR"; mi 11 "Обновить TrustTunnel"; mi 12 "Журнал"; mi 13 "Тест скорости"; mi 14 "Применить"; mi 15 "Настройки сервера"; mi 16 "Диагностика"; mi 17 "Межсерверный транспорт"; mi 18 "Сеть и производительность"; mi 19 "Обслуживание и удаление"; mi 0 "Выход"
+      mhead "Обслуживание"; mi 10 "Обновить HYTR"; mi 11 "Обновить TrustTunnel"; mi 12 "Журнал"; mi 13 "Тест скорости"; mi 14 "Применить"; mi 15 "Настройки сервера"; mi 16 "Диагностика"; mi 17 "Межсерверный транспорт"; mi 18 "Сеть и производительность"; mi 19 "Обслуживание и удаление"; mi 20 "Мониторинг и Telegram"; mi 0 "Выход"
       mpick c
       case $c in
         1) "$BIN" users ;;
@@ -117,6 +117,7 @@ hy_menu() {
         7) "$BIN" status ;; 8) "$BIN" dns ;; 9) hy_cert_menu ;;
         10) if "$BIN" update; then exec "$BIN" menu; fi ;; 11) "$BIN" components ;; 12) "$BIN" logs ;; 13) "$BIN" speedtest ;; 14) "$BIN" apply ;; 15) "$BIN" settings ;; 16) "$BIN" doctor ;; 17) hytr_transport_menu ;; 18) hytr_network_menu ;;
         19) "$BIN" uninstall; [[ -e $CONF && -e $BIN ]] || return 0 ;;
+        20) hytr_monitor_menu ;;
         0|q|Q|"") return ;; *) warn "Неизвестный пункт" ;;
       esac
     fi

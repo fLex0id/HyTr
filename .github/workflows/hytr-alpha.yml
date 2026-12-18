@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml', '.github/workflows/hytr-menu-characterization.yml', '.github/scripts/hytr-menu-transitions.py', 'components.toml', 'components.lock.json', 'build/**', 'config/**']
   workflow_dispatch:
 permissions:
@@ -21,6 +21,7 @@ jobs:
           persist-credentials: false
       - run: |
           python3 build/component_registry.py check
+          python3 -m unittest discover -s tests -p 'test_passive_health*.py' -v
           python3 -m unittest discover -s tests -p test_component_registry.py -v
           python3 hytr/build.py
           bash -n dist/hytr.sh
@@ -210,7 +211,7 @@ jobs:
           sha256sum dist/hytr.sh > "$RUNNER_TEMP/tested-hytr.sha256"
           sha256sum components.lock.json > "$RUNNER_TEMP/tested-lock.sha256"
       - name: Compare release CLI and PTY transcripts at gate A
-        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/feature/hytr-0.4.2' || github.ref == 'refs/heads/feature/hytr-0.4.4' || github.ref == 'refs/heads/main')
+        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/feature/hytr-0.4.2' || github.ref == 'refs/heads/feature/hytr-0.4.4' || github.ref == 'refs/heads/feature/passive-health-monitor' || github.ref == 'refs/heads/main')
         run: |
           set -euo pipefail
           curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
@@ -221,6 +222,7 @@ jobs:
           sha256sum dist/hytr.sh
           python3 tests/baseline/contracts.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)"
           python3 tests/baseline/check_comparator.py "$RUNNER_TEMP/reference.sh"
+          python3 .github/scripts/hytr-menu-transitions.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)"
       - name: Native sing-box and network tools
         run: |
           set -euo pipefail
@@ -258,11 +260,11 @@ jobs:
           # Exercise updater against the actual candidate version.
           candidate_version=$(cat hytr/VERSION)
           sed -i "s/0\\.3\\.1/$candidate_version/g" tests/check_hytr_install.sh
-          printf '\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
+          printf '\nsource hytr/check_phm_runtime.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_install.sh
           mkdir -p "$RUNNER_TEMP/hytr-baseline"
           curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.3.0/hytr.sh -o "$RUNNER_TEMP/hytr-baseline/hytr.sh"
           echo "57000496c9aed9dae13a8e2a044503cc918db607456a60c6383871577217a0ad  $RUNNER_TEMP/hytr-baseline/hytr.sh" | sha256sum -c
-          printf '\nsource hytr/check_component_server.sh\nsource hytr/check_server_certificates.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
+          printf '\nsource hytr/check_component_server.sh\nsource hytr/check_server_certificates.sh\nsource hytr/check_phm_runtime.sh\nsource hytr/check_uninstall.sh\n' >> tests/check_hytr_server.sh
       - name: Original Direct routing and network tests
         if: matrix.mode == 'direct'
         run: |

@@ -563,6 +563,15 @@ main() {
   esac
   conf_load
   if [[ $(cf EDITION) == hytr ]]; then
+    if [[ $cmd == monitor || $cmd == notify ]]; then
+      [[ $EUID == 0 ]] || die "Нужны права root"
+      if [[ $cmd == notify || ${2:-status} =~ ^(setup|enable|disable|period|reference)$ ]]; then
+        exec 9>/run/hytr.lock; flock -w 120 9 || die "HYTR занят"
+        conf_load
+      fi
+      if [[ $cmd == notify ]]; then hytr_monitor_cmd setup; else shift; hytr_monitor_cmd "$@"; fi
+      return
+    fi
     if [[ $cmd == egress-load ]]; then
       [[ $EUID == 0 && $(role) == server ]] || return 1
       hytr_egress_load "${2:-}"; return

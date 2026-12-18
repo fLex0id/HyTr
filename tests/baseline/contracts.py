@@ -124,7 +124,7 @@ if __name__ == "__main__":
     if args.save_reference:
         args.save_reference.write_text(reference)
     expected_candidate = reference
-    if args.version in ("0.4.1", "0.4.2", "0.4.4"):
+    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5"):
         expected_data = json.loads(reference)
         expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
         for key, value in list(expected_data.items()):
@@ -136,7 +136,16 @@ if __name__ == "__main__":
             if value.count(anchor) != 1:
                 raise ValueError("R08 menu anchor mismatch: " + key)
             line = f"    {number:2d}  {'Обслуживание и удаление':30}\r\n"
-            expected_data[key] = value.replace(anchor, line + anchor, 1)
+            value = value.replace(anchor, line + anchor, 1)
+            if args.version == "0.4.5" and phase == "complete":
+                if role == "gateway":
+                    old = f"    22  {'Уведомления Telegram':30}"
+                    if value.count(old) != 1:
+                        raise ValueError("PHM gateway anchor mismatch")
+                    value = value.replace(old, f"    22  {'Мониторинг и Telegram':30}", 1)
+                else:
+                    value = value.replace(anchor, f"    20  {'Мониторинг и Telegram':30}\r\n" + anchor, 1)
+            expected_data[key] = value
         expected_candidate = encoded(expected_data)
     for label, expected, actual in (
         ("frozen reference", (HERE/"0.3.6"/"contracts.json").read_text(), reference),
