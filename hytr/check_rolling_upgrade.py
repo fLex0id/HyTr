@@ -256,7 +256,9 @@ CMD ["/sbin/init"]
             private=d/'doh-private';private.mkdir(mode=0o700)
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            trace=d/'h2-trace.log'
+            with trace.open('wb') as out:
+                origins.append(sp.Popen(['ip','netns','exec',O,os.environ['HYTR_H2_ORIGIN'],str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=out,stderr=out))
             script(G,'initialize','gateway')
             token=node(G,'cat','/etc/hytr-link/code').stdout
             script(E,'initialize','server',data=token)
@@ -314,6 +316,7 @@ while True:
                 return bool(json.loads(p.stdout).get('peer',{}).get('snapshot'))
             wait_for(telemetry,180)
             print('PASS rolling update real central telemetry',flush=True)
+            h2_before=trace.read_text().splitlines()
             candidate_recovery = fault_recovery('candidate / candidate', origin)
             print(f'RECOVERY A/B baseline={baseline_recovery} candidate={candidate_recovery}', flush=True)
             # Do not relax the original acceptance criteria. Additional
@@ -335,6 +338,12 @@ while True:
             assert b'status: NXDOMAIN' in p.stdout, p.stdout
             assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.35 {neg} A']
             print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
+            after=[line for line in trace.read_text().splitlines()[len(h2_before):] if line.startswith('H2QUERY ')]
+            assert after and all(' HTTP/2.0 ' in line for line in after), after
+            peers=[line.split()[1] for line in after]
+            assert len(peers)==len(set(peers)), f'candidate reused a DoH HTTP/2 connection: {peers}'
+            assert len(peers)>=7, 'insufficient actual H2 queries across 3 faults and NXDOMAIN'
+            print(f'PASS HTTP/2 protocol preserved, single-use HTTPS connections={len(peers)}',flush=True)
             print('PASS original recovery criteria and isolated baseline comparison', flush=True)
             print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
         except BaseException:
@@ -347,6 +356,9 @@ while True:
                     except Exception: pass
             raise
         finally:
+            if 'trace' in locals() and trace.exists():
+                print('DIAGNOSTIC H2 origin trace',flush=True)
+                print(trace.read_text(errors='replace')[-24000:],flush=True)
             for p in origins:
                 if p.poll() is None: p.terminate();p.wait(timeout=10)
             for n in reversed(nodes): run('docker','rm','-f',n,check=False)

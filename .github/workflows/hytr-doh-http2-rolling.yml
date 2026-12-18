@@ -1,0 +1,38 @@
+name: HYTR diagnostic rolling external DoH HTTP2
+on:
+  push:
+    branches: [diagnostic/doh-http2-rolling]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rolling:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact shared approved x86_64 components
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tt-bins"
+          python3 build/component_registry.py prepare trusttunnel-server x86_64 "$RUNNER_TEMP/tt-server" --native
+          python3 build/component_registry.py prepare sing-box x86_64 "$RUNNER_TEMP/sing-box-prepared" --native
+          python3 build/component_registry.py prepare hytr-client x86_64 "$RUNNER_TEMP/r2-prepared" --native --support
+          python3 build/component_registry.py prepare hysteria2 amd64 "$RUNNER_TEMP/hysteria-amd64" --native --support
+          name=$(python3 build/component_registry.py asset-name hytr-client x86_64)
+          install -m 755 "$RUNNER_TEMP/r2-prepared/$(basename "$name" "-x86_64")" "$RUNNER_TEMP/tt-bins/trusttunnel_client-hytr"
+          install -m 755 "$RUNNER_TEMP/tt-server/trusttunnel_endpoint" "$RUNNER_TEMP/tt-bins/trusttunnel_endpoint"
+          install -m 755 "$RUNNER_TEMP/sing-box-prepared/sing-box" "$RUNNER_TEMP/tt-bins/sing-box"
+          install -m 755 "$RUNNER_TEMP/hysteria-amd64/hytr-hysteria" "$RUNNER_TEMP/tt-bins/hysteria"
+          sha256sum "$RUNNER_TEMP/tt-bins/"*
+          python3 hytr/build.py
+      - name: Run exact rolling release with native HTTP2 origin and original deadlines
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/h2-origin" hytr/diagnostic_h2_origin.go
+          baseline="$RUNNER_TEMP/hytr-rolling-045.sh"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.5/hytr.sh -o "$baseline"
+          echo "f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613  $baseline" | sha256sum -c
+          sudo env GITHUB_ACTIONS=true HYTR_H2_ORIGIN="$RUNNER_TEMP/h2-origin" python3 hytr/check_rolling_upgrade.py "$RUNNER_TEMP/tt-bins" "$baseline"
