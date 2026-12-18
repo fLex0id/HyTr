@@ -78,7 +78,7 @@ case "$mode" in
         install -m 644 /etc/tt/fixture/cert.pem /usr/local/share/ca-certificates/hytr-ci.crt
         install -m 644 /ci/doh-ca.crt /usr/local/share/ca-certificates/hytr-ci-doh.crt
         update-ca-certificates >/dev/null
-        conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
+        conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel LOG_LEVEL debug
         py hy init ci
         # Setup only: isolated lab has no public api.ipify.org. Independent
         # authenticated TCP+UDP probes enforce end-to-end availability below.

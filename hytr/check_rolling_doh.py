@@ -2,6 +2,8 @@
 """CI-only DNS-over-HTTPS origin. No network access beyond the isolated lab."""
 import base64
 import http.server
+import os
+import time
 import pathlib
 import ssl
 import struct
@@ -42,6 +44,16 @@ def reply(data):
 class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def setup(self):
+        super().setup()
+        print(f"DoH connection open peer={self.client_address} t={time.monotonic():.3f}", flush=True)
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            print(f"DoH connection close peer={self.client_address} t={time.monotonic():.3f}", flush=True)
+
     def do_GET(self):
         try:
             url = urllib.parse.urlsplit(self.path)
@@ -72,8 +84,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", "application/dns-message")
         self.send_header("Content-Length", str(len(body)))
+        if os.getenv("HYTR_DOH_CLOSE") == "1":
+            self.send_header("Connection", "close")
+            self.close_connection = True
+        print(f"DoH request peer={self.client_address} name={qname} t={time.monotonic():.3f}", flush=True)
         self.end_headers()
         self.wfile.write(body)
+        self.wfile.flush()
+        print(f"DoH response sent peer={self.client_address} name={qname} t={time.monotonic():.3f}", flush=True)
 
 
 def main():

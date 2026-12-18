@@ -72,6 +72,10 @@ def dns_probe(origin):
     # a retryable outage. Never accept an answer without the matching audit.
     assert all(line == f"93.184.216.35 {qname} A" for line in audit), f'wrong DoH source: {audit}'
     if dns.returncode:
+        # Diagnostic only: capture both nodes after the original timeout.
+        for n in (G,E):
+            p=node(n,'ss','-tnopi',check=False,timeout=3)
+            print(f'DNS timeout sockets {n}: {p.stdout.decode(errors="replace")[-8000:]}',flush=True)
         raise RuntimeError(f'DNS probe rc={dns.returncode}: {dns.stdout[-500:]!r} {dns.stderr[-500:]!r}; origin audit={audit}')
     assert dns.stdout.strip()==b'203.0.113.42', dns.stdout
     assert audit, 'DoH request did not originate on VPS-2'
@@ -256,7 +260,9 @@ CMD ["/sbin/init"]
             private=d/'doh-private';private.mkdir(mode=0o700)
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            trace=d/'doh-trace.log'
+            with trace.open('wb') as out:
+                origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=out,stderr=out))
             script(G,'initialize','gateway')
             token=node(G,'cat','/etc/hytr-link/code').stdout
             script(E,'initialize','server',data=token)
@@ -294,9 +300,10 @@ while True:
             assert installed_dns['rules'][-3:] == [
                 {'action':'evaluate','server':'dns-remote','timeout':'3s'},
                 {'match_response':True,'action':'respond'},
-                {'action':'route','server':'dns-remote','timeout':'7s'},
+                {'action':'route','server':'dns-remote-retry' if os.getenv('HYTR_DNS_EXPERIMENT')=='separate-pool' else 'dns-remote','timeout':'7s'},
             ], 'new retry rules not installed by real updater'
             assert next(x for x in installed_dns['servers'] if x['tag']=='dns-remote')['detour']=='proxy'
+            print('DIAGNOSTIC installed DNS:',json.dumps(installed_dns),flush=True)
             traffic('candidate / candidate',origin)
             for n,paths in ((G,gp),(E,ep)):
                 assert protect(n,paths)==before[n]
@@ -338,6 +345,16 @@ while True:
                     except Exception: pass
             raise
         finally:
+            if 'trace' in locals() and trace.exists():
+                print('DIAGNOSTIC DoH origin trace (isolated fixture only)',flush=True)
+                print(trace.read_text(errors='replace')[-24000:],flush=True)
+            for n in nodes:
+                try:
+                    p=node(n,'journalctl','-u','sing-box','--no-pager','-n','800',check=False,timeout=10)
+                    lines=p.stdout.decode(errors='replace').splitlines()
+                    print(f'DIAGNOSTIC DNS/proxy journal {n}',flush=True)
+                    print('\n'.join(x for x in lines if any(k in x for k in ('dns:', 'rolling-ci.test', '18444', 'outbound/socks', 'deadline exceeded')))[-48000:],flush=True)
+                except Exception: pass
             for p in origins:
                 if p.poll() is None: p.terminate();p.wait(timeout=10)
             for n in reversed(nodes): run('docker','rm','-f',n,check=False)
