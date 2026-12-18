@@ -1,0 +1,84 @@
+name: HYTR diagnostic HTTP DoH recovery history
+on:
+  push:
+    branches: [diagnostic/dns-recovery-history]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history:
+    name: "DoH history ${{ matrix.version }} close=${{ matrix.close }} monitor=${{ matrix.monitor }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - version: '0.4.0'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.1'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.2'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.4'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.5'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.6'
+            close: '0'
+            monitor: '0'
+          - version: '0.4.5'
+            close: '1'
+            monitor: '0'
+          - version: '0.4.5'
+            close: '0'
+            monitor: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact shared approved x86_64 components
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tt-bins"
+          python3 build/component_registry.py prepare trusttunnel-server x86_64 "$RUNNER_TEMP/tt-server" --native
+          python3 build/component_registry.py prepare sing-box x86_64 "$RUNNER_TEMP/sing-box-prepared" --native
+          python3 build/component_registry.py prepare hytr-client x86_64 "$RUNNER_TEMP/r2-prepared" --native --support
+          python3 build/component_registry.py prepare hysteria2 amd64 "$RUNNER_TEMP/hysteria-amd64" --native --support
+          name=$(python3 build/component_registry.py asset-name hytr-client x86_64)
+          install -m 755 "$RUNNER_TEMP/r2-prepared/$(basename "$name" "-x86_64")" "$RUNNER_TEMP/tt-bins/trusttunnel_client-hytr"
+          install -m 755 "$RUNNER_TEMP/tt-server/trusttunnel_endpoint" "$RUNNER_TEMP/tt-bins/trusttunnel_endpoint"
+          install -m 755 "$RUNNER_TEMP/sing-box-prepared/sing-box" "$RUNNER_TEMP/tt-bins/sing-box"
+          install -m 755 "$RUNNER_TEMP/hysteria-amd64/hytr-hysteria" "$RUNNER_TEMP/tt-bins/hysteria"
+          sha256sum "$RUNNER_TEMP/tt-bins/"*
+          python3 hytr/build.py
+      - name: Verify published installer and run repeated isolated transport outage
+        env:
+          HISTORY_VERSION: ${{ matrix.version }}
+          HYTR_DOH_CLOSE: ${{ matrix.close }}
+          HYTR_HISTORY_MONITOR: ${{ matrix.monitor }}
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/history-hytr.sh"
+          if [[ "$HISTORY_VERSION" == 0.4.6 ]]; then
+            cp dist/hytr.sh "$baseline"
+            expected=$(sha256sum "$baseline" | awk '{print $1}')
+          else
+            url="https://github.com/fLex0id/HyTr/releases/download/v$HISTORY_VERSION"
+            curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/hytr.sh" -o "$baseline"
+            curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' "$url/hytr.sh.sha256" -o "$RUNNER_TEMP/history.sha256"
+            expected=$(awk 'NR==1 {print $1}' "$RUNNER_TEMP/history.sha256")
+            [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+            case "$HISTORY_VERSION" in
+              0.4.2) [[ "$expected" == 387991623b22aea00dcb90c1f47117caeb5712b47de1c665f9e769b2be20f371 ]] ;;
+              0.4.5) [[ "$expected" == f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613 ]] ;;
+            esac
+          fi
+          echo "$expected  $baseline" | sha256sum -c
+          sudo env GITHUB_ACTIONS=true HYTR_DOH_CLOSE="$HYTR_DOH_CLOSE" HYTR_HISTORY_MONITOR="$HYTR_HISTORY_MONITOR" python3 hytr/check_dns_history.py "$RUNNER_TEMP/tt-bins" "$baseline" "$HISTORY_VERSION" "$expected"
