@@ -124,7 +124,7 @@ if __name__ == "__main__":
     if args.save_reference:
         args.save_reference.write_text(reference)
     expected_candidate = reference
-    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5"):
+    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5", "0.4.6"):
         expected_data = json.loads(reference)
         expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
         for key, value in list(expected_data.items()):
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                 raise ValueError("R08 menu anchor mismatch: " + key)
             line = f"    {number:2d}  {'Обслуживание и удаление':30}\r\n"
             value = value.replace(anchor, line + anchor, 1)
-            if args.version == "0.4.5" and phase == "complete":
+            if args.version in ("0.4.5", "0.4.6") and phase == "complete":
                 if role == "gateway":
                     old = f"    22  {'Уведомления Telegram':30}"
                     if value.count(old) != 1:
@@ -146,6 +146,31 @@ if __name__ == "__main__":
                 else:
                     value = value.replace(anchor, f"    20  {'Мониторинг и Telegram':30}\r\n" + anchor, 1)
             expected_data[key] = value
+        if args.version == "0.4.6":
+            # Approved DNS reliability change only: the frozen fixture uses
+            # 1.14.8 and RU_DIRECT off. Keep the 0.3.6 reference immutable.
+            # Construct the exact permitted delta from the frozen baseline,
+            # never normalize or discard candidate DNS configuration.
+            retry_rules = [
+                {"action": "evaluate", "server": "dns-remote", "timeout": "3s"},
+                {"match_response": True, "action": "respond"},
+                {"action": "route", "server": "dns-remote", "timeout": "7s"},
+            ]
+            for mode in MODES:
+                key = f"gateway/{mode}/config.json"
+                record = expected_data[key]
+                config = json.loads(record["text"])
+                dns = config["dns"]
+                if "rules" in dns or dns["final"] != "dns-remote":
+                    raise ValueError("unexpected frozen DNS contract: " + key)
+                if json.dumps(config, ensure_ascii=False, indent=2) + "\n" != record["text"]:
+                    raise ValueError("unexpected frozen renderer format: " + key)
+                remote = [server for server in dns["servers"] if server["tag"] == "dns-remote"]
+                if len(remote) != 1 or remote[0].get("detour") != "proxy" or "headers" in remote[0]:
+                    raise ValueError("unexpected frozen remote DNS transport: " + key)
+                remote[0]["headers"] = {"Connection": "close"}
+                dns["rules"] = retry_rules
+                record["text"] = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
         expected_candidate = encoded(expected_data)
     for label, expected, actual in (
         ("frozen reference", (HERE/"0.3.6"/"contracts.json").read_text(), reference),

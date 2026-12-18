@@ -122,7 +122,7 @@ else
   units=(tt-cert.timer tt-cert.service trusttunnel.service)
 fi
 if (( link_owned )); then units+=(hytr-transport.service wg-quick@wg-hytr.service hytr-link-guard.service); fi
-units=(hytr-phm.timer hytr-phm.service "${units[@]}" hytr-ping-guard.service)
+units=(hytr-phm.timer hytr-phm-hub.service hytr-phm.service "${units[@]}" hytr-ping-guard.service)
 for unit in "${units[@]}"; do
   fragment=$(systemctl show -p FragmentPath --value "$unit" 2>/dev/null || true)
   if [[ $unit == wg-quick@wg-hytr.service ]]; then
@@ -140,6 +140,8 @@ for unit in "${units[@]}"; do
       sing-box.service|trusttunnel-client.service|trusttunnel.service|hytr-transport.service|tt-watchdog.service|tt-ru.service|hytr-cert.service)
         grep -Eq '^(ExecStart(Pre)?=\+?(/usr/local/sbin/hytr|/usr/local/bin/hytr-hysteria)( |$)|Description=.*\(hytr\)|Description=HYTR )' "$path" ||
           { echo "Не подтверждена принадлежность $path." >&2; exit 1; } ;;
+      hytr-phm-hub.service)
+        grep -qx "Description=HYTR Central Health Monitor (hub)" "$path" || { echo "Не подтверждена принадлежность $path." >&2; exit 1; } ;;
       hytr-phm.service|hytr-phm.timer)
         grep -qx "Description=HYTR Passive Health Monitor (${unit##*.})" "$path" || { echo "Не подтверждена принадлежность $path." >&2; exit 1; } ;;
       hytr-link-guard.service|hytr-ping-guard.service)

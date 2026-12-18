@@ -145,6 +145,9 @@ def one(bins,mode,obfs,proto,ingress="salamander",outer6=False,ingress6=False,du
                 outer_client=stack.enter_context(process(client_cmd,d/"outer-client.log"))
             if bootstrap:
                 managed.bootstrap_partial()
+            if old_role is None and transaction_role is None and obfs == "gecko" and proto == "http2" and outer6 and not ingress6 and not dual:
+                from check_central_link import check_pair
+                check_pair(ns,G,E,d,exit_ip,process,stack)
         # Render the actual preserved application server and gateway, using only lab-specific paths.
         embedded=d/"embedded.py"
         text=(ROOT/"dist/hytr.sh").read_text()

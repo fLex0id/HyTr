@@ -83,6 +83,51 @@ def check_r11_local_lists(d, sb, settings):
         run(sb, "check", "-c", str(temp))
     direct.write_bytes(originals[0])
     proxy.write_bytes(originals[1])
+
+    # The pinned 1.14 engine supports evaluate/respond; legacy engines must
+    # retain the old renderer. Every remote rule must keep its position,
+    # matching criteria, destination and resolver. Domestic DNS never retries
+    # via the foreign resolver. Native sing-box validates both modern modes.
+    saved_version = os.environ.get("TT_SB_VERSION")
+    try:
+        for enabled in ("0", "1"):
+            settings_retry = dict(settings, RU_DIRECT=enabled)
+            os.environ["TT_SB_VERSION"] = "1.13.21"
+            legacy = tt.build_singbox(settings_retry)
+            os.environ["TT_SB_VERSION"] = "1.14.8"
+            modern = tt.build_singbox(settings_retry)
+            assert legacy["route"] == modern["route"]
+            # Only the external DoH transport opts out of persistent TCP.
+            expected_servers = [
+                dict(server, headers={"Connection": "close"})
+                if server["tag"] == "dns-remote" else server
+                for server in legacy["dns"]["servers"]
+            ]
+            assert modern["dns"]["servers"] == expected_servers
+            assert next(s for s in modern["dns"]["servers"] if s["tag"] == "dns-remote")["detour"] == "proxy"
+            assert legacy["dns"]["final"] == modern["dns"]["final"] == "dns-remote"
+            expected = []
+            for rule in legacy["dns"].get("rules", []) + [{"action": "route", "server": "dns-remote"}]:
+                assert rule["action"] == "route"
+                if rule["server"] == "dns-remote":
+                    expected.extend([
+                        dict(rule, action="evaluate", timeout="3s"),
+                        {"match_response": True, "action": "respond"},
+                        dict(rule, timeout="7s"),
+                    ])
+                else:
+                    expected.append(rule)
+            assert modern["dns"]["rules"] == expected
+            temp = d / "dns-retry-native.json"
+            temp.write_text(json.dumps(modern))
+            run(sb, "check", "-c", str(temp))
+        print("PASS DoH retry config, unchanged route priority and legacy compatibility", flush=True)
+    finally:
+        if saved_version is None:
+            os.environ.pop("TT_SB_VERSION", None)
+        else:
+            os.environ["TT_SB_VERSION"] = saved_version
+
     good, bad = "gen-20261201000000-AbCd12", "gen-20261208000000-EfGh34"
     base = pathlib.Path(tt.RULES_DIR)
     for generation in (good, bad):

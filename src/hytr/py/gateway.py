@@ -522,6 +522,29 @@ def build_base_singbox(c):
         die("неизвестный DNS для туннеля: %s" % name)
     servers = [make_doh("dns-remote", host, sni, path, port, "proxy")[0]]
     dns_rules, rule_sets = [], []
+    version = re.fullmatch(r"v?(\d+)\.(\d+)\.\d+", os.environ.get("TT_SB_VERSION", ""))
+    retry_doh = bool(version and tuple(map(int, version.groups())) >= (1, 14))
+    if retry_doh:
+        # A persistent DoH stream can outlive a broken Link and remain
+        # unusable even after new TCP/UDP traffic works. Go's HTTP/1.1 and
+        # HTTP/2 clients interpret Connection: close as a single-use
+        # connection; HTTP/2 does not send the connection-specific header.
+        # Apply only to external DNS, not domestic or legacy DNS.
+        servers[0]["headers"] = {"Connection": "close"}
+
+    def remote_dns_rule(match):
+        if retry_doh:
+            # A fresh DoH connection can still fail transiently.
+            # sing-box resets HTTPS transport on the first attempt's timeout.
+            # Evaluate once, return ANY valid DNS response (including NXDOMAIN),
+            # otherwise retry using the SAME resolver, TLS verification and
+            # proxy detour. The 3s+7s budget is the original 10s DNS budget.
+            dns_rules.append(dict(match, action="evaluate", server="dns-remote", timeout="3s"))
+            dns_rules.append({"match_response": True, "action": "respond"})
+            dns_rules.append(dict(match, action="route", server="dns-remote", timeout="7s"))
+        else:
+            dns_rules.append(dict(match, action="route", server="dns-remote"))
+
     rules = [
         {"inbound": ["test-in"], "action": "route", "outbound": "proxy"},   # самопроверка — всегда через туннель
         {"port": 53, "action": "hijack-dns"},
@@ -541,7 +564,7 @@ def build_base_singbox(c):
     proxy_rule({"ip_cidr": YANDEX_DNS_IPS, "port": 443})
     proxy_rule({"domain_suffix": PUBLIC_DOH})
     if c.get("RU_DIRECT") == "1":
-        dns_rules.append({"domain_suffix": PUBLIC_DOH, "action": "route", "server": "dns-remote"})
+        remote_dns_rule({"domain_suffix": PUBLIC_DOH})
 
     if c.get("RU_DIRECT") == "1":
         suffix = c.get("RU_SUFFIX", "1") == "1"
@@ -583,14 +606,14 @@ def build_base_singbox(c):
             dns_rules.append({"domain_suffix": exc_d, "action": "route", "server": "dns-ru"})
             rules.append({"domain_suffix": exc_d, "action": "route", "outbound": "direct"})
         if exc_p:
-            dns_rules.append({"domain_suffix": exc_p, "action": "route", "server": "dns-remote"})
+            remote_dns_rule({"domain_suffix": exc_p})
             proxy_rule({"domain_suffix": exc_p})
         dns_rules.append({"domain_suffix": GOV_SUFFIX, "action": "route", "server": "dns-ru"})
         rules.append({"domain_suffix": GOV_SUFFIX, "action": "route", "outbound": "direct"})
         dns_rules.append({"rule_set": dom, "action": "route", "server": "dns-ru"})
         rules.append({"rule_set": dom, "action": "route", "outbound": "direct"})
         if grd:
-            dns_rules.append({"rule_set": grd, "action": "route", "server": "dns-remote"})
+            remote_dns_rule({"rule_set": grd})
             proxy_rule({"rule_set": grd})
         if suffix:
             tld = ["ru", "su", "xn--p1ai"]
@@ -603,10 +626,11 @@ def build_base_singbox(c):
     if block:   # UDP вне правил «напрямую» отбрасывается — браузеры откатываются на TCP
         rules.append({"network": "udp", "action": "reject"})
 
+    if retry_doh:
+        remote_dns_rule({})
     dns = {"servers": servers, "final": "dns-remote", "strategy": "ipv4_only"}
     if dns_rules:
         dns["rules"] = dns_rules
-        version = re.fullmatch(r"v?(\d+)\.(\d+)\.\d+", os.environ.get("TT_SB_VERSION", ""))
         if version and tuple(map(int, version.groups())) < (1, 14):
             dns["independent_cache"] = True
     route = {"rules": rules, "final": "proxy",
