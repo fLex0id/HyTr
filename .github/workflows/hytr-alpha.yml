@@ -26,6 +26,8 @@ jobs:
           python3 hytr/build.py
           bash -n dist/hytr.sh
           bash -n tools/hytr-uninstall.sh
+          bash -n hytr/check_rolling_upgrade_node.sh
+          python3 -m py_compile hytr/check_rolling_upgrade.py
           bash dist/hytr.sh uninstall --help
           python3 -m unittest discover -s tests -p test_decoy.py -v
           test "$(bash dist/hytr.sh version)" = "hytr $(cat hytr/VERSION)"
@@ -304,6 +306,15 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           bash hytr/check_transport_upgrade.sh "$RUNNER_TEMP/tt-bins/hysteria-old" "$RUNNER_TEMP/tt-bins/hysteria"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 hytr/check_link.py "$1"' check "$RUNNER_TEMP/tt-bins"
+      - name: Exact released HYTR rolling update across both running Link nodes
+        if: matrix.mode == 'link'
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/hytr-rolling-045.sh"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.5/hytr.sh -o "$baseline"
+          echo "f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613  $baseline" | sha256sum -c
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_rolling_upgrade.py "$RUNNER_TEMP/tt-bins" "$baseline"
       - name: D2b real systemd transaction with paired network and both update sides
         if: matrix.mode == 'link'
         run: |

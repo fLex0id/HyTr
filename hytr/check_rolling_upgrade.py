@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Sequential exact release update on two independent, disposable systemd nodes.
+No external network or real Telegram credentials; the client actually uses HY2,
+TT and WG and the updater executes the candidate's real apply on each node.
+"""
+import concurrent.futures
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess as sp
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+BASE_HASH = 'f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613'
+G, E = 'hytr-roll-gw', 'hytr-roll-exit'
+O = 'hytr-roll-origin'
+ORIGIN = '93.184.216.34'
+MARK = b'hytr rolling upgrade\n'
+
+
+def run(*args, timeout=120, data=None, check=True):
+    p = sp.run(list(map(str, args)), input=data, capture_output=True, timeout=timeout)
+    if check and p.returncode:
+        raise RuntimeError(f'{args[:4]} failed rc={p.returncode}: {p.stdout[-3000:]!r} {p.stderr[-3000:]!r}')
+    return p
+
+
+def node(n, *args, **kw):
+    return run('docker', 'exec', '-i', n, *args, **kw)
+
+
+def script(n, *args, **kw):
+    return node(n, 'bash', '/ci/node.sh', *args, **kw)
+
+
+def wait_for(fn, limit=125):
+    until = time.monotonic() + limit
+    while time.monotonic() < until:
+        try:
+            if fn():
+                return
+        except (sp.TimeoutExpired, RuntimeError):
+            pass
+        time.sleep(1)
+    raise RuntimeError('timed out waiting for condition')
+
+
+def probe():
+    p = node(G, 'curl', '-q', '--noproxy', '', '--proxy', 'socks5h://127.0.0.1:11080',
+             '-fsS', '--connect-timeout', '2', '--max-time', '4',
+             f'http://{ORIGIN}:18081/marker', check=False, timeout=8)
+    return p.returncode == 0 and p.stdout == MARK
+
+
+def traffic(label):
+    wait_for(probe)
+    assert node(G, 'python3', '-c', "import socket; s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.settimeout(8); s.sendto(b'udp-ci',('127.0.0.1',1054)); assert s.recv(64)==b'udp-ci'", timeout=12).returncode == 0
+    dns = node(G,'dig','@127.0.0.1','-p','1054','rolling-ci.test','A','+short','+noedns','+tries=1','+time=8',timeout=12)
+    assert dns.stdout.strip()==b'203.0.113.42', dns.stdout
+    bulk = node(G,'curl','-q','--noproxy','','--proxy','socks5h://127.0.0.1:11080','-fsS','--connect-timeout','3','--max-time','30',f'http://{ORIGIN}:18081/bulk',timeout=35)
+    assert len(bulk.stdout)==1048576 and hashlib.sha256(bulk.stdout).hexdigest()==hashlib.sha256(bytes(range(256))*4096).hexdigest()
+    print('PASS rolling upgrade TCP/UDP, DNS fixture and SHA256 bulk', label, flush=True)
+
+
+def version(n):
+    return node(n, 'hytr', 'version').stdout.decode().strip()
+
+
+def upgrade(n, candidate):
+    # Sample actual client connections during the whole update; recovery is
+    # mandatory, continuous availability is measured rather than assumed.
+    wait_for(probe)
+    attempts = []
+    done = threading.Event()
+    def sampler():
+        while not done.is_set():
+            start = time.monotonic()
+            try:
+                ok = probe()
+            except (sp.TimeoutExpired, RuntimeError):
+                ok = False
+            attempts.append((start, time.monotonic(), ok))
+            done.wait(.5)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(sampler)
+        try:
+            script(n, 'update', timeout=240)
+            assert version(n) == f'hytr {candidate}'
+            wait_for(probe)
+        finally:
+            done.set()
+            future.result(timeout=12)
+    bad = [x for x in attempts if not x[2]]
+    outage = 0.0
+    if bad:
+        # Conservative observed failure span (including probe duration).
+        outage = bad[-1][1] - bad[0][0]
+    print(f'PASS rolling self_update {n}: probes={len(attempts)}, failed={len(bad)}, observed failure span={outage:.2f}s', flush=True)
+
+
+def protect(n, extra):
+    paths = ['/etc/tt/tt.conf', '/etc/tt/telegram.conf', '/etc/tt/phm-period',
+             '/etc/hytr-link/meta.json', '/etc/hytr-link/wg.conf', '/etc/wireguard/wg-hytr.conf', '/etc/hytr-link/hysteria.json'] + extra
+    return node(n, 'sha256sum', *paths).stdout
+
+
+def main():
+    assert os.geteuid() == 0 and os.environ.get('GITHUB_ACTIONS') == 'true'
+    bins, baseline = map(lambda x: Path(x).resolve(), sys.argv[1:3])
+    assert hashlib.sha256(baseline.read_bytes()).hexdigest() == BASE_HASH
+    candidate = (ROOT / 'hytr/VERSION').read_text().strip()
+    assert tuple(map(int, candidate.split('.'))) > (0, 4, 5)
+    image = 'hytr-rolling-ci:local'
+    existing = run('docker','ps','-a','--format','{{.Names}}').stdout.decode().splitlines()
+    assert not {G,E}.intersection(existing), 'refusing to overwrite container'
+    with tempfile.TemporaryDirectory(prefix='hytr-rolling-ci-') as tmp:
+        d = Path(tmp); d.chmod(0o755)
+        shutil.copy2(baseline,d/'baseline.sh')
+        shutil.copy2(ROOT/'dist/hytr.sh',d/'candidate.sh')
+        print('Pinned baseline SHA256',BASE_HASH,'candidate SHA256',hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
+        shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
+        shutil.copy2(bins.parent/'tt-server/trusttunnel_endpoint.sig', d/'endpoint.sig')
+        (d/'bins').mkdir()
+        for name in ('hysteria','sing-box','trusttunnel_endpoint','trusttunnel_client-hytr'):
+            shutil.copy2(bins/name,d/'bins'/name)
+        # Do not place artifacts or credentials in the Docker build context.
+        ctx = d/'image'; ctx.mkdir()
+        (ctx/'Dockerfile').write_text('''FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive container=docker
+RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd-sysv dbus python3 python3-venv openssl ca-certificates curl gnupg nginx nftables iproute2 wireguard-tools dnsutils qrencode util-linux libcap2-bin procps iputils-ping && rm -rf /var/lib/apt/lists/*
+STOPSIGNAL SIGRTMIN+3
+CMD ["/sbin/init"]
+''')
+        print('Building disposable systemd image',flush=True)
+        sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
+        nodes=[]
+        origin_created=False
+        origins=[]
+        try:
+            for n in (G,E):
+                run('docker','run','-d','--name',n,'--privileged','--cgroupns=private',
+                    '--network=none','--tmpfs','/run','--tmpfs','/run/lock',
+                    '-e','GITHUB_ACTIONS=true','-v',f'{d}:/ci:ro',image)
+                nodes.append(n)
+                wait_for(lambda: node(n,'systemctl','is-active','--quiet','multi-user.target',check=False).returncode==0,90)
+            # Veth-only lab: separate gateway, exit and synthetic external origin.
+            # No public requests, no Docker bridge, and no host routing changes.
+            pg,pe=[run('docker','inspect','-f','{{.State.Pid}}',n).stdout.decode().strip() for n in (G,E)]
+            run('ip','link','add','hyrwg0','type','veth','peer','name','hyrwe0')
+            run('ip','link','set','hyrwg0','netns',pg)
+            run('ip','link','set','hyrwe0','netns',pe)
+            for n,iface,local,peer,ip6 in ((G,'hyrwg0','8.8.8.8','8.8.8.9','2606:4700:abcd::1'),(E,'hyrwe0','8.8.8.9','8.8.8.8','2606:4700:abcd::2')):
+                node(n,'ip','addr','add',local+'/24','dev',iface)
+                node(n,'ip','link','set',iface,'up')
+                node(n,'ip','-6','addr','add',ip6+'/64','dev',iface,'nodad')
+                node(n,'ip','route','add','default','via',peer)
+            assert O not in run('ip','netns','list').stdout.decode().split(), 'existing origin namespace'
+            run('ip','netns','add',O); origin_created=True
+            run('ip','link','add','hyrwo0','type','veth','peer','name','hyrwo1')
+            run('ip','link','set','hyrwo0','netns',pe)
+            run('ip','link','set','hyrwo1','netns',O)
+            node(E,'ip','addr','add','93.184.216.35/24','dev','hyrwo0')
+            node(E,'ip','link','set','hyrwo0','up')
+            node(E,'sysctl','-w','net.ipv4.ip_forward=1')
+            run('ip','netns','exec',O,'ip','link','set','lo','up')
+            run('ip','netns','exec',O,'ip','addr','add',ORIGIN+'/24','dev','hyrwo1')
+            run('ip','netns','exec',O,'ip','link','set','hyrwo1','up')
+            run('ip','netns','exec',O,'ip','route','add','default','via','93.184.216.35')
+            script(G,'initialize','gateway')
+            token=node(G,'cat','/etc/hytr-link/code').stdout
+            script(E,'initialize','server',data=token)
+            script(E,'server')
+            key=node(E,'hytr','key','ci').stdout
+            assert key.startswith(b'ttgw:')
+            script(G,'gateway',data=key,timeout=180)
+            for n in (G,E):
+                script(n,'monitor')
+                assert version(n)=='hytr 0.4.5'
+            origin=d/'origin';origin.mkdir()
+            (origin/'marker').write_bytes(MARK)
+            (origin/'bulk').write_bytes(bytes(range(256))*4096)
+            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            echo=f'''import socket,struct
+s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('{ORIGIN}',18083))
+while True:
+ d,a=s.recvfrom(65535)
+ if d==b'udp-ci': s.sendto(d,a);continue
+ if len(d)<17:continue
+ # One A query, no EDNS; reply with an unambiguous synthetic address.
+ q=d[12:];answer=bytes.fromhex('c00c000100010000003c0004cb00712a')
+ s.sendto(d[:2]+struct.pack('!HHHHH',0x8180,1,1,0,0)+q+answer,a)
+'''
+            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
+            cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'127.0.0.1','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
+            node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
+            run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
+            traffic('0.4.5 / 0.4.5')
+            gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
+            ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
+            before={G:protect(G,gp),E:protect(E,ep)}
+            upgrade(E,candidate)
+            assert version(G)=='hytr 0.4.5'
+            assert protect(E,ep)==before[E] and protect(G,gp)==before[G]
+            node(E,'systemctl','is-active','--quiet','hytr-phm-hub.service')
+            traffic('0.4.5 / candidate')
+            upgrade(G,candidate)
+            traffic('candidate / candidate')
+            for n,paths in ((G,gp),(E,ep)):
+                assert protect(n,paths)==before[n]
+                node(n,'systemctl','is-active','--quiet','hytr-phm.timer')
+                upgrade(n,candidate)  # real same-version update must be a no-op
+                assert protect(n,paths)==before[n]
+            # New hub is reachable on the actual private interface, and must
+            # store a fresh sample from the real migrated VPS-1 timer.
+            def telemetry():
+                node(G,'systemctl','start','hytr-phm.service',check=False,timeout=100)
+                p=node(E,'cat','/var/lib/tt/phm/hub.json',check=False)
+                if p.returncode: return False
+                return bool(json.loads(p.stdout).get('peer',{}).get('snapshot'))
+            wait_for(telemetry,180)
+            print('PASS rolling update real central telemetry',flush=True)
+            node(E,'systemctl','stop','hytr-transport.service')
+            assert not probe(), 'direct fallback after link failure'
+            node(E,'systemctl','start','hytr-transport.service')
+            traffic('recovery after transport failure')
+            print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
+        except BaseException:
+            for n in nodes:
+                # Only test-generated config/credentials; do not dump secrets.
+                for command in [('systemctl','--failed','--no-pager'),('journalctl','-u','hytr-transport','-u','trusttunnel','-u','trusttunnel-client','-u','sing-box','-u','hytr-phm-hub','-n','60','--no-pager')]:
+                    try:
+                        p=node(n,*command,check=False,timeout=10)
+                        print(n,p.stdout.decode(errors='replace')[-10000:],flush=True)
+                    except Exception: pass
+            raise
+        finally:
+            for p in origins:
+                if p.poll() is None: p.terminate();p.wait(timeout=10)
+            for n in reversed(nodes): run('docker','rm','-f',n,check=False)
+            if origin_created: run('ip','netns','del',O,check=False)
+            for iface in ('hyrwg0','hyrwe0','hyrwo0','hyrwo1'): run('ip','link','del',iface,check=False)
+            run('docker','image','rm',image,check=False)
+
+
+if __name__=='__main__':
+    main()
