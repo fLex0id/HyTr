@@ -237,8 +237,10 @@ hytr_link_active_guard() {
     fi
   fi
   awk -v public="$public" -v hub="$hub" '
-    public && index($0, "iifname != { \"lo\", \"wg-hytr\" }") { next }
-    hub && $0 == "  iifname \"wg-hytr\" drop" {
+    $0 == " chain input {" { input=1 }
+    $0 == " }" { input=0 }
+    input && public && index($0, "iifname != { \"lo\", \"wg-hytr\" }") { next }
+    input && hub && $0 == "  iifname \"wg-hytr\" drop" {
       print "  iifname \"wg-hytr\" ip saddr 10.77.0.1 ip daddr 10.77.0.2 tcp dport 18745 accept"; found++
     }
     { print }

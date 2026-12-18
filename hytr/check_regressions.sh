@@ -178,3 +178,65 @@ echo 'PASS staged GeoIP/guard enable, suffix/disable apply, inactive policy save
   ! grep -Ex '(active|inactive|failed|unknown)' "$d/gateway-status-mixed"
   echo 'PASS gateway status labels active, failed, inactive and unavailable units'
 )
+
+# The real Link guard contains the same drop rule in INPUT and FORWARD.
+# Telemetry must add exactly one exception to INPUT, never to FORWARD.
+(
+  HYTR_LINK=$d/link-guard; ETC=$d/link-etc
+  mkdir -m 700 "$HYTR_LINK" "$ETC"
+  PYTHONPATH=hytr python3 - "$HYTR_LINK/guard.nft" <<'PY'
+import pathlib, sys
+import link
+# Only the guard is under test; public keys are irrelevant to its rendering.
+link.pub = lambda _: 'fixture'
+token = link.encode('reverse-hy2', 'gecko', '8.8.8.8', 443, b'\x01'*16, b'\x02'*32, 8443)
+meta, _, _, guard = link.render(token, False)
+assert meta['role'] == 'server'
+link.write(pathlib.Path(sys.argv[1]), guard)
+PY
+  # The preflight runner is unprivileged. Map only this owned fixture's uid
+  # to root; keep the actual mode check, and run normally as root in the lab.
+  if (( EUID != 0 )); then
+    stat() {
+      if [[ $# == 3 && $1 == -c && $2 == '%u:%a' && $3 == "$HYTR_LINK/guard.nft" ]]; then
+        local actual
+        actual=$(command stat "$@") || return 1
+        [[ ${actual%%:*} == "$EUID" ]] || return 1
+        printf '0:%s\n' "${actual#*:}"
+      else command stat "$@"; fi
+    }
+  fi
+  CFG=([ROLE]=server [LINK_PUBLIC_TT]=0 [LINK_TT_PORT]=8443)
+  role() { echo "${CFG[ROLE]}"; }
+  guard=$HYTR_LINK/guard.nft; out=$HYTR_LINK/guard-active.nft
+  touch "$ETC/phm-hub-enabled"
+  hytr_link_active_guard "$out"
+  python3 - "$guard" "$out" <<'PY'
+import pathlib, sys
+original, active = (pathlib.Path(p).read_text() for p in sys.argv[1:])
+rule = '  iifname "wg-hytr" ip saddr 10.77.0.1 ip daddr 10.77.0.2 tcp dport 18745 accept\n'
+drop = '  iifname "wg-hytr" drop\n'
+assert active == original.replace(drop, rule + drop, 1)
+assert active.split(' chain forward {', 1)[1] == original.split(' chain forward {', 1)[1]
+assert active.count(rule) == 1
+PY
+  CFG[LINK_PUBLIC_TT]=1
+  hytr_link_active_guard "$out"
+  [[ $(grep -c 'tcp dport 18745 accept' "$out") == 1 ]]
+  ! grep -Fq 'iifname != { "lo", "wg-hytr" }' "$out"
+  CFG[LINK_PUBLIC_TT]=0
+  CFG[ROLE]=gateway
+  hytr_link_active_guard "$out"
+  cmp "$guard" "$out"
+  CFG[ROLE]=server
+  CFG[LINK_TT_PORT]=18745
+  if hytr_link_active_guard "$out"; then exit 1; fi
+  CFG[LINK_TT_PORT]=8443
+  chmod 644 "$guard"
+  if hytr_link_active_guard "$out"; then exit 1; fi
+  chmod 600 "$guard"
+  rm "$ETC/phm-hub-enabled"
+  hytr_link_active_guard "$out"
+  cmp "$guard" "$out"
+  echo 'PASS central PHM guard changes only INPUT; forward, disabled, gateway and conflict protections preserved'
+)
