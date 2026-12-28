@@ -120,7 +120,11 @@ def validate(data):
                     and all(token(k) and sha(v) for k, v in c["support_assets"].items()), f"{name}: support assets")
         fields(c["assets"], set(PLATFORMS), f"{name} assets")
         for platform, a in c["assets"].items():
-            fields(a, {"name", "sha256"}, f"{name} {platform}")
+            keys = {"name", "sha256"}
+            if c["format"] == "tar.gz" and "executable_sha256" in a:
+                require(sha(a["executable_sha256"]), f"{name}: executable digest")
+                keys.add("executable_sha256")
+            fields(a, keys, f"{name} {platform}")
             require(token(a["name"]) and sha(a["sha256"]), f"{name} {platform}: asset or digest")
             require(a["name"].endswith(".tar.gz") == (c["format"] == "tar.gz"), f"{name}: archive mismatch")
     return data
@@ -300,7 +304,11 @@ def smoke(binary, c):
     return output
 
 
-def prepare(lock, name, arch, output, cache=None, native=False, support=False, root=ROOT, downloader=download):
+def executable_digest(component, asset):
+    return asset["sha256"] if component["format"] == "binary" else asset["executable_sha256"]
+
+
+def prepare(lock, name, arch, output, cache=None, native=False, support=False, root=ROOT, downloader=download, local=None):
     c, a = resolve(lock, name, arch)
     output = output.absolute()
     require(not output.exists() and not output.is_symlink(), f"output exists: {output}")
@@ -312,15 +320,25 @@ def prepare(lock, name, arch, output, cache=None, native=False, support=False, r
         asset = work / a["name"]
         # Reuse only within the identity of this approved recipe/platform/asset.
         component_cache = cache / identity(lock, name, arch) if cache is not None else None
-        acquire(a["url"], a["sha256"], asset, component_cache, downloader)
         binary = stage / c["binary"]
-        if c["format"] == "binary":
-            shutil.copyfile(asset, binary)
+        if local is not None:
+            # Import only the authenticated payload. Never execute, chmod or
+            # replace the external source, nor change its package or service.
+            shutil.copyfile(local, binary)
+            verify(binary, executable_digest(c, a))
+            if c["verification"] == "sha256+gpg":
+                shutil.copyfile(str(local) + ".sig", str(binary) + ".sig")
         else:
+            acquire(a["url"], a["sha256"], asset, component_cache, downloader)
+        if local is None and c["format"] == "binary":
+            shutil.copyfile(asset, binary)
+        elif local is None:
             names = [c["binary"]]
             if c["verification"] == "sha256+gpg":
                 names.append(c["binary"] + ".sig")
             extract_selected(asset, stage, names)
+            if "executable_sha256" in a:
+                verify(binary, a["executable_sha256"])
         if c["verification"] == "sha256+gpg":
             verify_signature(binary, root / c["gpg_key"], c["gpg_fingerprint"])
         binary.chmod(0o755)

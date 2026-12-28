@@ -496,7 +496,7 @@ class LinkTransactionFixture:
         assert manager()._index() == accepted and pids() == after and health()
         assert not list((m.COMPONENT_JOURNAL.parent / "component-staging").iterdir())
         self.client_state("approved generation verified")
-        print("PASS D3 actual r1/1.14.6 -> approved r2/1.14.8; exact unit transition, IPv4/IPv6 TCP+UDP, no-op, historical rollback refused", flush=True)
+        print("PASS D3 actual r1/1.14.6 -> approved r2/1.14.12; exact unit transition, IPv4/IPv6 TCP+UDP, no-op, historical rollback refused", flush=True)
 
     def bootstrap_before_start(self):
         m, lock, role, mode, arch = self.m, self.lock, self.role, self.mode, self.arch

@@ -148,7 +148,103 @@ die() {
   hytr_event ERROR "$*"
   hytr_original_die "$@"
 }
+HYTR_PACKAGES_APPROVED= HYTR_OPTIONAL_PACKAGES= HYTR_DEPS_READY=0
+# Local package database first. Aliases cover split Debian packages and
+# the minimal curl provider shipped by EL. Never consult a remote index here.
+hytr_package_present() {
+  case $PM in
+    apt) [[ $(dpkg-query -W -f='${Status}' -- "$1" 2>/dev/null) == *' ok installed' ]] ;;
+    dnf) rpm -q -- "$1" >/dev/null 2>&1 ;;
+    *) return 1 ;;
+  esac
+}
+hytr_package_ready() {
+  local package=$1 commands=$1 cmd
+  case $package in
+    ca-certificates) commands=; [[ -s /etc/ssl/certs/ca-certificates.crt || -s /etc/pki/tls/certs/ca-bundle.crt ]] || return 1 ;;
+    python3-venv) commands=; python3 -c 'import venv,ensurepip' >/dev/null 2>&1 || return 1 ;;
+    dnsutils) commands=dig ;;
+    bind-utils) commands=dig ;;
+    gnupg|gnupg2) commands=gpg ;;
+    nftables) commands=nft ;;
+    iproute|iproute2) commands='ip ss' ;;
+    util-linux) commands=flock ;;
+    wireguard-tools) commands='wg wg-quick' ;;
+    policycoreutils) commands=restorecon ;;
+    policycoreutils-python-utils) commands=semanage ;;
+    epel-release) commands= ;;
+  esac
+  for cmd in $commands; do command -v "$cmd" >/dev/null || return 1; done
+  hytr_package_present "$package" && return 0
+  case $PM:$package in
+    apt:dnsutils) hytr_package_present bind9-dnsutils ;;
+    apt:gnupg) hytr_package_present gpg ;;
+    dnf:curl) hytr_package_present curl-minimal ;;
+    dnf:gnupg2) hytr_package_present gnupg2-minimal ;;
+    *) return 1 ;;
+  esac
+}
 pkg_install() {
+  local package extra= need_epel=0
+  local -a missing=() repair=()
+  for package in "$@"; do
+    hytr_package_ready "$package" && continue
+    if hytr_package_present "$package"; then repair+=("$package")
+    else
+      missing+=("$package")
+      case $PM:$package in dnf:qrencode|dnf:certbot) need_epel=1 ;; esac
+    fi
+  done
+  if (( need_epel )) && ! hytr_package_present epel-release; then extra=epel-release; fi
+  (( ${#missing[@]} + ${#repair[@]} )) || return 0
+  local ask=0
+  for package in $extra "${missing[@]}" "${repair[@]}"; do
+    [[ $HYTR_PACKAGES_APPROVED == *" $package "* ]] || ask=1
+  done
+  if [[ ${HYTR_ACCEPT_DOWNLOADS:-0} != 1 && $ask == 1 ]]; then
+    [[ -t 0 ]] || { err "Требуется HYTR_ACCEPT_DOWNLOADS=1 для пакетов: $extra ${missing[*]} ${repair[*]}"; return 1; }
+    printf 'Отсутствуют: %s\nТребуют восстановления: %s\n' "$extra ${missing[*]}" "${repair[*]}" >/dev/tty
+    [[ -z ${HYTR_OPTIONAL_PACKAGES:-} ]] || printf 'Только при выборе соответствующего режима: %s\n' "$HYTR_OPTIONAL_PACKAGES" >/dev/tty
+    yesno "Разрешить загрузку и установку этих пакетов с зависимостями?" n >/dev/tty 2>&1 || { err "Установка отменена"; return 1; }
+    HYTR_PACKAGES_APPROVED=" $HYTR_OPTIONAL_PACKAGES "
+  fi
+  if [[ -n $extra ]]; then hytr_package_run "$extra" || return 1; fi
+  if (( ${#missing[@]} )); then hytr_package_run "${missing[@]}" || return 1; fi
+  if (( ${#repair[@]} )); then HYTR_REPAIR=1 hytr_package_run "${repair[@]}" || return 1; fi
+  for package in "${missing[@]}" "${repair[@]}"; do
+    hytr_package_ready "$package" || { err "Пакет не готов: $package"; return 1; }
+  done
+}
+hytr_dependencies() {
+  local target=$1 mode=$2
+  local -a packages=(python3 ca-certificates curl tar openssl qrencode util-linux nftables)
+  HYTR_OPTIONAL_PACKAGES=
+  case $PM in
+    apt) packages+=(gnupg iproute2 dnsutils)
+      [[ $target == server && $mode == direct-tt ]] || packages+=(python3-venv) ;;
+    dnf) packages+=(gnupg2 iproute bind-utils policycoreutils) ;;
+    *) return 1 ;;
+  esac
+  if [[ $target == server ]]; then
+    packages+=(nginx)
+    [[ $PM != dnf ]] || packages+=(policycoreutils-python-utils)
+  elif [[ $target == join ]]; then
+    HYTR_OPTIONAL_PACKAGES="nginx (VPS-2)"
+    [[ $PM != dnf ]] || HYTR_OPTIONAL_PACKAGES+=" policycoreutils-python-utils"
+  fi
+  if [[ $mode != direct-tt ]]; then packages+=(wireguard-tools); fi
+  if ! command -v certbot >/dev/null && [[ ! -x /opt/certbot/bin/certbot ]]; then
+    case $target:${HYTR_SERVER_CERT_MODE:-${ACME_CLIENT:-}}:${HY_CERT_MODE:-} in
+      server:certbot:*) packages+=(certbot) ;;
+      *) HYTR_OPTIONAL_PACKAGES+=" certbot (при необходимости выпуска)"
+         [[ $PM != dnf ]] || HYTR_OPTIONAL_PACKAGES+=" epel-release" ;;
+    esac
+  fi
+  pkg_install "${packages[@]}" || return 1
+  HYTR_DEPS_READY=1
+}
+
+hytr_package_run() {
   if [[ -z $HYTR_INSTALL_LOG ]]; then hytr_original_pkg_install "$@"; return; fi
   local rc=0
   if [[ ${HYTR_PKG_QUIET:-0} != 1 ]]; then note "Проверка и установка системных пакетов..."; fi

@@ -59,39 +59,3 @@ jobs:
           assert Path("upstream-native/common/network_monitor.cpp").read_text() == old.replace(values["OLD"], values["NEW"], 1)
           print("PASS exact Conan recipe and monitor source equivalence")
           PY
-  hysteria:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
-        with:
-          go-version: '1.26.0'
-          cache: false
-      - name: Compare ordinary queue patch with historical experiment
-        run: |
-          set -euo pipefail
-          export GOTOOLCHAIN=local GOWORK=off GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org
-          go mod download -json github.com/apernet/quic-go@v0.65.1-0.20261109005002-2895f039137a > "$RUNNER_TEMP/module.json"
-          module=$(python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          data = json.loads((Path(os.environ["RUNNER_TEMP"]) / "module.json").read_text())
-          assert data["Sum"] == "h1:uCIlOCbXUtBkFk47HxIkQieCkV+zKv5VCDawLtj3Pkc="
-          assert data["GoModSum"] == "h1:J7UZVOMF2M1LiE3iiUZWPuy8YCPAcLJOwVURrfJCvc0="
-          if "Origin" in data:
-              assert data["Origin"]["Hash"] == "2895f039137a405a34cffbcb27510ad31717d89a"
-          print(data["Dir"])
-          PY
-          )
-          cp -a "$module" "$RUNNER_TEMP/quic-new"
-          cp -a "$module" "$RUNNER_TEMP/quic-legacy"
-          chmod -R u+w "$RUNNER_TEMP/quic-new" "$RUNNER_TEMP/quic-legacy"
-          patch="$GITHUB_WORKSPACE/components/hysteria2/patches/quic-queues.patch"
-          git -C "$RUNNER_TEMP/quic-new" apply --check "$patch"
-          git -C "$RUNNER_TEMP/quic-new" apply "$patch"
-          python3 experiments/patch_quic_queues.py "$RUNNER_TEMP/quic-legacy"
-          diff -r "$RUNNER_TEMP/quic-new" "$RUNNER_TEMP/quic-legacy"
-          echo "PASS exact two-limit patch equivalence"

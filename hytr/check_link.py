@@ -390,4 +390,4 @@ if __name__=="__main__":
     # Verify both orders of a sequential upgrade against the old official binary.
     for old_role in (G,E):
         one(bins,"reverse-hy2","gecko","http2","gecko",outer6=True,dual=True,old_role=old_role)
-        print("PASS mixed official 2.14.0 / q2048",old_role,"old; IPv6 Gecko and Dual Stack",flush=True)
+        print("PASS mixed official 2.14.0 / 2.14.1",old_role,"old; IPv6 Gecko and Dual Stack",flush=True)

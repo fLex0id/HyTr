@@ -124,6 +124,8 @@ class DurableComponentTransaction:
         self.health = health
         self.scope = scope
         self.lock_sha = lock_sha
+        # Only the role adapter can authorize a previous *accepted* generation.
+        self.prior_lock = None
         self.fault = fault or (lambda phase, key=None: None)
         self.state_validator = state_validator
         self.new_attrs = new_attrs or (lambda path: None)
@@ -352,7 +354,7 @@ class DurableComponentTransaction:
                                         (operation, key, ", ".join(fields),
                                          actual["mode"], expected["mode"]))
 
-    def _record(self, generation):
+    def _record(self, generation, *, accepted=False):
         tx_require(tx_generation(generation), "invalid generation")
         directory = self.journal / generation
         self._dir(directory, private=True)
@@ -361,7 +363,10 @@ class DurableComponentTransaction:
                    and set(record) == {"schema", "generation", "scope", "lock_sha256", "entries", "units"}
                    and type(record["schema"]) is int and record["schema"] == 1
                    and record["generation"] == generation and record["scope"] == self.scope
-                   and record["lock_sha256"] == self.lock_sha, "incompatible transaction journal/lock")
+                   and (record["lock_sha256"] == self.lock_sha or
+                        (accepted and self.prior_lock is not None
+                         and record["lock_sha256"] == self.prior_lock)),
+                   "incompatible transaction journal/lock")
         self._validate_units(record["units"])
         entries = record["entries"]
         tx_require(isinstance(entries, list) and 0 < len(entries) <= len(self.manifest),
@@ -530,7 +535,7 @@ class DurableComponentTransaction:
         index = self._index()
         if index["accepted"] is not None:
             # Do not silently discard damaged retained evidence.
-            self._record(index["accepted"])
+            self._record(index["accepted"], accepted=True)
         tx_require(isinstance(replacements, dict) and replacements
                    and set(replacements) <= set(self.manifest), "untrusted replacement selection")
         entries, sources = [], {}
@@ -611,7 +616,7 @@ class DurableComponentTransaction:
         previous = index["accepted"]
         if previous is not None:
             try:
-                directory, old_record = self._record(previous)
+                directory, old_record = self._record(previous, accepted=True)
                 allowed = {"manifest.json"} | {
                     "old-" + entry["key"] for entry in old_record["entries"] if entry["old"] is not None}
                 tx_require({p.name for p in directory.iterdir()} == allowed,

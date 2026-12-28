@@ -124,7 +124,7 @@ jobs:
           path: ${{ runner.temp }}/hytr-client/
           if-no-files-found: error
   verified-hysteria:
-    name: Reuse immutable published q2048 binaries
+    name: Verify pinned upstream Hysteria2 binaries
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -132,23 +132,22 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify published release artifacts and provenance files against lock
+      - name: Verify upstream assets against the approved lock
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/hysteria-candidate"
           for arch in amd64 arm64; do
             name=$(python3 build/component_registry.py asset-name hysteria2 "$arch")
             args=()
-            if [[ $arch == amd64 ]]; then args=(--native --support); fi
+            if [[ $arch == amd64 ]]; then args=(--native); fi
             python3 build/component_registry.py prepare hysteria2 "$arch" "$RUNNER_TEMP/hysteria-$arch" "${args[@]}"
             install -m 755 "$RUNNER_TEMP/hysteria-$arch/hytr-hysteria" "$RUNNER_TEMP/hysteria-candidate/$name"
           done
-          cp "$RUNNER_TEMP/hysteria-amd64"/{LICENSE,QUIC-LICENSE,queue.patch,upstream-commit.txt,quic-module.json} "$RUNNER_TEMP/hysteria-candidate/"
           python3 build/component_registry.py manifest hysteria2 > "$RUNNER_TEMP/hysteria-candidate/hysteria-checksums.txt"
           (cd "$RUNNER_TEMP/hysteria-candidate"; sha256sum -c hysteria-checksums.txt)
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: verified-hysteria-q2048
+          name: verified-hysteria-official
           path: ${{ runner.temp }}/hysteria-candidate/
           if-no-files-found: error
   hysteria-arm-smoke:
@@ -157,15 +156,15 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-hysteria-q2048
+          name: verified-hysteria-official
           path: ${{ runner.temp }}/hysteria
       - name: Native arm64 executable smoke
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/hysteria"
           sha256sum -c hysteria-checksums.txt
-          chmod 755 hysteria-q2048-arm64
-          ./hysteria-q2048-arm64 version
+          chmod 755 hysteria-linux-arm64
+          ./hysteria-linux-arm64 version
   integration:
     needs: [patched-client, verified-hysteria, hysteria-arm-smoke]
     strategy:
@@ -195,7 +194,7 @@ jobs:
           path: ${{ runner.temp }}/components/aarch64
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-hysteria-q2048
+          name: verified-hysteria-official
           path: ${{ runner.temp }}/hysteria
       - name: Bind exact component hashes for integration
         run: |
@@ -283,7 +282,7 @@ jobs:
       - name: Actual installed menus, removal and TP access
         if: ${{ !cancelled() && matrix.mode == 'direct' && steps.direct-fixtures.outcome == 'success' }}
         run: |
-          sudo env GITHUB_ACTIONS=true HYTR_PHM_BASELINE="$RUNNER_TEMP/hytr-baseline/hytr-045.sh" bash hytr/check_tp_uninstall.sh "$GITHUB_WORKSPACE/tp-removal-ci" "$RUNNER_TEMP/hytr-baseline/hytr.sh" "$RUNNER_TEMP/tt-bins"
+          sudo env GITHUB_ACTIONS=true HYTR_ACCEPT_DOWNLOADS=1 HYTR_PHM_BASELINE="$RUNNER_TEMP/hytr-baseline/hytr-045.sh" bash hytr/check_tp_uninstall.sh "$GITHUB_WORKSPACE/tp-removal-ci" "$RUNNER_TEMP/hytr-baseline/hytr.sh" "$RUNNER_TEMP/tt-bins"
       - name: Select patched binary for link tests only
         if: matrix.mode == 'link'
         run: |
@@ -302,7 +301,7 @@ jobs:
           awk '$2 ~ /(^|\/)hysteria-linux-amd64$/ {print tolower($1)"  hysteria-linux-amd64"}' hashes.txt > hysteria.sha256
           sha256sum -c hysteria.sha256
           install -m 755 hysteria-linux-amd64 hysteria-old
-          install -m 755 "$RUNNER_TEMP/hysteria/hysteria-q2048-amd64" hysteria
+          install -m 755 "$RUNNER_TEMP/hysteria/hysteria-linux-amd64" hysteria
           cd "$GITHUB_WORKSPACE"
           bash hytr/check_transport_upgrade.sh "$RUNNER_TEMP/tt-bins/hysteria-old" "$RUNNER_TEMP/tt-bins/hysteria"
           sudo unshare -n -m --propagation private bash -c 'ip link set lo up; python3 hytr/check_link.py "$1"' check "$RUNNER_TEMP/tt-bins"
@@ -311,9 +310,9 @@ jobs:
         timeout-minutes: 30
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/hytr-rolling-045.sh"
-          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.5/hytr.sh -o "$baseline"
-          echo "f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613  $baseline" | sha256sum -c
+          baseline="$RUNNER_TEMP/hytr-rolling-046.sh"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
+          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
           sudo env GITHUB_ACTIONS=true python3 hytr/check_rolling_upgrade.py "$RUNNER_TEMP/tt-bins" "$baseline"
       - name: D2b real systemd transaction with paired network and both update sides
         if: matrix.mode == 'link'
@@ -362,7 +361,7 @@ jobs:
           path: candidate/aarch64
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-hysteria-q2048
+          name: verified-hysteria-official
           path: candidate/hysteria
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

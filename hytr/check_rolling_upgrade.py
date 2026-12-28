@@ -4,6 +4,7 @@ No external network or real Telegram credentials; the client actually uses HY2,
 TT and WG and the updater executes the candidate's real apply on each node.
 """
 import concurrent.futures
+import ci_rolling_assets as assets
 import hashlib
 import json
 import os
@@ -16,7 +17,7 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_HASH = 'f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613'
+BASE_HASH = '4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9'
 G, E = 'hytr-roll-gw', 'hytr-roll-exit'
 O = 'hytr-roll-origin'
 ORIGIN = '93.184.216.34'
@@ -184,7 +185,7 @@ def main(experiment=None):
     bins, baseline = map(lambda x: Path(x).resolve(), sys.argv[1:3])
     assert hashlib.sha256(baseline.read_bytes()).hexdigest() == (BASE_HASH if experiment is None else experiment.baseline_sha)
     candidate = (ROOT / 'hytr/VERSION').read_text().strip()
-    assert tuple(map(int, candidate.split('.'))) > (0, 4, 5)
+    assert tuple(map(int, candidate.split('.'))) >= (0, 4, 6)
     image = 'hytr-rolling-ci:local'
     existing = run('docker','ps','-a','--format','{{.Names}}').stdout.decode().splitlines()
     assert not {G,E}.intersection(existing), 'refusing to overwrite container'
@@ -196,10 +197,14 @@ def main(experiment=None):
               'fixture SHA256' if experiment else 'candidate SHA256',
               hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
-        shutil.copy2(bins.parent/('tt-server' if experiment is None else 'inputs/trusttunnel-server')/'trusttunnel_endpoint.sig', d/'endpoint.sig')
-        (d/'bins').mkdir()
-        for name in ('hysteria','sing-box','trusttunnel_endpoint','trusttunnel_client-hytr'):
-            shutil.copy2(bins/name,d/'bins'/name)
+        if experiment:
+            shutil.copy2(bins.parent/'inputs/trusttunnel-server'/'trusttunnel_endpoint.sig', d/'endpoint.sig')
+            (d/'bins').mkdir()
+            for name in ('hysteria','sing-box','trusttunnel_endpoint','trusttunnel_client-hytr'):
+                shutil.copy2(bins/name,d/'bins'/name)
+        else:
+            kits = assets.kits(d, candidate)
+            shutil.copy2(ROOT/'hytr/ci_rolling_curl.py', d/'curl.py')
         # Do not place artifacts or credentials in the Docker build context.
         ctx = d/'image'; ctx.mkdir()
         (ctx/'Dockerfile').write_text('''FROM ubuntu:24.04
@@ -219,7 +224,7 @@ CMD ["/sbin/init"]
             for n in (G,E):
                 run('docker','run','-d','--name',n,'--privileged','--cgroupns=private',
                     '--network=none','--tmpfs','/run','--tmpfs','/run/lock',
-                    '-e','GITHUB_ACTIONS=true','-v',f'{d}:/ci:ro',image)
+                    '-e','GITHUB_ACTIONS=true','-e','HYTR_ACCEPT_DOWNLOADS=1','-v',f'{d}:/ci:ro',image)
                 nodes.append(n)
                 wait_for(lambda: node(n,'systemctl','is-active','--quiet','multi-user.target',check=False).returncode==0,90)
             # Veth-only lab: separate gateway, exit and synthetic external origin.
@@ -277,7 +282,8 @@ CMD ["/sbin/init"]
                     assert version(n) == 'hytr 0.4.6'
                     continue
                 script(n,'monitor')
-                assert version(n)=='hytr 0.4.5'
+                assert version(n)=='hytr 0.4.6'
+                assets.verify(node, n, G, '0.4.6', kits['0.4.6'])
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             echo=f'''import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('{ORIGIN}',18083))
@@ -294,17 +300,21 @@ while True:
             run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
             if experiment:
                 return experiment.exercise(d, origin, bins)
-            traffic('0.4.5 / 0.4.5',origin)
-            baseline_recovery = fault_recovery('0.4.5 / 0.4.5', origin)
+            traffic('0.4.6 / 0.4.6',origin)
+            baseline_recovery = fault_recovery('0.4.6 / 0.4.6', origin)
             gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
             ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
             before={G:protect(G,gp),E:protect(E,ep)}
+            accepted = {}
             upgrade(E,candidate)
-            assert version(G)=='hytr 0.4.5'
+            accepted[E] = assets.verify(node, E, G, candidate, kits[candidate], kits['0.4.6'])
+            assets.verify(node, G, G, '0.4.6', kits['0.4.6'])
+            assert version(G)=='hytr 0.4.6'
             assert protect(E,ep)==before[E] and protect(G,gp)==before[G]
             node(E,'systemctl','is-active','--quiet','hytr-phm-hub.service')
-            traffic('0.4.5 / candidate',origin)
+            traffic('0.4.6 / candidate',origin)
             upgrade(G,candidate)
+            accepted[G] = assets.verify(node, G, G, candidate, kits[candidate], kits['0.4.6'])
             installed_dns = json.loads(node(G,'cat','/etc/sing-box/config.json').stdout)['dns']
             assert installed_dns['rules'][-3:] == [
                 {'action':'evaluate','server':'dns-remote','timeout':'3s'},
@@ -319,6 +329,8 @@ while True:
                 assert protect(n,paths)==before[n]
                 node(n,'systemctl','is-active','--quiet','hytr-phm.timer')
                 upgrade(n,candidate)  # real same-version update must be a no-op
+                node(n,'hytr','components','update', timeout=180)
+                assert accepted[n] == assets.verify(node, n, G, candidate, kits[candidate], kits['0.4.6'])
                 assert protect(n,paths)==before[n]
             # New hub is reachable on the actual private interface, and must
             # store a fresh sample from the real migrated VPS-1 timer.

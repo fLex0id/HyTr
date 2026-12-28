@@ -262,14 +262,7 @@ hy_valid_port() {
   v_port "$1"
 }
 hy_pkgs() {
-  case $PM in
-    apt) pkg_install python3 python3-venv openssl ca-certificates curl tar gnupg nftables iproute2 qrencode util-linux || return 1 ;;
-    dnf) pkg_install epel-release || true
-         pkg_install python3 openssl ca-certificates tar gnupg2 nftables iproute qrencode util-linux policycoreutils || return 1 ;;
-    *) return 1 ;;
-  esac
-  command -v curl >/dev/null || pkg_install curl || return 1
-  local m; for m in python3 openssl curl gpg nft ss ip flock qrencode; do command -v "$m" >/dev/null || return 1; done
+  (( HYTR_DEPS_READY )) || hytr_dependencies gateway "$(cf LINK_MODE direct-tt)"
 }
 hy_import() {
   local key=${TT_KEY:-} address=${TT_HOST:-} user=${TT_USER:-} pass=${TT_PASS:-} proto=${TT_PROTO:-} p=${TT_PORT:-$(cf LINK_TT_PORT 443)}
@@ -425,7 +418,7 @@ gw_install() {
   [[ $(id -gn sing-box) == sing-box && $(id -gn ttclient) == ttclient ]] || die "Неверные группы сервисных пользователей"
   # Link preparation owns the complete compatible component set.
   if ! hytr_is_link; then
-    run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Компоненты шлюза не установлены"
+    hytr_components_bootstrap || die "Компоненты шлюза не установлены"
   fi
   ok "sing-box: $SB_PINNED"
   if hytr_is_link; then ok "TrustTunnelClient: проверенная сборка HYTR @HYTR_CLIENT_VERSION@"; else ok "TrustTunnelClient: штатный компонент"; fi
@@ -668,15 +661,15 @@ hytr_manage() {
     [[ -d /run/systemd/system ]] || die "Требуется systemd"
     [[ -n $PM ]] || die "Требуется Debian/Ubuntu или Rocky Linux"
     hy_welcome "$r"
-    pkg_install python3 ca-certificates || die "Не удалось установить базовые зависимости"
-    hytr_dns_dependencies || die "Не удалось установить DNS-диагностику"
-    command -v curl >/dev/null || pkg_install curl || die "Не удалось установить curl"
     if [[ -z $(role) ]]; then
       choose r "Роль этого VPS" server "server|VPS-2 — зарубежный сервер TrustTunnel|первый этап Direct TrustTunnel" "gateway|VPS-1 — шлюз Hysteria2|после получения ключа с VPS-2" "exit|Выход|"
       [[ $r != exit ]] || return 0
       [[ $r == server || $r == gateway ]] || die "Неверная роль"
-      conf_set EDITION hytr ROLE "$r" || die "Не удалось сохранить роль"
-    elif [[ -n $r && $r != "$(role)" ]]; then die "Смена роли не поддерживается"; fi
+    elif [[ -n $r && $r != "$(role)" ]]; then die "Смена роли не поддерживается"
+    else r=$(role); fi
+    if [[ -z $(role) ]]; then hytr_clean_targets "$r" direct-tt || die "Заняты пути компонентов"; fi
+    (( HYTR_DEPS_READY )) || hytr_dependencies "$r" "$(cf LINK_MODE direct-tt)" || die "Зависимости не готовы"
+    if [[ -z $(role) ]]; then conf_set EDITION hytr ROLE "$r" || die "Не удалось сохранить роль"; fi
     if [[ ! ${BASH_SOURCE[0]} -ef $BIN ]]; then install -m 755 "${BASH_SOURCE[0]}" "$BIN.new" && mv -f "$BIN.new" "$BIN" || die "Не удалось установить hytr"; fi
   fi
   py_install || die "Не удалось установить Python-модуль"
@@ -686,7 +679,7 @@ hytr_manage() {
     if ! hytr_link_check; then
       hytr_link_pkgs || die "Не удалось подготовить зависимости транспорта"
     fi
-    run "Проверка утверждённых компонентов Link" hytr_components_bootstrap || die "Компоненты Link не готовы"
+    hytr_components_bootstrap || die "Компоненты Link не готовы"
     if ! hytr_link_check; then
       hytr_link_apply >>"$LOG" 2>&1 || die "Транспорт не готов; повторите install или hytr transport repair"
     fi

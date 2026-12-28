@@ -1,8 +1,6 @@
 name: HYTR R18 reverse UDP
 on:
-  push:
-    branches: [feature/hytr-0.4.7]
-    paths: ['.github/workflows/hytr-r18-queues.yml', 'experiments/r18_queues.py']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -12,6 +10,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: 5456962e3afb738f19b915f972656f110d24bb0c
           persist-credentials: false
       - name: Verify unchanged release and prepare four separate native kits
         run: |

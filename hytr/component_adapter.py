@@ -39,6 +39,53 @@ CLIENT_UNIT_PATH = Path("/etc/systemd/system") / CLIENT_UNIT
 CLIENT_CONFIG_PATH = "/opt/trusttunnel_client/trusttunnel_client.toml"
 
 
+# Prior state only, from v0.4.6 and the verified 52348928368 native kits.
+PRIOR_LOCK = "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53"
+PRIOR_ELF = {
+    "linux-x86_64": {
+        "hysteria2": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "sing-box": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+    },
+    "linux-aarch64": {
+        "hysteria2": "c484b682f3b1cc88241b30247ade4026a5431cf6f5d4644d7cc3200d6d36a045",
+        "sing-box": "32d94b9b72efc4b0427992f0f0f3ed8be5cecfb969edc07e6e1e2370f16362f2",
+    },
+}
+
+
+def component_accepted(manager, lock, role, mode, arch):
+    """Only accepted v0.4.6 evidence may cross the lock boundary.
+    Pending records, recovery, new writes and rollback reads stay current-only.
+    """
+    generation = manager._index()["accepted"]
+    if generation is None:
+        return None
+    _, record = manager._record(generation, accepted=True)
+    if record["lock_sha256"] == PRIOR_LOCK:
+        expected = {n: executable_digest(*resolve(lock, n, arch))
+                    for n in selected_components(lock, role, mode, arch)}
+        prior = PRIOR_ELF[platform_of(arch)]
+        for entry in record["entries"]:
+            key = entry["key"]
+            if key in expected:
+                tx_require(entry["new"]["sha256"] == prior.get(key, expected[key]),
+                           "unapproved prior component: " + key)
+            path = manager.manifest[key][0]
+            manager._dir(path.parent)
+            tx_require(manager._matches(manager._metadata(path), entry["new"], timestamp=False),
+                       "prior generation drift: " + key)
+        # Transactions contain deltas. Check every executable, including
+        # dependencies absent from a partial transaction, against this role.
+        for key in expected:
+            path = manager.manifest[key][0]
+            manager._dir(path.parent)
+            meta = manager._metadata(path)
+            tx_require(meta["sha256"] == prior.get(key, expected[key])
+                       and (meta["uid"], meta["gid"], meta["mode"]) == (0, 0, 0o755),
+                       "unapproved 0.4.6 dependency: " + key)
+    return record
+
+
 def component_role_manifest(lock, role, mode, arch):
     names = selected_components(lock, role, mode, arch)
     files, executables = {}, {}
@@ -323,11 +370,19 @@ def component_installed_scope(role, mode):
     values = {}
     for line in text.splitlines():
         key, sep, value = line.partition("=")
-        if sep and key in ("EDITION", "ROLE", "LINK_MODE"):
+        if sep and key in ("EDITION", "ROLE", "LINK_MODE", "HYTR_KEEP_SB"):
             tx_require(key not in values, "duplicate HYTR role config")
             values[key] = value.strip('"')
     tx_require(values.get("EDITION") == "hytr" and values.get("ROLE") == role
                and values.get("LINK_MODE", "direct-tt") == mode, "installed role/mode mismatch")
+    if role == "gateway" and values.get("HYTR_KEEP_SB") == "1":
+        lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
+        c, asset = resolve(lock, "sing-box", platform.machine())
+        path = component_path("sing-box", c)
+        st = path.lstat()
+        tx_require(digest(path) == executable_digest(c, asset)
+                   and (st.st_uid, st.st_gid, st.st_nlink, stat.S_IMODE(st.st_mode)) == (0, 0, 1, 0o755),
+                   "external sing-box requires administrator update")
 
 
 def component_role_health(role, mode, services):
@@ -442,7 +497,46 @@ def component_stage_client_unit(manager, binary, work):
     return staged, digest(staged)
 
 
-def component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=False):
+def component_sources(lock, names, arch, manager, consent):
+    """Fixed, read-only import locations. Only approved native bytes qualify."""
+    local = {}
+    for item in names:
+        component, asset = resolve(lock, item, arch)
+        target = manager.manifest[item][0]
+        paths = [target]
+        if component["kind"] == "official":
+            executable = "hysteria" if item == "hysteria2" else component["binary"]
+            paths.extend(Path(d) / executable for d in ("/usr/bin", "/usr/local/bin"))
+        for path in dict.fromkeys(paths):
+            if not os.path.lexists(path):
+                continue
+            manager._dir(path.parent)
+            actual = manager._metadata(path)
+            if actual["sha256"] != executable_digest(component, asset) or not actual["mode"] & 0o111:
+                if path != target:
+                    print("HYTR: несовместимый внешний файл, пропускаю:", path, file=sys.stderr)
+                continue
+            if component["verification"] == "sha256+gpg":
+                sig = path.with_name(path.name + ".sig")
+                if not os.path.lexists(sig):
+                    continue
+                manager._metadata(sig)
+            local[item] = path
+            if path != target:
+                print("HYTR: локальный источник", item, component["version"], path)
+            break
+    missing = [n for n in names if n not in local]
+    if consent and missing and os.environ.get("HYTR_ACCEPT_DOWNLOADS") != "1":
+        label = ", ".join(n + " " + lock["components"][n]["version"] for n in missing)
+        tx_require(os.isatty(3), "требуется HYTR_ACCEPT_DOWNLOADS=1 для загрузки: " + label)
+        with open("/dev/tty", "w") as tty, os.fdopen(3, "r", closefd=False) as prompt:
+            print("Загрузить и установить компоненты " + label + "? [y/N] ", end="", file=tty, flush=True)
+            tx_require(prompt.readline().strip().lower() in ("y", "yes", "д", "да"),
+                       "загрузка компонентов отменена")
+    return local
+
+
+def component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=False, consent=False):
     """Authenticate all dependencies, but mutate only the explicit selection.
 
     No arbitrary installed executable is run. Unsupported legacy identities
@@ -457,9 +551,10 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
     key.parent.mkdir(parents=True)
     key.write_bytes(base64.b64decode(EMBEDDED_GPG_KEY, validate=True))
     key.chmod(0o600)
+    local = component_sources(lock, names, arch, manager, consent)
     for item in names:
         component, asset = resolve(lock, item, arch)
-        binary = prepare(lock, item, arch, work / item, native=True, root=work)
+        binary = prepare(lock, item, arch, work / item, native=True, root=work, local=local.get(item))
         expected = digest(binary)
         path = manager.manifest[item][0]
         manager._dir(path.parent)
@@ -477,7 +572,8 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
                        "missing installed component; use installation/migration: " + item)
         elif old["sha256"] != expected:
             tx_require(item in requested, "unapproved dependency; update complete compatible set: " + item)
-            authorized = ((item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]))
+            authorized = (old["sha256"] == PRIOR_ELF[platform_of(arch)].get(item)
+                          or (item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]))
                           or (item == "sing-box" and component_legacy_singbox(arch, work, old["sha256"])))
             tx_require(authorized, "unknown installed identity; authorized migration required: " + item)
         if item == "sing-box":
@@ -529,6 +625,7 @@ def component_manager(lock, role, mode, arch, *, services=None, health=None, fau
         health or (lambda: component_role_health(role, mode, services)),
         role + ":" + mode + ":" + platform_of(arch), EMBEDDED_LOCK_SHA256,
         state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
+    manager.prior_lock = PRIOR_LOCK
     if "hytr-client-unit" in files and isinstance(services, SystemdComponentServices):
         services.legacy_client = component_legacy_client(manager, arch)
     return manager
@@ -630,7 +727,7 @@ def component_version_migration(manager, replacements):
     index = manager._index()
     tx_require(index["pending"] is None, "recover pending transaction before VERSION migration")
     if index["accepted"] is not None:
-        _, record = manager._record(index["accepted"])
+        _, record = manager._record(index["accepted"], accepted=True)
         tx_require(not {key for key, *_ in plans} & {e["key"] for e in record["entries"]},
                    "unsafe VERSION conflicts with retained accepted generation")
     states = manager.services.capture(manager.units)
@@ -661,7 +758,9 @@ def component_reuse_link_bootstrap(lock, role, mode, arch, manager):
     if index["accepted"] is None:
         return False
     tx_require(index["pending"] is None, "pending component transaction")
-    _, record = manager._record(index["accepted"])
+    _, record = manager._record(index["accepted"], accepted=True)
+    if record["lock_sha256"] != EMBEDDED_LOCK_SHA256:
+        return False
     entries = {entry["key"]: entry["new"] for entry in record["entries"]}
     required = set(manager.manifest) - {"hytr-client-unit"}
     if not required <= entries.keys():
@@ -672,10 +771,10 @@ def component_reuse_link_bootstrap(lock, role, mode, arch, manager):
         actual = manager._metadata(path, missing=True)
         if not manager._matches(actual, entries[key], timestamp=False):
             return False
-    # Raw binary assets also have a directly comparable approved digest.
+    # Compare archive payloads to their pinned executable digests too.
     for name in selected_components(lock, role, mode, arch):
         component, asset = resolve(lock, name, arch)
-        if component["format"] == "binary" and entries[name]["sha256"] != asset["sha256"]:
+        if entries[name]["sha256"] != executable_digest(component, asset):
             return False
     states = manager.services.capture(manager.units)
     manager._validate_units(states)
@@ -687,13 +786,14 @@ def component_reuse_link_bootstrap(lock, role, mode, arch, manager):
 
 
 def component_update(lock, role, mode, arch, name=None, *, services=None, health=None, fault=None, migrate=False,
-                     bootstrap=False):
+                     bootstrap=False, consent=False):
     # Reject invalid explicit selection before any pending recovery or network I/O.
     selected_components(lock, role, mode, arch, name)
     tx_require(not bootstrap or name is None, "installation requires the complete compatible set")
     manager = component_manager(lock, role, mode, arch, services=services, health=health, fault=fault,
                                 bootstrap=bootstrap)
     manager.recover()
+    component_accepted(manager, lock, role, mode, arch)
     if bootstrap and component_reuse_link_bootstrap(lock, role, mode, arch, manager):
         print("HYTR: accepted Link components verified locally; no download")
         return False
@@ -714,7 +814,7 @@ def component_update(lock, role, mode, arch, name=None, *, services=None, health
                 tx_sync_dir(parent.parent)
                 manager._dir(parent)
     with component_work(manager) as work:
-        replacements = component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=bootstrap)
+        replacements = component_prepare_update(lock, role, mode, arch, name, work, manager, bootstrap=bootstrap, consent=consent)
         if migrate:
             component_version_migration(manager, replacements)
         changed = manager.execute(replacements)
@@ -724,19 +824,20 @@ def component_update(lock, role, mode, arch, name=None, *, services=None, health
 def component_explicit_rollback(lock, role, mode, arch, *, services=None, health=None):
     """Authorize previous bytes against the current immutable approved set.
 
-    Historical alternate locks/versions require separate approval and migration
-    policy (D3/E). The retained emergency snapshot alone never authorizes them.
+    Only the explicitly approved previous 0.4.6 executable set may also
+    be restored. A retained snapshot is never sufficient authorization.
     """
     manager = component_manager(lock, role, mode, arch, services=services, health=health)
     manager.recover()
     tx_require(manager._index()["accepted"] is not None, "no retained accepted generation")
     with component_work(manager) as work:
-        approved = component_prepare_update(lock, role, mode, arch, None, work, manager)
+        approved = component_prepare_update(lock, role, mode, arch, None, work, manager, consent=True)
         def authorize(record, replacements):
+            prior = PRIOR_ELF[platform_of(arch)]
             for entry in record["entries"]:
                 key, old = entry["key"], entry["old"]
                 _, mode_bits, uid, gid, _ = manager.manifest[key]
-                if (key not in approved or old["sha256"] != approved[key][1]
+                if (key not in approved or old["sha256"] not in (approved[key][1], prior.get(key))
                         or (old["mode"], old["uid"], old["gid"]) != (mode_bits, uid, gid)):
                     return False
             return True
@@ -759,6 +860,7 @@ def component_transaction_main(argv, action="update"):
             manager = component_manager(lock, args.role, args.mode, platform.machine(), bootstrap=True)
             if manager.recover():
                 print("HYTR: interrupted component transaction recovered")
+            component_accepted(manager, lock, args.role, args.mode, platform.machine())
             return 0
         if action == "pending":
             tx_require(args.name is None, "invalid pending-state request")
@@ -770,7 +872,7 @@ def component_transaction_main(argv, action="update"):
         else:
             tx_require(action in ("update", "bootstrap"), "unknown component transaction")
             changed = component_update(lock, args.role, args.mode, platform.machine(), args.name, migrate=True,
-                                       bootstrap=action == "bootstrap")
+                                       bootstrap=action == "bootstrap", consent=True)
         print("HYTR: component transaction accepted" if changed else "HYTR: approved components unchanged")
         return 0
     except ComponentTransactionError as exc:

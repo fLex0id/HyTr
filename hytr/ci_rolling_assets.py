@@ -1,0 +1,74 @@
+"""Supply immutable upstream assets, never live files, to isolated CI nodes."""
+import base64
+import hashlib
+import json
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+import component_registry as reg
+
+OLD_LOCK = "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53"
+SERVICES = {"hytr-transport": "hysteria2", "trusttunnel": "trusttunnel-server",
+            "sing-box": "sing-box", "trusttunnel-client": "hytr-client"}
+
+
+def kits(root, version):
+    result = {}
+    for label, script, pin in (("0.4.6", "baseline.sh", OLD_LOCK),
+                               (version, "candidate.sh", reg.digest(reg.ROOT / "components.lock.json"))):
+        raw = (root / script).read_text()
+        data = base64.b64decode(re.search(r"^EMBEDDED_LOCK = '([^']+)'$", raw, re.M)[1], validate=True)
+        assert hashlib.sha256(data).hexdigest() == pin
+        lock = reg.parse_lock(data.decode())
+        dst = root / label
+        dst.mkdir()
+        urls, digests = {}, {}
+        for service, name in SERVICES.items():
+            c, asset = reg.resolve(lock, name, "amd64")
+            binary = reg.prepare(lock, name, "amd64", dst / name, cache=dst / "cache", native=True)
+            source = dst / "cache" / reg.identity(lock, name, "amd64") / asset["sha256"]
+            reg.verify(source, asset["sha256"])
+            urls[asset["url"]] = str(source.relative_to(root))
+            digests[service] = reg.digest(binary)
+        (dst / "sources.json").write_text(json.dumps(urls))
+        result[label] = (pin, digests)
+    for service in SERVICES:
+        assert (result["0.4.6"][1][service] != result[version][1][service]) == (service in ("hytr-transport", "sing-box"))
+    return result
+
+
+def verify(node, n, gateway, label, kit, previous=None):
+    """Match the actual loaded ELF and durable transaction, before and after."""
+    lock, files = kit
+    base = "/var/lib/tt/component-transactions/"
+    def read(path):
+        return json.loads(node(n, "cat", base + path).stdout)
+    index = read("index.json")
+    assert index["pending"] is None and index["accepted"]
+    record = read(index["accepted"] + "/manifest.json")
+    assert record["lock_sha256"] == lock and record["generation"] == index["accepted"]
+    role = "gateway" if n == gateway else "server"
+    assert record["scope"] == role + ":reverse-hy2:linux-x86_64"
+    entries = {e["key"]: e for e in record["entries"]}
+    units = ["hytr-transport"] + (["trusttunnel-client", "sing-box"] if n == gateway else ["trusttunnel"])
+    changed = {SERVICES[u] for u in units if u in ("sing-box", "hytr-transport")}
+    if previous:
+        assert set(entries) == changed
+    for unit in units:
+        pid = int(node(n, "systemctl", "show", unit, "-p", "MainPID", "--value").stdout)
+        assert pid > 0
+        actual = node(n, "sha256sum", f"/proc/{pid}/exe").stdout.decode().split()[0]
+        assert actual == files[unit], (unit, actual, files[unit])
+        key = SERVICES[unit]
+        if not previous or key in changed:
+            assert entries[key]["new"]["sha256"] == actual
+            if previous:
+                assert entries[key]["old"]["sha256"] == previous[1][unit]
+                assert node(n, "sha256sum", base + index["accepted"] + "/old-" + key).stdout.decode().split()[0] == previous[1][unit]
+            else:
+                assert entries[key]["old"] is None
+        print("LIVE", label, role, unit, pid, actual, flush=True)
+    print("PASS journal", label, role, index["accepted"], lock, sorted(entries), flush=True)
+    return index

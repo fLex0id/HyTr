@@ -31,14 +31,14 @@ class AdapterTests(unittest.TestCase):
         entries = []
         for name in m.selected_components(self.lock, role, mode, arch):
             component, asset = m.resolve(self.lock, name, arch)
-            entries.append({"key": name, "new": {"sha256": asset["sha256"] if component["format"] == "binary" else "a"*64}})
-        manager._record.return_value = (None, {"entries": entries})
+            entries.append({"key": name, "new": {"sha256": m.executable_digest(component, asset)}})
+        manager._record.return_value = (None, {"lock_sha256": m.EMBEDDED_LOCK_SHA256, "entries": entries})
         manager._matches.return_value = True
         self.assertTrue(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
         manager._check_health.assert_called_once()
-        manager._record.return_value = (None, {"entries": entries[:-1]})
+        manager._record.return_value = (None, {"lock_sha256": m.EMBEDDED_LOCK_SHA256, "entries": entries[:-1]})
         self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
-        manager._record.return_value = (None, {"entries": entries})
+        manager._record.return_value = (None, {"lock_sha256": m.EMBEDDED_LOCK_SHA256, "entries": entries})
         manager._matches.return_value = False
         self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
         self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, "direct-tt", arch, manager))
@@ -109,6 +109,7 @@ class AdapterTests(unittest.TestCase):
             manifest, units = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", "amd64")
             manager = Mock()
             manager.journal = root / "transactions"
+            manager._index.return_value = {"accepted": None, "pending": None}
             manager.manifest = manifest
             manager.services = Mock()
             manager._metadata.return_value = {"sha256": hashlib.sha256(b"fixture-approved").hexdigest(),
@@ -482,7 +483,7 @@ class AdapterTests(unittest.TestCase):
                 self.assertTrue(m.component_legacy_singbox("amd64", root, hashlib.sha256(b"historical").hexdigest()))
                 self.assertEqual(acquire.call_args.args[1], m.LEGACY_SB_SHA["linux-x86_64"])
                 self.assertIn("/v1.14.6/", acquire.call_args.args[0])
-            self.assertEqual(self.lock["components"]["sing-box"]["version"], "1.14.8")
+            self.assertEqual(self.lock["components"]["sing-box"]["version"], "1.14.12")
 
     def test_health_rejects_clean_exit_and_transient_restart_of_active_client(self):
         m = self.m
