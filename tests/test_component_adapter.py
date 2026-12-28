@@ -46,6 +46,54 @@ class AdapterTests(unittest.TestCase):
         manager._index.return_value = {"accepted": None, "pending": None}
         self.assertFalse(m.component_reuse_link_bootstrap(self.lock, role, mode, arch, manager))
 
+    def test_prior_identity_binds_architecture_and_complete_live_set(self):
+        from unittest.mock import Mock
+        m = self.m
+        for arch in m.PLATFORMS:
+            manager = Mock()
+            manager._index.return_value = {"accepted": "g-" + "0"*32}
+            manager.manifest, _ = m.component_role_manifest(self.lock, "gateway", "reverse-hy2", arch)
+            live = {}
+            for name in m.selected_components(self.lock, "gateway", "reverse-hy2", arch):
+                sha = m.PRIOR_ELF[arch].get(name, m.executable_digest(*m.resolve(self.lock, name, arch)))
+                live[manager.manifest[name][0]] = dict(sha256=sha, mode=0o755, uid=0, gid=0)
+            manager._metadata.side_effect = lambda path: live[path]
+            manager._matches.side_effect = m.DurableComponentTransaction._matches
+            new = dict(live[manager.manifest["hysteria2"][0]], size=1, xattrs=None)
+            live[manager.manifest["hysteria2"][0]] = new.copy()
+            record = {"lock_sha256": m.PRIOR_LOCK, "entries": [{"key":"hysteria2", "new":new}]}
+            manager._record.return_value = (None, record)
+            args = manager, self.lock, "gateway", "reverse-hy2", arch
+            self.assertEqual(m.component_accepted(*args), record)
+            live[manager.manifest["sing-box"][0]]["sha256"] = "0"*64
+            with self.assertRaisesRegex(m.ComponentTransactionError, "dependency"):
+                m.component_accepted(*args)
+            new["sha256"] = "0"*64
+            with self.assertRaisesRegex(m.ComponentTransactionError, "prior component"):
+                m.component_accepted(*args)
+
+    def test_local_import_is_pinned_before_execution_and_leaves_source_alone(self):
+        m = self.m
+        import copy
+        lock = copy.deepcopy(self.lock)
+        asset = m.resolve(lock, "sing-box", "amd64")[1]
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            local = root / "external"
+            local.write_bytes(b"fixture")
+            local.chmod(0o755)
+            with patch.object(m, "smoke") as smoke:
+                with self.assertRaisesRegex(m.RegistryError, "SHA256 mismatch"):
+                    m.prepare(lock, "sing-box", "amd64", root / "unapproved", local=local, native=True)
+                smoke.assert_not_called()
+                asset["executable_sha256"] = m.digest(local)
+                imported = m.prepare(lock, "sing-box", "amd64", root / "approved", local=local, native=True,
+                                     downloader=lambda *a: self.fail("unexpected download"))
+                self.assertEqual(m.digest(local), m.digest(imported))
+                self.assertNotEqual(local.stat().st_ino, imported.stat().st_ino)
+                self.assertEqual(smoke.call_count, 1)
+                self.assertNotEqual(smoke.call_args.args[0], local)
+
     def test_fixed_role_manifests(self):
         m = self.m
         for arch in ("amd64", "arm64"):

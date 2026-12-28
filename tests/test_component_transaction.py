@@ -67,6 +67,46 @@ class DurableTests(unittest.TestCase):
             self.journal, self.manifest, ("a.service", "b.service"), self.service,
             self.health, "fixture", "a" * 64, root=self.root, owner=os.geteuid(), fault=fault)
 
+    def test_only_prior_accepted_lock_can_cross_the_boundary(self):
+        manager = self.transaction()
+        manager.lock_sha = self.m.PRIOR_LOCK
+        manager.execute(self.replacements())
+        generation = self.index()["accepted"]
+        current = self.transaction()
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "incompatible"):
+            current._record(generation, accepted=True)
+        current.prior_lock = self.m.PRIOR_LOCK
+        self.assertEqual(current._record(generation, accepted=True)[1]["lock_sha256"], self.m.PRIOR_LOCK)
+        # A previous pending journal must be recovered by its original manager.
+        current._write_json(self.journal / "index.json",
+                            {"schema": 1, "pending": generation, "accepted": None})
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "incompatible"):
+            current.recover()
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        self.assertFalse(self.service.restorations)
+
+    def test_cross_lock_activation_failure_restores_prior_evidence(self):
+        old = self.transaction()
+        old.lock_sha = self.m.PRIOR_LOCK
+        old.execute(self.replacements())
+        index = self.index()
+        def fail(phase, key=None):
+            if phase == "after-replace":
+                raise RuntimeError("interruption")
+        current = self.transaction(fail)
+        current.prior_lock = self.m.PRIOR_LOCK
+        replacements = {"a": self.prepared("candidate", b"v047")}
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "previous state restored"):
+            current.execute(replacements)
+        self.assertEqual(index, self.index())
+        old._record(index["accepted"])
+        self.assertEqual(self.a.read_bytes(), b"new-a")
+        current.fault = lambda *a: None
+        self.assertTrue(current.execute(replacements))
+        accepted = current._record(self.index()["accepted"])[1]
+        self.assertEqual(accepted["lock_sha256"], current.lock_sha)
+        self.assertEqual(accepted["entries"][0]["old"]["sha256"], hashlib.sha256(b"new-a").hexdigest())
+
     def prepared(self, name, data):
         path = self.stage / name
         path.write_bytes(data)
