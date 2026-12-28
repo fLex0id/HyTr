@@ -192,7 +192,9 @@ def main(experiment=None):
         d = Path(tmp); d.chmod(0o755)
         shutil.copy2(baseline,d/'baseline.sh')
         shutil.copy2(ROOT/'dist/hytr.sh',d/'candidate.sh')
-        print('Pinned baseline SHA256',BASE_HASH,'candidate SHA256',hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
+        print('Pinned baseline SHA256', hashlib.sha256(baseline.read_bytes()).hexdigest(),
+              'fixture SHA256' if experiment else 'candidate SHA256',
+              hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
         shutil.copy2(bins.parent/('tt-server' if experiment is None else 'inputs/trusttunnel-server')/'trusttunnel_endpoint.sig', d/'endpoint.sig')
         (d/'bins').mkdir()
