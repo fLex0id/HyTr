@@ -82,8 +82,8 @@ def sample(paths):
     return data
 
 
-def stream(rate, proto):
-    args = ["iperf3","-c","127.0.0.1","-p",str(PORT),"-R","-t","15","-O","2","-b",f"{rate}M","-J"]
+def stream(rate, proto, seconds=15, during=None):
+    args = ["iperf3","-c","127.0.0.1","-p",str(PORT),"-R","-t",str(seconds),"-O","2","-b",f"{rate}M","-J"]
     if proto == "udp":
         args += ["-u","-l","1060"]
     paths = processes()
@@ -92,7 +92,10 @@ def stream(rate, proto):
     peak = 0
     with tempfile.TemporaryFile() as output, sp.Popen(["docker","exec",G,*args],stdout=output,stderr=sp.STDOUT) as proc:
         while proc.poll() is None:
-            if time.monotonic()-t > 60:
+            if during and time.monotonic()-t >= seconds/2:
+                during()
+                during = None
+            if time.monotonic()-t > seconds+45:
                 proc.kill()
                 raise RuntimeError("iperf timeout")
             peak = max(peak,sum(v[1] for v in sample(paths).values()))
@@ -108,7 +111,7 @@ def stream(rate, proto):
     recv = end["sum_received"]
     row = dict(rx_mbps=recv["bits_per_second"]/1e6, tx_mbps=end["sum_sent"]["bits_per_second"]/1e6,
                cpu=cpu, cpu_pct=sum(cpu.values()), rss_mib=round(peak,3), seconds=recv["seconds"])
-    assert recv["bytes"] > 0 and recv["seconds"] >= 14
+    assert recv["bytes"] > 0 and recv["seconds"] >= seconds-1 and during is None
     if proto == "udp":
         row.update(loss_pct=recv["lost_percent"], packets=recv["packets"], lost=recv["lost_packets"])
     print(proto, row, flush=True)

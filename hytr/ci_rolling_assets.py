@@ -3,6 +3,7 @@ import base64
 import hashlib
 import json
 from pathlib import Path
+import platform
 import re
 import sys
 
@@ -15,6 +16,7 @@ SERVICES = {"hytr-transport": "hysteria2", "trusttunnel": "trusttunnel-server",
 
 
 def kits(root, version):
+    arch = platform.machine()
     result = {}
     for label, script, pin in (("0.4.6", "baseline.sh", OLD_LOCK),
                                (version, "candidate.sh", reg.digest(reg.ROOT / "components.lock.json"))):
@@ -26,9 +28,9 @@ def kits(root, version):
         dst.mkdir()
         urls, digests = {}, {}
         for service, name in SERVICES.items():
-            c, asset = reg.resolve(lock, name, "amd64")
-            binary = reg.prepare(lock, name, "amd64", dst / name, cache=dst / "cache", native=True)
-            source = dst / "cache" / reg.identity(lock, name, "amd64") / asset["sha256"]
+            c, asset = reg.resolve(lock, name, arch)
+            binary = reg.prepare(lock, name, arch, dst / name, cache=dst / "cache", native=True)
+            source = dst / "cache" / reg.identity(lock, name, arch) / asset["sha256"]
             reg.verify(source, asset["sha256"])
             urls[asset["url"]] = str(source.relative_to(root))
             digests[service] = reg.digest(binary)
@@ -50,7 +52,7 @@ def verify(node, n, gateway, label, kit, previous=None):
     record = read(index["accepted"] + "/manifest.json")
     assert record["lock_sha256"] == lock and record["generation"] == index["accepted"]
     role = "gateway" if n == gateway else "server"
-    assert record["scope"] == role + ":reverse-hy2:linux-x86_64"
+    assert record["scope"] == role + ":reverse-hy2:" + reg.platform_of(platform.machine())
     entries = {e["key"]: e for e in record["entries"]}
     units = ["hytr-transport"] + (["trusttunnel-client", "sing-box"] if n == gateway else ["trusttunnel"])
     changed = {SERVICES[u] for u in units if u in ("sing-box", "hytr-transport")}

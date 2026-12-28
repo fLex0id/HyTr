@@ -29,7 +29,10 @@ if [[ $mode == initialize ]]; then
     test ! -e /etc/tt
     install -d -m 700 /etc/tt
     install -d -m 755 /var/lib/tt /usr/local/lib/tt
-    install -m 755 /ci/baseline.sh /usr/local/sbin/hytr
+    case ${3:-baseline} in
+        baseline|candidate) install -m 755 "/ci/${3:-baseline}.sh" /usr/local/sbin/hytr ;;
+        *) exit 2 ;;
+    esac
     touch /var/log/tt.log
     source <(sed '$d' /usr/local/sbin/hytr)
     os_detect
@@ -79,6 +82,8 @@ case "$mode" in
         update-ca-certificates >/dev/null
         conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
         py hy init ci
+        printf '# retained direct\nlocal-only.example\n' >/etc/tt/ru-direct.list
+        printf '// retained tunnel\nremote-only.example\n' >/etc/tt/ru-proxy.list
         # Setup only: isolated lab has no public api.ipify.org. Independent
         # authenticated TCP+UDP probes enforce end-to-end availability below.
         gw_exit_ip() { echo 93.184.216.34; }

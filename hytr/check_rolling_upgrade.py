@@ -180,7 +180,7 @@ def protect(n, extra):
     return node(n, 'sha256sum', *paths).stdout
 
 
-def main():
+def main(benchmark=None):
     assert os.geteuid() == 0 and os.environ.get('GITHUB_ACTIONS') == 'true'
     baseline = Path(sys.argv[1]).resolve()
     assert sys.argv[2:] in ([], ["--rollback"])
@@ -198,7 +198,9 @@ def main():
               'candidate SHA256',
               hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
-        kits = assets.kits(d, candidate)
+        selected = 'candidate' if benchmark and benchmark.label == 'B' else 'baseline'
+        initial = candidate if selected == 'candidate' else '0.4.6'
+        kits = benchmark.kits(d, candidate) if benchmark else assets.kits(d, candidate)
         shutil.copy2(ROOT/'hytr/ci_rolling_curl.py', d/'curl.py')
         # Do not place artifacts or credentials in the Docker build context.
         ctx = d/'image'; ctx.mkdir()
@@ -208,6 +210,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 ''')
+        if benchmark:
+            imagefile = ctx/'Dockerfile'
+            imagefile.write_text(imagefile.read_text().replace('iputils-ping &&', 'iputils-ping iperf3 &&'))
         print('Building disposable systemd image',flush=True)
         sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
         nodes=[]
@@ -259,17 +264,17 @@ CMD ["/sbin/init"]
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
-            script(G,'initialize','gateway')
+            script(G,'initialize','gateway',selected)
             token=node(G,'cat','/etc/hytr-link/code').stdout
-            script(E,'initialize','server',data=token)
+            script(E,'initialize','server',selected,data=token)
             script(E,'server')
             key=node(E,'hytr','key','ci').stdout
             assert key.startswith(b'ttgw:')
             script(G,'gateway',data=key,timeout=180)
             for n in (G,E):
                 script(n,'monitor')
-                assert version(n)=='hytr 0.4.6'
-                assets.verify(node, n, G, '0.4.6', kits['0.4.6'])
+                assert version(n)=='hytr ' + initial
+                assets.verify(node, n, G, initial, kits[initial])
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             echo=f'''import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('{ORIGIN}',18083))
@@ -280,11 +285,16 @@ while True:
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
             cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'127.0.0.1','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
+            if benchmark:
+                benchmark.client(cfg)
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
-            run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
+            generator = '/ci/0.4.6/sing-box/sing-box' if benchmark else '/usr/local/bin/sing-box'
+            run('docker','exec','-d',G,generator,'run','-c','/tmp/rolling-client.json')
+            if benchmark:
+                return benchmark.exercise(origin)
             traffic('0.4.6 / 0.4.6',origin)
             baseline_recovery = fault_recovery('0.4.6 / 0.4.6', origin)
-            gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
+            gp=['/etc/tt/ru-direct.list','/etc/tt/ru-proxy.list','/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
             ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
             before={G:protect(G,gp),E:protect(E,ep)}
             accepted = {}
@@ -376,7 +386,8 @@ while True:
             for n in reversed(nodes): run('docker','rm','-f',n,check=False)
             if origin_created: run('ip','netns','del',O,check=False)
             for iface in ('hyrwg0','hyrwe0','hyrwo0','hyrwo1'): run('ip','link','del',iface,check=False)
-            run('docker','image','rm',image,check=False)
+            if not benchmark:
+                run('docker','image','rm',image,check=False)
 
 
 if __name__=='__main__':

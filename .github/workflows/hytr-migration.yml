@@ -1,8 +1,6 @@
 name: HYTR 0.4.7 targeted migration
 on:
-  push:
-    branches: [feature/hytr-0.4.7]
-    paths: ['.github/workflows/hytr-migration.yml', 'hytr/check_rolling_upgrade*', 'hytr/ci_rolling*']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
