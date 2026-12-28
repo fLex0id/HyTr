@@ -31,7 +31,9 @@ jobs:
           # No consent or role writes on an unprepared system.
           if sudo env ASSUME_YES=1 bash dist/hytr.sh install server </dev/null >"$RUNNER_TEMP/refusal" 2>&1; then exit 1; fi
           grep -F 'HYTR_ACCEPT_DOWNLOADS=1' "$RUNNER_TEMP/refusal"
-          test ! -e /etc/tt/tt.conf
+          sudo test ! -e /etc/tt
+          sudo test ! -e /var/lib/tt
+          sudo test ! -e /usr/local/sbin/hytr
           # Install only missing packages with source lists restricted to Ubuntu.
           sudo bash -euc '
             source <(sed "\$d" dist/hytr.sh)
@@ -47,6 +49,7 @@ jobs:
             test ! -s /tmp/r16-calls
           '
           echo 'PASS R16 package refusal, installation, prepared no-op'
+          sed -i 's|tail -n 40 /var/log/tt.log|tail -n 40 "$d/install.log"|' tests/check_hytr_server.sh
           cat >> tests/check_hytr_server.sh <<'TEST'
           cmp /usr/local/bin/trusttunnel_endpoint /opt/trusttunnel/trusttunnel_endpoint
           hytr components update

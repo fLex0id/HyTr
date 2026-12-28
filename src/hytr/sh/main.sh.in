@@ -655,7 +655,6 @@ hytr_manage() {
     esac
   fi
   os_detect
-  install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Не удалось подготовить каталоги"
   if [[ $cmd == install ]]; then
     case $(role) in ""|server|gateway) ;; *) die "Некорректная сохранённая роль; установка не выполняется" ;; esac
     [[ -d /run/systemd/system ]] || die "Требуется systemd"
@@ -672,6 +671,7 @@ hytr_manage() {
     if [[ -z $(role) ]]; then conf_set EDITION hytr ROLE "$r" || die "Не удалось сохранить роль"; fi
     if [[ ! ${BASH_SOURCE[0]} -ef $BIN ]]; then install -m 755 "${BASH_SOURCE[0]}" "$BIN.new" && mv -f "$BIN.new" "$BIN" || die "Не удалось установить hytr"; fi
   fi
+  install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Не удалось подготовить каталоги"
   py_install || die "Не удалось установить Python-модуль"
   conf_load
   if hytr_is_link && [[ $cmd == install ]]; then
