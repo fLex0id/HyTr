@@ -213,8 +213,11 @@ CMD ["/sbin/init"]
         if benchmark:
             imagefile = ctx/'Dockerfile'
             imagefile.write_text(imagefile.read_text().replace('iputils-ping &&', 'iputils-ping iperf3 &&'))
-        print('Building disposable systemd image',flush=True)
-        sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
+        if os.environ.get('HYTR_CI_ROCKY') == '10':
+            image = 'hytr-rocky10-ci:local'
+        else:
+            print('Building disposable systemd image',flush=True)
+            sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
         nodes=[]
         origin_created=False
         origins=[]
@@ -263,7 +266,10 @@ CMD ["/sbin/init"]
             private=d/'doh-private';private.mkdir(mode=0o700)
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            h2 = os.environ.get('HYTR_H2_ORIGIN')
+            resolver = [h2] if h2 else [sys.executable, str(ROOT/'hytr/check_rolling_doh.py')]
+            with (d/'protocol.log').open('wb') as trace:
+                origins.append(sp.Popen(['ip','netns','exec',O,*resolver,str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=trace,stderr=trace))
             script(G,'initialize','gateway',selected)
             token=node(G,'cat','/etc/hytr-link/code').stdout
             script(E,'initialize','server',selected,data=token)
@@ -354,6 +360,19 @@ while True:
             assert b'status: NXDOMAIN' in p.stdout, p.stdout
             assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.35 {neg} A']
             print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
+            cached = f'cache-{time.monotonic_ns()}.rolling-ci.test'
+            for _ in range(2):
+                reply = node(G,'dig','@127.0.0.1','-p','1054',cached,'A','+short','+noedns','+tries=1','+time=8',timeout=12)
+                assert reply.stdout.strip() == b'203.0.113.42'
+            assert [x for x in (origin/'doh.log').read_text().splitlines() if cached in x.split()] == [f'93.184.216.35 {cached} A']
+            if h2:
+                trace = [s for s in (d/'protocol.log').read_text().splitlines() if s.startswith('H2QUERY ')]
+                peers = [s.split()[1] for s in trace]
+                assert len(trace) == len((origin/'doh.log').read_text().splitlines()) >= 7
+                assert len(set(peers)) == len(peers) and all(' HTTP/2.0 ' in s for s in trace)
+                print('PASS HTTP/2 single-use connections', len(peers), flush=True)
+            print('PASS cache: two replies, one origin request. User lists retained. Protocol',
+                  'HTTP/2' if h2 else 'HTTP/1.1', flush=True)
             print('PASS original recovery criteria and isolated baseline comparison', flush=True)
             if '--rollback' in sys.argv:
                 # The candidate manager stays installed. Restore only the

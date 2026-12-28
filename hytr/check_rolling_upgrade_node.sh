@@ -77,9 +77,16 @@ case "$mode" in
         py ep pin
         mkdir -p /etc/tt/fixture
         openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=gw-ci.test -addext subjectAltName=DNS:gw-ci.test -keyout /etc/tt/fixture/key.pem -out /etc/tt/fixture/cert.pem >/dev/null 2>&1
-        install -m 644 /etc/tt/fixture/cert.pem /usr/local/share/ca-certificates/hytr-ci.crt
-        install -m 644 /ci/doh-ca.crt /usr/local/share/ca-certificates/hytr-ci-doh.crt
-        update-ca-certificates >/dev/null
+        if [[ -f /etc/rocky-release ]]; then
+            anchors=/etc/pki/ca-trust/source/anchors
+            trust=(update-ca-trust extract)
+        else
+            anchors=/usr/local/share/ca-certificates
+            trust=(update-ca-certificates)
+        fi
+        install -m 644 /etc/tt/fixture/cert.pem "$anchors/hytr-ci.crt"
+        install -m 644 /ci/doh-ca.crt "$anchors/hytr-ci-doh.crt"
+        "${trust[@]}" >/dev/null
         conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
         py hy init ci
         printf '# retained direct\nlocal-only.example\n' >/etc/tt/ru-direct.list

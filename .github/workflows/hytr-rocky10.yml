@@ -1,0 +1,48 @@
+name: HYTR 0.4.7 Rocky 10 native acceptance
+on:
+  push:
+    branches: [feature/hytr-0.4.7]
+    paths: ['.github/workflows/hytr-rocky10.yml', 'experiments/rocky10*']
+permissions:
+  contents: read
+jobs:
+  rocky:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Native Rocky Linux 10 userspace and actual R16 dependency installation
+        id: image
+        run: |
+          set -euo pipefail
+          python3 build/component_registry.py check
+          python3 hytr/build.py
+          sha256sum dist/hytr.sh components.lock.json tools/hytr-uninstall.sh
+          uname -rm
+          docker build --progress=plain -t hytr-rocky10-ci:local -f experiments/rocky10.Dockerfile dist
+      - name: Clean install with no repository route, unmodified signed server, then remove
+        run: |
+          set -euo pipefail
+          python3 build/component_registry.py prepare trusttunnel-server "$(uname -m)" dist/official --native
+          python3 build/component_registry.py prepare trusttunnel-client "$(uname -m)" dist/client --native
+          cp experiments/rocky10_install.sh dist/
+          docker run -d --privileged --network=none --cgroupns=private --tmpfs /run --tmpfs /run/lock \
+              --name hytr-clean -v "$PWD/dist:/ci:ro" hytr-rocky10-ci:local
+          trap 'docker rm -f hytr-clean' EXIT
+          timeout 90 docker exec hytr-clean systemctl is-system-running --wait || docker exec hytr-clean systemctl is-active multi-user.target
+          docker exec hytr-clean bash /ci/rocky10_install.sh
+      - name: Native rolling migration, HTTP/2 recovery, rollback and reapply
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          baseline="$RUNNER_TEMP/0.4.6.sh"
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
+          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
+          go build -o "$RUNNER_TEMP/h2-origin" experiments/rolling_h2.go
+          sudo env GITHUB_ACTIONS=true HYTR_CI_ROCKY=10 HYTR_H2_ORIGIN="$RUNNER_TEMP/h2-origin" python3 -u hytr/check_rolling_upgrade.py "$baseline" --rollback
