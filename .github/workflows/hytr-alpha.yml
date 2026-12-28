@@ -39,6 +39,7 @@ jobs:
           bash hytr/check_regressions.sh
           bash hytr/check_lists.sh
           bash hytr/check_install_ui.sh
+          bash hytr/check_dependencies.sh
           python3 hytr/check_masked.py
           bash hytr/check_performance.sh
       - name: D1 native approved-component inspection (read-only)
@@ -313,7 +314,7 @@ jobs:
           baseline="$RUNNER_TEMP/hytr-rolling-046.sh"
           curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
           echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
-          sudo env GITHUB_ACTIONS=true python3 hytr/check_rolling_upgrade.py "$RUNNER_TEMP/tt-bins" "$baseline"
+          sudo env GITHUB_ACTIONS=true python3 hytr/check_rolling_upgrade.py "$baseline"
       - name: D2b real systemd transaction with paired network and both update sides
         if: matrix.mode == 'link'
         run: |

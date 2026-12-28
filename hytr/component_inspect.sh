@@ -41,7 +41,7 @@ hytr_components_pending() {
 # read-only commands and service guards must not acquire/recover recursively.
 hytr_components_recover() {
   [[ -e $STATE/component-transactions || -L $STATE/component-transactions ]] || return 0
-  python3 -I - _transaction-recover "$(role)" "$(cf LINK_MODE direct-tt)" 3<&0 <<<"$(hytr_component_python)"
+  python3 -I - _transaction-recover "$(role)" "$(cf LINK_MODE direct-tt)" "$@" 3<&0 <<<"$(hytr_component_python)"
 }
 
 # Only clean installs enter here. Do not claim a packaged/foreign unit or

@@ -37,15 +37,11 @@ if [[ $mode == initialize ]]; then
     py_install
     getent group hytr-link >/dev/null || groupadd -r hytr-link
     id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /usr/sbin/nologin hytr-link
-    if [[ -d /ci/0.4.6 ]]; then
-        install -m 755 /ci/curl.py /usr/local/bin/curl
-        exec 9>/run/hytr.lock
-        flock -n 9
-        hytr_components_bootstrap
-    else
-        # The isolated stage 1 experiments deliberately use a fixed kit.
-        install -m 755 /ci/bins/hysteria /usr/local/bin/hytr-hysteria
-    fi
+    test -d /ci/0.4.6
+    install -m 755 /ci/curl.py /usr/local/bin/curl
+    exec 9>/run/hytr.lock
+    flock -n 9
+    hytr_components_bootstrap
     if [[ $role_name == gateway ]]; then
         for user in ttclient sing-box; do
             getent group "$user" >/dev/null || groupadd -r "$user"
@@ -53,18 +49,9 @@ if [[ $mode == initialize ]]; then
         done
         install -d -m 755 /opt/trusttunnel_client /etc/sing-box /var/lib/sing-box
         chown sing-box:sing-box /var/lib/sing-box
-        if [[ ! -d /ci/0.4.6 ]]; then
-            install -m 755 /ci/bins/sing-box /usr/local/bin/sing-box
-            install -m 755 /ci/bins/trusttunnel_client-hytr "$(hytr_client_path)"
-        fi
         python3 -c "$(hytr_link_python)" listen reverse-hy2 gecko 2606:4700:abcd::1 443 18443
     else
         install -d -m 755 /opt/trusttunnel
-        if [[ ! -d /ci/0.4.6 ]]; then
-            install -m 755 /ci/bins/trusttunnel_endpoint /opt/trusttunnel/trusttunnel_endpoint
-            install -m 644 /ci/endpoint.sig /opt/trusttunnel/trusttunnel_endpoint.sig
-            printf '%s\n' "$TT_PINNED" >/opt/trusttunnel/VERSION
-        fi
         python3 -c "$(hytr_link_python)" join
     fi
     hytr_link_apply

@@ -19,6 +19,10 @@ jobs:
           python3 build/component_registry.py check
           python3 hytr/build.py
           bash -n dist/hytr.sh
+          bash -n hytr/check_rolling_upgrade_node.sh
+          bash hytr/check_dependencies.sh
+          bash hytr/check_install_ui.sh
+          python3 -m unittest discover -s hytr -p test_link.py
           bash -n tools/hytr-uninstall.sh
           sha256sum dist/hytr.sh components.lock.json tools/hytr-uninstall.sh
           sudo python3 -m unittest discover -s tests -p 'test_component*.py' -v
@@ -28,4 +32,4 @@ jobs:
           baseline="$RUNNER_TEMP/0.4.6.sh"
           curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
           echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
-          sudo env GITHUB_ACTIONS=true python3 -u hytr/check_rolling_upgrade.py "$RUNNER_TEMP" "$baseline"
+          sudo env GITHUB_ACTIONS=true python3 -u hytr/check_rolling_upgrade.py "$baseline" --rollback

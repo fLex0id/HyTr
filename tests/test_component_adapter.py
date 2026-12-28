@@ -71,6 +71,9 @@ class AdapterTests(unittest.TestCase):
             new["sha256"] = "0"*64
             with self.assertRaisesRegex(m.ComponentTransactionError, "prior component"):
                 m.component_accepted(*args)
+            record["lock_sha256"] = m.EMBEDDED_LOCK_SHA256
+            with self.assertRaisesRegex(m.ComponentTransactionError, "generation drift"):
+                m.component_accepted(*args, preapply=True)
 
     def test_local_import_is_pinned_before_execution_and_leaves_source_alone(self):
         m = self.m

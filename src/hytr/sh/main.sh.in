@@ -639,7 +639,8 @@ hytr_manage() {
   fi
   if [[ $(cf EDITION) == hytr ]]; then
     case $cmd in
-      install|apply|update|enable|disable|add|del|remove|revoke|passwd|dns|settings|egress|obfs|hop|endpoint|repin|udp|renew)
+      apply) hytr_components_recover apply || return 1 ;;
+      install|update|enable|disable|add|del|remove|revoke|passwd|dns|settings|egress|obfs|hop|endpoint|repin|udp|renew)
         hytr_components_recover || return 1 ;;
       transport)
         case $r in repair|restart|stop|enable|disable|configure|apply|install|public) hytr_components_recover || return 1 ;; esac ;;

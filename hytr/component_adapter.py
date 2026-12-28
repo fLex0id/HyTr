@@ -53,7 +53,7 @@ PRIOR_ELF = {
 }
 
 
-def component_accepted(manager, lock, role, mode, arch):
+def component_accepted(manager, lock, role, mode, arch, *, preapply=False):
     """Only accepted v0.4.6 evidence may cross the lock boundary.
     Pending records, recovery, new writes and rollback reads stay current-only.
     """
@@ -61,28 +61,37 @@ def component_accepted(manager, lock, role, mode, arch):
     if generation is None:
         return None
     _, record = manager._record(generation, accepted=True)
-    if record["lock_sha256"] == PRIOR_LOCK:
+    historical = record["lock_sha256"] == PRIOR_LOCK
+    if historical or preapply:
         expected = {n: executable_digest(*resolve(lock, n, arch))
                     for n in selected_components(lock, role, mode, arch)}
         prior = PRIOR_ELF[platform_of(arch)]
+        # A transaction may describe only a delta. Authenticate the other
+        # executable dependencies too, before role_apply can execute them.
+        live = {}
         for entry in record["entries"]:
             key = entry["key"]
-            if key in expected:
+            if historical and key in expected:
                 tx_require(entry["new"]["sha256"] == prior.get(key, expected[key]),
                            "unapproved prior component: " + key)
-            path = manager.manifest[key][0]
-            manager._dir(path.parent)
-            tx_require(manager._matches(manager._metadata(path), entry["new"], timestamp=False),
-                       "prior generation drift: " + key)
-        # Transactions contain deltas. Check every executable, including
-        # dependencies absent from a partial transaction, against this role.
+            if historical or key in expected:
+                path = manager.manifest[key][0]
+                manager._dir(path.parent)
+                live[key] = manager._metadata(path)
+                tx_require(manager._matches(live[key], entry["new"], timestamp=False),
+                           "accepted generation drift: " + key)
         for key in expected:
-            path = manager.manifest[key][0]
-            manager._dir(path.parent)
-            meta = manager._metadata(path)
-            tx_require(meta["sha256"] == prior.get(key, expected[key])
+            if key not in live:
+                path = manager.manifest[key][0]
+                manager._dir(path.parent)
+                live[key] = manager._metadata(path)
+            meta = live[key]
+            allowed = {prior.get(key, expected[key])}
+            if not historical:  # current lock can also hold an explicit rollback
+                allowed.add(expected[key])
+            tx_require(meta["sha256"] in allowed
                        and (meta["uid"], meta["gid"], meta["mode"]) == (0, 0, 0o755),
-                       "unapproved 0.4.6 dependency: " + key)
+                       "unapproved component dependency: " + key)
     return record
 
 
@@ -380,8 +389,9 @@ def component_installed_scope(role, mode):
         c, asset = resolve(lock, "sing-box", platform.machine())
         path = component_path("sing-box", c)
         st = path.lstat()
-        tx_require(digest(path) == executable_digest(c, asset)
-                   and (st.st_uid, st.st_gid, st.st_nlink, stat.S_IMODE(st.st_mode)) == (0, 0, 1, 0o755),
+        tx_require(stat.S_ISREG(st.st_mode)
+                   and (st.st_uid, st.st_gid, st.st_nlink, stat.S_IMODE(st.st_mode)) == (0, 0, 1, 0o755)
+                   and digest(path) == executable_digest(c, asset),
                    "external sing-box requires administrator update")
 
 
@@ -856,11 +866,11 @@ def component_transaction_main(argv, action="update"):
         component_installed_scope(args.role, args.mode)
         lock = approved_lock(base64.b64decode(EMBEDDED_LOCK, validate=True), EMBEDDED_LOCK_SHA256)
         if action == "recover":
-            tx_require(args.name is None, "invalid recovery request")
+            tx_require(args.name in (None, "apply"), "invalid recovery request")
             manager = component_manager(lock, args.role, args.mode, platform.machine(), bootstrap=True)
             if manager.recover():
                 print("HYTR: interrupted component transaction recovered")
-            component_accepted(manager, lock, args.role, args.mode, platform.machine())
+            component_accepted(manager, lock, args.role, args.mode, platform.machine(), preapply=args.name == "apply")
             return 0
         if action == "pending":
             tx_require(args.name is None, "invalid pending-state request")

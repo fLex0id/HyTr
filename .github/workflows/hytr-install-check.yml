@@ -28,6 +28,15 @@ jobs:
             sudo install -m 755 "$RUNNER_TEMP/official/$leaf" "/usr/local/bin/$leaf"
           done
           sha256sum /usr/local/bin/trusttunnel_endpoint{,.sig} > "$RUNNER_TEMP/source.sha256"
+          # A transient unrelated unit must never be replaced or stopped.
+          sudo systemd-run --unit=trusttunnel /usr/bin/sleep 120
+          foreign=$(systemctl show trusttunnel.service -p MainPID --value)
+          test "$foreign" -gt 0
+          if sudo env ASSUME_YES=1 bash dist/hytr.sh install server </dev/null >"$RUNNER_TEMP/conflict" 2>&1; then exit 1; fi
+          grep -F 'независимая служба trusttunnel.service' "$RUNNER_TEMP/conflict"
+          test "$(systemctl show trusttunnel.service -p MainPID --value)" = "$foreign"
+          sudo systemctl stop trusttunnel.service
+          echo 'PASS R17 foreign service refused, PID unchanged'
           # No consent or role writes on an unprepared system.
           if sudo env ASSUME_YES=1 bash dist/hytr.sh install server </dev/null >"$RUNNER_TEMP/refusal" 2>&1; then exit 1; fi
           grep -F 'HYTR_ACCEPT_DOWNLOADS=1' "$RUNNER_TEMP/refusal"
@@ -47,6 +56,12 @@ jobs:
             : > /tmp/r16-calls
             hytr_dependencies server direct-tt
             test ! -s /tmp/r16-calls
+            # This runner has just installed qrencode. Exercise package repair.
+            mv /usr/bin/qrencode "/tmp/r16-qrencode"
+            hash -r
+            HYTR_ACCEPT_DOWNLOADS=1 hytr_dependencies server direct-tt
+            grep -F -- "--reinstall qrencode" /tmp/r16-calls
+            cmp /usr/bin/qrencode "/tmp/r16-qrencode"
           '
           echo 'PASS R16 package refusal, installation, prepared no-op'
           sed -i 's|tail -n 40 /var/log/tt.log|tail -n 40 "$d/install.log"|' tests/check_hytr_server.sh

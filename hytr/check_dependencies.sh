@@ -29,6 +29,28 @@ apply_pkg() {
 apt-get(){ apply_pkg "$@"; }
 dnf(){ apply_pkg "$@"; }
 PATH=$tmp:$PATH
+if [[ ${1:-} == --tty ]]; then
+  PM=apt
+  HYTR_OPTIONAL_PACKAGES='fixtureoptional (VPS-2)'
+  if [[ $2 == n ]]; then
+    if pkg_install fixtureone fixturetwo; then exit 1; fi
+    [[ ! -s $tmp/calls ]]
+  else
+    pkg_install fixtureone fixturetwo
+    pkg_install fixtureoptional
+    grep -q 'fixtureone fixturetwo' "$tmp/calls"
+    grep -q 'fixtureoptional' "$tmp/calls"
+    [[ $(grep -c '^update ' "$tmp/calls") == 1 ]]
+  fi
+  exit
+fi
+for answer in n y; do
+  printf '%s\n' "$answer" | script -qec "bash hytr/check_dependencies.sh --tty $answer" /dev/null >"$tmp/session"
+  [[ $(grep -oc 'Разрешить загрузку' "$tmp/session") == 1 ]]
+  grep -q 'fixtureone fixturetwo' "$tmp/session"
+  grep -q 'fixtureoptional' "$tmp/session"
+done
+echo 'PASS R16 TTY single consent and refusal'
 for PM in apt dnf; do
   installed=([tar]='install ok installed' [coreutils]='install ok installed' [bash]='hold ok installed')
   if [[ $PM == dnf ]]; then installed[bash]='install ok installed'; fi

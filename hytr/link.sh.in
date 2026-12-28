@@ -184,6 +184,11 @@ hytr_link_upgrade_apply() {
   if [[ $(role) == gateway ]] && ! hytr_singbox_matches; then update=1; fi
   if (( ! update )); then role_apply; return; fi
   if hytr_is_link; then hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }; fi
+  # Pre-journal installations must authenticate legacy files before use.
+  if [[ ! -e $STATE/component-transactions/index.json ]]; then
+    hytr_components_update && role_apply
+    return
+  fi
   # Apply the compatible configuration first. Component commit is the last
   # fallible step, so failed activation restores the prior journal and bytes.
   role_apply && hytr_components_update
