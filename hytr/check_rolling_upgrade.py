@@ -179,10 +179,10 @@ def protect(n, extra):
     return node(n, 'sha256sum', *paths).stdout
 
 
-def main():
+def main(experiment=None):
     assert os.geteuid() == 0 and os.environ.get('GITHUB_ACTIONS') == 'true'
     bins, baseline = map(lambda x: Path(x).resolve(), sys.argv[1:3])
-    assert hashlib.sha256(baseline.read_bytes()).hexdigest() == BASE_HASH
+    assert hashlib.sha256(baseline.read_bytes()).hexdigest() == (BASE_HASH if experiment is None else experiment.baseline_sha)
     candidate = (ROOT / 'hytr/VERSION').read_text().strip()
     assert tuple(map(int, candidate.split('.'))) > (0, 4, 5)
     image = 'hytr-rolling-ci:local'
@@ -194,7 +194,7 @@ def main():
         shutil.copy2(ROOT/'dist/hytr.sh',d/'candidate.sh')
         print('Pinned baseline SHA256',BASE_HASH,'candidate SHA256',hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
-        shutil.copy2(bins.parent/'tt-server/trusttunnel_endpoint.sig', d/'endpoint.sig')
+        shutil.copy2(bins.parent/('tt-server' if experiment is None else 'inputs/trusttunnel-server')/'trusttunnel_endpoint.sig', d/'endpoint.sig')
         (d/'bins').mkdir()
         for name in ('hysteria','sing-box','trusttunnel_endpoint','trusttunnel_client-hytr'):
             shutil.copy2(bins/name,d/'bins'/name)
@@ -206,6 +206,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 ''')
+        if experiment:
+            experiment.prepare(d, ctx, bins)
         print('Building disposable systemd image',flush=True)
         sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
         nodes=[]
@@ -256,7 +258,11 @@ CMD ["/sbin/init"]
             private=d/'doh-private';private.mkdir(mode=0o700)
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            if experiment and experiment.h2:
+                with (d/'h2-trace.log').open('wb') as out:
+                    origins.append(sp.Popen(['ip','netns','exec',O,experiment.h2,str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=out,stderr=out))
+            else:
+                origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             script(G,'initialize','gateway')
             token=node(G,'cat','/etc/hytr-link/code').stdout
             script(E,'initialize','server',data=token)
@@ -265,6 +271,9 @@ CMD ["/sbin/init"]
             assert key.startswith(b'ttgw:')
             script(G,'gateway',data=key,timeout=180)
             for n in (G,E):
+                if experiment:
+                    assert version(n) == 'hytr 0.4.6'
+                    continue
                 script(n,'monitor')
                 assert version(n)=='hytr 0.4.5'
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
@@ -277,8 +286,12 @@ while True:
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
             cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'127.0.0.1','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
+            if experiment:
+                experiment.client(cfg)
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
             run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
+            if experiment:
+                return experiment.exercise(d, origin, bins)
             traffic('0.4.5 / 0.4.5',origin)
             baseline_recovery = fault_recovery('0.4.5 / 0.4.5', origin)
             gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
