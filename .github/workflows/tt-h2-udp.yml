@@ -1,0 +1,53 @@
+name: TrustTunnel 1.3.1 UDP over H2 experiment
+on:
+  push:
+    branches: [experiment/tt-1.3.1-h2-udp]
+    paths:
+      - '.github/workflows/tt-h2-udp.yml'
+      - 'experiments/tt-h2-udp/**'
+permissions:
+  contents: read
+env:
+  UPSTREAM: 113cdc89559b9d2698e1477b3d0af89e95c0b7cf
+  RUSTUP_TOOLCHAIN: 1.95.0
+  TRUSTTUNNEL_VERSION: 1.3.1
+  CARGO_PROFILE_RELEASE_DEBUG: '0'
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_TERM_COLOR: never
+jobs:
+  experiment:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [pair, tests]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          sparse-checkout: experiments/tt-h2-udp
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: TrustTunnel/TrustTunnel
+          ref: ${{ env.UPSTREAM }}
+          persist-credentials: false
+          path: upstream
+      - name: Pin compiler and fetch locked dependencies
+        working-directory: upstream
+        run: |
+          test "$(git rev-parse HEAD)" = "$UPSTREAM"
+          test -z "$(git status --porcelain)"
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c rustfmt,clippy
+          cargo fetch --locked
+      - name: Run isolated experiment
+        working-directory: upstream
+        run: bash ../experiments/tt-h2-udp/run.sh "${{ matrix.task }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success() || (failure() && matrix.task == 'tests')
+        with:
+          name: tt-1.3.1-amd64-${{ matrix.task }}-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,113 @@
+diff --git a/lib/src/http2_codec.rs b/lib/src/http2_codec.rs
+index b4a68d1..efed980 100644
+--- a/lib/src/http2_codec.rs
++++ b/lib/src/http2_codec.rs
+@@ -365,6 +365,18 @@ impl pipe::Sink for RespondStream {
+     }
+ }
+ 
++const UDP_CAPACITY_WAIT: std::time::Duration = std::time::Duration::from_millis(5);
++
++struct UdpReservation<'a>(&'a mut SendStream<Bytes>);
++
++impl Drop for UdpReservation<'_> {
++    fn drop(&mut self) {
++        // Return unused credit even if the pipe cancels the pending write.
++        self.0.reserve_capacity(0);
++    }
++}
++
++#[async_trait]
+ impl http_codec::DroppingSink for RespondStream {
+     fn write(&mut self, data: Bytes) -> io::Result<datagram_pipe::SendStatus> {
+         self.tx.reserve_capacity(data.len());
+@@ -378,6 +390,35 @@ impl http_codec::DroppingSink for RespondStream {
+             Ok(datagram_pipe::SendStatus::Dropped)
+         }
+     }
++
++    async fn write_udp(&mut self, data: Bytes) -> io::Result<datagram_pipe::SendStatus> {
++        let len = data.len();
++        self.tx.reserve_capacity(len);
++        let reservation;
++        let tx = if self.tx.capacity() < len {
++            reservation = UdpReservation(&mut self.tx);
++            let deadline = tokio::time::sleep(UDP_CAPACITY_WAIT);
++            tokio::pin!(deadline);
++            loop {
++                let event = tokio::select! {
++                    biased;
++                    _ = &mut deadline => return Ok(datagram_pipe::SendStatus::Dropped),
++                    event = std::future::poll_fn(|cx| reservation.0.poll_capacity(cx)) => event,
++                };
++                match event {
++                    Some(Ok(available)) if available >= len => break,
++                    Some(Ok(_)) => continue,
++                    Some(Err(e)) => return Err(h2_to_io_error(e)),
++                    None => return Err(ErrorKind::UnexpectedEof.into()),
++                }
++            }
++            &mut *reservation.0
++        } else {
++            &mut self.tx
++        };
++        tx.send_data(data, false).map_err(h2_to_io_error)?;
++        Ok(datagram_pipe::SendStatus::Sent)
++    }
+ }
+ 
+ fn h2_to_io_error(e: h2::Error) -> io::Error {
+diff --git a/lib/src/http_codec.rs b/lib/src/http_codec.rs
+index 804b79c..cca324d 100644
+--- a/lib/src/http_codec.rs
++++ b/lib/src/http_codec.rs
+@@ -140,8 +140,13 @@ pub(crate) trait PendingRespond: Send {
+ }
+ 
+ /// An abstract interface for a datagram transmitter implementation
++#[async_trait]
+ pub(crate) trait DroppingSink: Send {
+     fn write(&mut self, data: Bytes) -> io::Result<datagram_pipe::SendStatus>;
++
++    async fn write_udp(&mut self, data: Bytes) -> io::Result<datagram_pipe::SendStatus> {
++        self.write(data)
++    }
+ }
+ 
+ /// A helper trait which converts a stream sink wrapper into one of the sink types
+diff --git a/lib/src/http_downstream.rs b/lib/src/http_downstream.rs
+index 35b1893..869156f 100644
+--- a/lib/src/http_downstream.rs
++++ b/lib/src/http_downstream.rs
+@@ -51,6 +51,7 @@ struct DatagramMultiplexer {
+ struct DatagramEncoder<D> {
+     encoder: Box<dyn http_datagram_codec::Encoder<Datagram = D>>,
+     sink: Box<dyn http_codec::DroppingSink>,
++    udp: bool,
+ }
+ 
+ struct DatagramDecoder<D> {
+@@ -335,6 +336,7 @@ impl downstream::PendingRequest for DatagramMultiplexer {
+                 Box::new(DatagramEncoder {
+                     sink: sink.send_ok_response(false)?.into_datagram_sink(),
+                     encoder: Box::<http_udp_codec::Encoder>::default(),
++                    udp: true,
+                 }),
+             )),
+             ICMP_AUTHORITY => Ok(downstream::DatagramPipeHalves::Icmp(
+@@ -346,6 +348,7 @@ impl downstream::PendingRequest for DatagramMultiplexer {
+                 Box::new(DatagramEncoder {
+                     sink: sink.send_ok_response(false)?.into_datagram_sink(),
+                     encoder: Box::<http_icmp_codec::Encoder>::default(),
++                    udp: false,
+                 }),
+             )),
+             _ => unreachable!(),
+@@ -418,6 +421,7 @@ impl<D: Send> datagram_pipe::Sink for DatagramEncoder<D> {
+                 debug!("Failed to encode datagram");
+                 Ok(datagram_pipe::SendStatus::Dropped)
+             }
++            Some(encoded) if self.udp => self.sink.write_udp(encoded).await,
+             Some(encoded) => self.sink.write(encoded),
+         }
+     }
