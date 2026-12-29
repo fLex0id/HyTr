@@ -1,0 +1,796 @@
+{
+  "plan": {
+    "slot": 3,
+    "rate_mbps": 50,
+    "pair": 2
+  },
+  "variant": "B",
+  "valid": false,
+  "iperf_client": {
+    "start": {
+      "version": "iperf 3.18",
+      "target_bitrate": 50000000,
+      "fq_rate": 0,
+      "sock_bufsize": 0,
+      "sndbuf_actual": 212992,
+      "rcvbuf_actual": 212992,
+      "test_start": {
+        "protocol": "UDP",
+        "num_streams": 1,
+        "blksize": 1060,
+        "omit": 2,
+        "duration": 15,
+        "bytes": 0,
+        "blocks": 0,
+        "reverse": 1,
+        "tos": 0,
+        "target_bitrate": 50000000,
+        "bidir": 0,
+        "fqrate": 0,
+        "interval": 1
+      }
+    },
+    "intervals": [
+      {
+        "streams": [
+          {
+            "start": 0,
+            "end": 1.000233,
+            "seconds": 1.0002330541610718,
+            "bytes": 6188280,
+            "bits_per_second": 49494705.05303637,
+            "jitter_ms": 0.3384562460155935,
+            "lost_packets": 62,
+            "packets": 5900,
+            "lost_percent": 1.0508474576271187,
+            "omitted": true,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 0,
+          "end": 1.000233,
+          "seconds": 1.0002330541610718,
+          "bytes": 6188280,
+          "bits_per_second": 49494705.05303637,
+          "jitter_ms": 0.3384562460155935,
+          "lost_packets": 62,
+          "packets": 5900,
+          "lost_percent": 1.0508474576271187,
+          "omitted": true,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 1.000233,
+            "end": 2.000235,
+            "seconds": 1.0000020265579224,
+            "bytes": 6136340,
+            "bits_per_second": 49090620.51501408,
+            "jitter_ms": 0.4257120853580397,
+            "lost_packets": 87,
+            "packets": 5876,
+            "lost_percent": 1.4805990469707284,
+            "omitted": true,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 1.000233,
+          "end": 2.000235,
+          "seconds": 1.0000020265579224,
+          "bytes": 6136340,
+          "bits_per_second": 49090620.51501408,
+          "jitter_ms": 0.4257120853580397,
+          "lost_packets": 87,
+          "packets": 5876,
+          "lost_percent": 1.4805990469707284,
+          "omitted": true,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 4.5e-05,
+            "end": 1.000406,
+            "seconds": 1.0004509687423706,
+            "bytes": 6231740,
+            "bits_per_second": 49831447.5747567,
+            "jitter_ms": 0.2749618234587808,
+            "lost_packets": 29,
+            "packets": 5908,
+            "lost_percent": 0.49085985104942453,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 4.5e-05,
+          "end": 1.000406,
+          "seconds": 1.0004509687423706,
+          "bytes": 6231740,
+          "bits_per_second": 49831447.5747567,
+          "jitter_ms": 0.2749618234587808,
+          "lost_packets": 29,
+          "packets": 5908,
+          "lost_percent": 0.49085985104942453,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 1.000406,
+            "end": 2.000374,
+            "seconds": 0.9999679923057556,
+            "bytes": 6249760,
+            "bits_per_second": 49999680.374481745,
+            "jitter_ms": 0.2344833906580724,
+            "lost_packets": 17,
+            "packets": 5913,
+            "lost_percent": 0.28750211398613224,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 1.000406,
+          "end": 2.000374,
+          "seconds": 0.9999679923057556,
+          "bytes": 6249760,
+          "bits_per_second": 49999680.374481745,
+          "jitter_ms": 0.2344833906580724,
+          "lost_packets": 17,
+          "packets": 5913,
+          "lost_percent": 0.28750211398613224,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 2.000374,
+            "end": 3.000045,
+            "seconds": 0.99967098236084,
+            "bytes": 6239160,
+            "bits_per_second": 49929707.75456937,
+            "jitter_ms": 0.3359910828774499,
+            "lost_packets": 0,
+            "packets": 5886,
+            "lost_percent": 0,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 2.000374,
+          "end": 3.000045,
+          "seconds": 0.99967098236084,
+          "bytes": 6239160,
+          "bits_per_second": 49929707.75456937,
+          "jitter_ms": 0.3359910828774499,
+          "lost_packets": 0,
+          "packets": 5886,
+          "lost_percent": 0,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 3.000045,
+            "end": 4.000395,
+            "seconds": 1.000349998474121,
+            "bytes": 6187220,
+            "bits_per_second": 49480441.92082887,
+            "jitter_ms": 0.26989090496015244,
+            "lost_packets": 69,
+            "packets": 5906,
+            "lost_percent": 1.1683034202505926,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 3.000045,
+          "end": 4.000395,
+          "seconds": 1.000349998474121,
+          "bytes": 6187220,
+          "bits_per_second": 49480441.92082887,
+          "jitter_ms": 0.26989090496015244,
+          "lost_packets": 69,
+          "packets": 5906,
+          "lost_percent": 1.1683034202505926,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 4.000395,
+            "end": 5.00101,
+            "seconds": 1.0006150007247925,
+            "bytes": 6237040,
+            "bits_per_second": 49865652.58751643,
+            "jitter_ms": 0.29270731881734546,
+            "lost_packets": -6,
+            "packets": 5878,
+            "lost_percent": -0.10207553589656346,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 4.000395,
+          "end": 5.00101,
+          "seconds": 1.0006150007247925,
+          "bytes": 6237040,
+          "bits_per_second": 49865652.58751643,
+          "jitter_ms": 0.29270731881734546,
+          "lost_packets": -6,
+          "packets": 5878,
+          "lost_percent": -0.10207553589656346,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 5.00101,
+            "end": 6.000898,
+            "seconds": 0.999888002872467,
+            "bytes": 6269900,
+            "bits_per_second": 50164818.31555455,
+            "jitter_ms": 0.29292130067057925,
+            "lost_packets": 0,
+            "packets": 5915,
+            "lost_percent": 0,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 5.00101,
+          "end": 6.000898,
+          "seconds": 0.999888002872467,
+          "bytes": 6269900,
+          "bits_per_second": 50164818.31555455,
+          "jitter_ms": 0.29292130067057925,
+          "lost_packets": 0,
+          "packets": 5915,
+          "lost_percent": 0,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 6.000898,
+            "end": 7.000888,
+            "seconds": 0.9999899864196777,
+            "bytes": 6234920,
+            "bits_per_second": 49879859.47597933,
+            "jitter_ms": 0.28163267600541264,
+            "lost_packets": 14,
+            "packets": 5896,
+            "lost_percent": 0.237449118046133,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 6.000898,
+          "end": 7.000888,
+          "seconds": 0.9999899864196777,
+          "bytes": 6234920,
+          "bits_per_second": 49879859.47597933,
+          "jitter_ms": 0.28163267600541264,
+          "lost_packets": 14,
+          "packets": 5896,
+          "lost_percent": 0.237449118046133,
+          "omitted": false,
+          "sender": false
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 6.000898,
+            "end": 7.000888,
+            "seconds": 0.9999899864196777,
+            "bytes": 6234920,
+            "bits_per_second": 49879859.47597933,
+            "jitter_ms": 0.28163267600541264,
+            "lost_packets": 14,
+            "packets": 5896,
+            "lost_percent": 0.237449118046133,
+            "omitted": false,
+            "sender": false
+          }
+        ],
+        "sum": {
+          "start": 6.000898,
+          "end": 7.000888,
+          "seconds": 0.9999899864196777,
+          "bytes": 6234920,
+          "bits_per_second": 49879859.47597933,
+          "jitter_ms": 0.28163267600541264,
+          "lost_packets": 14,
+          "packets": 5896,
+          "lost_percent": 0.237449118046133,
+          "omitted": false,
+          "sender": false
+        }
+      }
+    ],
+    "end": {},
+    "error": "control socket has closed unexpectedly"
+  },
+  "iperf_origin": {
+    "start": {
+      "version": "iperf 3.18",
+      "target_bitrate": 50000000,
+      "fq_rate": 0,
+      "sock_bufsize": 0,
+      "sndbuf_actual": 212992,
+      "rcvbuf_actual": 212992,
+      "test_start": {
+        "protocol": "UDP",
+        "num_streams": 1,
+        "blksize": 1060,
+        "omit": 2,
+        "duration": 15,
+        "bytes": 0,
+        "blocks": 0,
+        "reverse": 1,
+        "tos": 0,
+        "target_bitrate": 50000000,
+        "bidir": 0,
+        "fqrate": 0,
+        "interval": 1
+      }
+    },
+    "intervals": [
+      {
+        "streams": [
+          {
+            "start": 0,
+            "end": 1.000526,
+            "seconds": 1.000525951385498,
+            "bytes": 6251880,
+            "bits_per_second": 49988748.348546766,
+            "packets": 5899,
+            "omitted": true,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 0,
+          "end": 1.000526,
+          "seconds": 1.000525951385498,
+          "bytes": 6251880,
+          "bits_per_second": 49988748.348546766,
+          "packets": 5899,
+          "omitted": true,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 1.000786,
+            "end": 1.000171,
+            "seconds": 2.0009570121765137,
+            "bytes": 6250820,
+            "bits_per_second": 24991321.500508424,
+            "packets": 11798,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 1.000786,
+          "end": 1.000171,
+          "seconds": 2.0009570121765137,
+          "bytes": 6250820,
+          "bits_per_second": 24991321.500508424,
+          "packets": 11798,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 1.000171,
+            "end": 2.001029,
+            "seconds": 1.000857949256897,
+            "bytes": 6256120,
+            "bits_per_second": 50006057.34026457,
+            "packets": 5902,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 1.000171,
+          "end": 2.001029,
+          "seconds": 1.000857949256897,
+          "bytes": 6256120,
+          "bits_per_second": 50006057.34026457,
+          "packets": 5902,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 2.001029,
+            "end": 3.000996,
+            "seconds": 0.9999669790267944,
+            "bytes": 6248700,
+            "bits_per_second": 49991250.75975185,
+            "packets": 5895,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 2.001029,
+          "end": 3.000996,
+          "seconds": 0.9999669790267944,
+          "bytes": 6248700,
+          "bits_per_second": 49991250.75975185,
+          "packets": 5895,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 3.000996,
+            "end": 4.000995,
+            "seconds": 0.9999989867210388,
+            "bytes": 6250820,
+            "bits_per_second": 50006610.6706465,
+            "packets": 5897,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 3.000996,
+          "end": 4.000995,
+          "seconds": 0.9999989867210388,
+          "bytes": 6250820,
+          "bits_per_second": 50006610.6706465,
+          "packets": 5897,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 4.000995,
+            "end": 5.001017,
+            "seconds": 1.000022053718567,
+            "bytes": 6250820,
+            "bits_per_second": 50005457.193720244,
+            "packets": 5897,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 4.000995,
+          "end": 5.001017,
+          "seconds": 1.000022053718567,
+          "bytes": 6250820,
+          "bits_per_second": 50005457.193720244,
+          "packets": 5897,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 5.001017,
+            "end": 6.00107,
+            "seconds": 1.00005304813385,
+            "bytes": 6249760,
+            "bits_per_second": 49995427.83585227,
+            "packets": 5896,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 5.001017,
+          "end": 6.00107,
+          "seconds": 1.00005304813385,
+          "bytes": 6249760,
+          "bits_per_second": 49995427.83585227,
+          "packets": 5896,
+          "omitted": false,
+          "sender": true
+        }
+      },
+      {
+        "streams": [
+          {
+            "start": 6.00107,
+            "end": 7.001059,
+            "seconds": 0.9999889731407166,
+            "bytes": 6249760,
+            "bits_per_second": 49998631.327872016,
+            "packets": 5896,
+            "omitted": false,
+            "sender": true
+          }
+        ],
+        "sum": {
+          "start": 6.00107,
+          "end": 7.001059,
+          "seconds": 0.9999889731407166,
+          "bytes": 6249760,
+          "bits_per_second": 49998631.327872016,
+          "packets": 5896,
+          "omitted": false,
+          "sender": true
+        }
+      }
+    ],
+    "end": {},
+    "error": "the client has unexpectedly closed the connection"
+  },
+  "date_msk": "2026-12-29",
+  "pre_load_probes": {
+    "dns_ms": [
+      71.548292,
+      9.572785,
+      9.547826,
+      9.755072,
+      9.765941,
+      10.636586,
+      9.564085,
+      10.516592,
+      8.835539,
+      9.231372,
+      10.72989,
+      9.838928,
+      8.747687,
+      11.728046,
+      9.127031,
+      9.55187,
+      8.778041,
+      9.287365,
+      10.186029,
+      8.978161,
+      9.730458,
+      9.283726,
+      9.314091,
+      9.157967,
+      9.630998,
+      10.904128,
+      9.269145,
+      9.369165,
+      9.441634,
+      9.572557,
+      9.639628,
+      10.266403,
+      11.025714,
+      9.756331,
+      10.311465,
+      10.030735,
+      10.164143,
+      11.063874,
+      9.896582,
+      9.522681
+    ],
+    "rtt_ms": [
+      3.943194,
+      2.291364,
+      1.977589,
+      2.613609,
+      2.173582,
+      2.220416,
+      2.230322,
+      2.754648,
+      2.749723,
+      2.422586,
+      2.314195,
+      2.491729,
+      2.317677,
+      2.312947,
+      2.296423,
+      2.626449,
+      2.51552,
+      2.53034,
+      2.4865,
+      2.45137,
+      2.708627,
+      2.797384,
+      2.369174,
+      2.793596,
+      2.508295,
+      2.792901,
+      2.320487,
+      2.613536,
+      2.540818,
+      2.793686,
+      2.638618,
+      2.904077,
+      2.151539,
+      2.571943,
+      2.335292,
+      2.754805,
+      2.324982,
+      2.593777,
+      2.320154,
+      2.340579
+    ],
+    "dns_queries_confirmed_at_origin": 40
+  },
+  "management_checks": [
+    {
+      "elapsed_ns": 0,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 934100967,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 1755586139,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 2640322160,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 3535806279,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 4417460548,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 5260064414,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 6111739480,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 6974717428,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 7813990703,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 8650860252,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    },
+    {
+      "elapsed_ns": 9467013565,
+      "matches_baseline": {
+        "gateway": true,
+        "exit": true,
+        "client": true
+      }
+    }
+  ],
+  "running_binary_sha256": {
+    "before": {
+      "gateway_hysteria2": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "trusttunnel_client": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "gateway_sing_box": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+      "exit_hysteria2": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "trusttunnel_server": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+      "client_sing_box": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c"
+    }
+  },
+  "observations": {
+    "gateway": [
+      {"elapsed_ns":0,"sample_span_ns":11913914,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8581,"nice":603,"system":6418,"idle":715633,"iowait":743,"irq":1731,"softirq":1209,"steal":1191,"guest":0,"guest_nice":0},"cpu0":{"user":4280,"nice":581,"system":3142,"idle":357437,"iowait":378,"irq":891,"softirq":717,"steal":601,"guest":0,"guest_nice":0},"cpu1":{"user":4301,"nice":22,"system":3275,"idle":358195,"iowait":365,"irq":839,"softirq":492,"steal":589,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":17,"threads":8,"rss_bytes":26320896},"trusttunnel_client":{"ticks":9,"threads":7,"rss_bytes":9572352},"gateway_sing_box":{"ticks":30,"threads":8,"rss_bytes":67653632}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":658627162,"rx_packets":356315,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":262445321,"tx_packets":348445,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6605089,"rx_packets":22421,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":661888,"NoPorts":0,"InErrors":0,"OutDatagrams":562788,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":313819,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":330264,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":502764917,"rx_packets":667069,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":502764917,"tx_packets":667069,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":298665518,"rx_packets":316073,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2106,"tx_bytes":260535668,"tx_packets":330410,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":166068,"rx_packets":448,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":140972,"tx_packets":454,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"interserver_rx":{"packets":624,"bytes":254201},"client_leg_rx":{"packets":140,"bytes":26845},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"interserver_tx":{"packets":632,"bytes":219651},"client_leg_tx":{"packets":137,"bytes":25701},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":166068,"tx":140972}},
+      {"elapsed_ns":1001215470,"sample_span_ns":1320711,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8616,"nice":603,"system":6460,"idle":715741,"iowait":743,"irq":1736,"softirq":1217,"steal":1191,"guest":0,"guest_nice":0},"cpu0":{"user":4299,"nice":581,"system":3162,"idle":357490,"iowait":378,"irq":893,"softirq":721,"steal":601,"guest":0,"guest_nice":0},"cpu1":{"user":4317,"nice":22,"system":3297,"idle":358250,"iowait":365,"irq":842,"softirq":495,"steal":589,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":37,"threads":9,"rss_bytes":29704192},"trusttunnel_client":{"ticks":16,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":48,"threads":8,"rss_bytes":69115904}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":661938348,"rx_packets":359830,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":265353799,"tx_packets":352103,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6607792,"rx_packets":22430,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":668965,"NoPorts":0,"InErrors":0,"OutDatagrams":568814,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":317311,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":333905,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":508341554,"rx_packets":674192,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":508341554,"tx_packets":674192,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":301972697,"rx_packets":319567,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2108,"tx_bytes":263433648,"tx_packets":334052,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":3046116,"rx_packets":4254,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":243484,"tx_packets":1505,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":2001228788,"sample_span_ns":2203162,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8675,"nice":603,"system":6548,"idle":715765,"iowait":743,"irq":1745,"softirq":1234,"steal":1192,"guest":0,"guest_nice":0},"cpu0":{"user":4332,"nice":581,"system":3204,"idle":357500,"iowait":378,"irq":897,"softirq":732,"steal":602,"guest":0,"guest_nice":0},"cpu1":{"user":4342,"nice":22,"system":3343,"idle":358264,"iowait":365,"irq":847,"softirq":502,"steal":590,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":91,"threads":9,"rss_bytes":30081024},"trusttunnel_client":{"ticks":36,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":90,"threads":8,"rss_bytes":69324800}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":670622877,"rx_packets":368771,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":272964903,"tx_packets":361811,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6607912,"rx_packets":22432,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":688516,"NoPorts":0,"InErrors":0,"OutDatagrams":585372,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":326248,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":343608,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":522989918,"rx_packets":693737,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":522989918,"tx_packets":693737,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":310665534,"rx_packets":328510,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2110,"tx_bytes":271046920,"tx_packets":343759,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":10608884,"rx_packets":14965,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":534172,"tx_packets":4500,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":3002696911,"sample_span_ns":33038635,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8729,"nice":603,"system":6639,"idle":715787,"iowait":743,"irq":1754,"softirq":1252,"steal":1193,"guest":0,"guest_nice":0},"cpu0":{"user":4361,"nice":581,"system":3248,"idle":357509,"iowait":378,"irq":902,"softirq":743,"steal":602,"guest":0,"guest_nice":0},"cpu1":{"user":4368,"nice":22,"system":3391,"idle":358278,"iowait":365,"irq":852,"softirq":509,"steal":590,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":142,"threads":9,"rss_bytes":29896704},"trusttunnel_client":{"ticks":57,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":133,"threads":8,"rss_bytes":69292032}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":679245181,"rx_packets":377839,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":280507900,"tx_packets":371239,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6607972,"rx_packets":22433,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":707356,"NoPorts":0,"InErrors":0,"OutDatagrams":601514,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":335326,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":353048,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":537572758,"rx_packets":712611,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":537572758,"tx_packets":712611,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":319306052,"rx_packets":337592,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2110,"tx_bytes":278609679,"tx_packets":353205,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":18143140,"rx_packets":25287,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":796924,"tx_packets":7204,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"interserver_rx":{"packets":18277,"bytes":20328503},"client_leg_rx":{"packets":4079,"bytes":360743},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"interserver_tx":{"packets":9445,"bytes":1736675},"client_leg_tx":{"packets":14190,"bytes":16320371},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":18280916,"tx":800124}},
+      {"elapsed_ns":4000658548,"sample_span_ns":3729168,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8789,"nice":603,"system":6727,"idle":715810,"iowait":743,"irq":1763,"softirq":1269,"steal":1193,"guest":0,"guest_nice":0},"cpu0":{"user":4393,"nice":581,"system":3290,"idle":357518,"iowait":378,"irq":906,"softirq":753,"steal":602,"guest":0,"guest_nice":0},"cpu1":{"user":4396,"nice":22,"system":3436,"idle":358292,"iowait":365,"irq":856,"softirq":516,"steal":590,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":193,"threads":9,"rss_bytes":29908992},"trusttunnel_client":{"ticks":76,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":174,"threads":8,"rss_bytes":69423104}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":687940562,"rx_packets":387024,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":288138023,"tx_packets":380956,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6611454,"rx_packets":22442,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":726586,"NoPorts":0,"InErrors":0,"OutDatagrams":617803,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":344463,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":362728,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":552158052,"rx_packets":731794,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":552158052,"tx_packets":731794,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":327977623,"rx_packets":346731,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2112,"tx_bytes":286201915,"tx_packets":362874,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":25671684,"rx_packets":35710,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":1081660,"tx_packets":10137,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":5001011820,"sample_span_ns":1033631,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8849,"nice":603,"system":6816,"idle":715831,"iowait":743,"irq":1773,"softirq":1287,"steal":1194,"guest":0,"guest_nice":0},"cpu0":{"user":4422,"nice":581,"system":3334,"idle":357528,"iowait":378,"irq":911,"softirq":764,"steal":602,"guest":0,"guest_nice":0},"cpu1":{"user":4427,"nice":22,"system":3482,"idle":358303,"iowait":365,"irq":861,"softirq":522,"steal":591,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":245,"threads":9,"rss_bytes":29847552},"trusttunnel_client":{"ticks":96,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":216,"threads":8,"rss_bytes":69615616}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":696674294,"rx_packets":396255,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":295780332,"tx_packets":390653,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6615158,"rx_packets":22455,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":745904,"NoPorts":0,"InErrors":0,"OutDatagrams":634143,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":353659,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":372413,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":566839016,"rx_packets":751116,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":566839016,"tx_packets":751116,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":336702479,"rx_packets":355935,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2112,"tx_bytes":293840937,"tx_packets":372561,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":33245604,"rx_packets":46184,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":1371068,"tx_packets":13119,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":6000346698,"sample_span_ns":895366,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8908,"nice":603,"system":6904,"idle":715857,"iowait":743,"irq":1782,"softirq":1304,"steal":1194,"guest":0,"guest_nice":0},"cpu0":{"user":4453,"nice":581,"system":3377,"idle":357536,"iowait":378,"irq":916,"softirq":775,"steal":603,"guest":0,"guest_nice":0},"cpu1":{"user":4454,"nice":22,"system":3526,"idle":358320,"iowait":365,"irq":865,"softirq":528,"steal":591,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":295,"threads":9,"rss_bytes":30203904},"trusttunnel_client":{"ticks":115,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":256,"threads":8,"rss_bytes":69443584}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":705330841,"rx_packets":405325,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":303377451,"tx_packets":400195,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6617946,"rx_packets":22466,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":765105,"NoPorts":0,"InErrors":0,"OutDatagrams":650445,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":362708,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":381943,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":581454140,"rx_packets":770314,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":581454140,"tx_packets":770314,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":345350892,"rx_packets":364981,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2113,"tx_bytes":301433884,"tx_packets":382091,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":40791028,"rx_packets":56644,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":1652284,"tx_packets":16015,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":7000636273,"sample_span_ns":893944,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8965,"nice":603,"system":6994,"idle":715881,"iowait":743,"irq":1791,"softirq":1321,"steal":1195,"guest":0,"guest_nice":0},"cpu0":{"user":4480,"nice":581,"system":3423,"idle":357547,"iowait":378,"irq":921,"softirq":785,"steal":603,"guest":0,"guest_nice":0},"cpu1":{"user":4485,"nice":22,"system":3571,"idle":358333,"iowait":365,"irq":870,"softirq":535,"steal":591,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":348,"threads":9,"rss_bytes":30031872},"trusttunnel_client":{"ticks":135,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":299,"threads":8,"rss_bytes":69443584}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":714152468,"rx_packets":414626,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":311120936,"tx_packets":410334,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6618708,"rx_packets":22468,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":785167,"NoPorts":0,"InErrors":0,"OutDatagrams":667313,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":371997,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":392072,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":596292020,"rx_packets":790376,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":596292020,"tx_packets":790376,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":354170887,"rx_packets":374271,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2113,"tx_bytes":309174113,"tx_packets":392220,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":48448660,"rx_packets":67616,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":1962076,"tx_packets":19209,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":8000888855,"sample_span_ns":979110,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":9023,"nice":603,"system":7084,"idle":715902,"iowait":743,"irq":1801,"softirq":1339,"steal":1195,"guest":0,"guest_nice":0},"cpu0":{"user":4509,"nice":581,"system":3466,"idle":357557,"iowait":378,"irq":926,"softirq":797,"steal":603,"guest":0,"guest_nice":0},"cpu1":{"user":4513,"nice":22,"system":3618,"idle":358344,"iowait":365,"irq":875,"softirq":542,"steal":591,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":401,"threads":9,"rss_bytes":30023680},"trusttunnel_client":{"ticks":155,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":341,"threads":8,"rss_bytes":69443584}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":722945050,"rx_packets":423710,"rx_errors":0,"rx_dropped":1750,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":318809262,"tx_packets":420179,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6623588,"rx_packets":22481,"rx_errors":0,"rx_dropped":1750,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":804919,"NoPorts":0,"InErrors":0,"OutDatagrams":684126,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":381070,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":401907,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":611102292,"rx_packets":810127,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":611102292,"tx_packets":810127,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":362957719,"rx_packets":383333,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2113,"tx_bytes":316859183,"tx_packets":402055,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":56109636,"rx_packets":78530,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":2247324,"tx_packets":22147,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":9000567497,"sample_span_ns":2111615,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":9081,"nice":603,"system":7170,"idle":715926,"iowait":743,"irq":1810,"softirq":1356,"steal":1196,"guest":0,"guest_nice":0},"cpu0":{"user":4537,"nice":581,"system":3509,"idle":357568,"iowait":378,"irq":931,"softirq":807,"steal":603,"guest":0,"guest_nice":0},"cpu1":{"user":4544,"nice":22,"system":3661,"idle":358357,"iowait":365,"irq":878,"softirq":548,"steal":592,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":453,"threads":9,"rss_bytes":29868032},"trusttunnel_client":{"ticks":174,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":383,"threads":8,"rss_bytes":69292032}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":731732324,"rx_packets":432939,"rx_errors":0,"rx_dropped":1750,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":326499262,"tx_packets":430030,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6626136,"rx_packets":22490,"rx_errors":0,"rx_dropped":1750,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":824647,"NoPorts":0,"InErrors":0,"OutDatagrams":700789,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":390281,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":411747,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":625912838,"rx_packets":829904,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":625912838,"tx_packets":829904,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":371761260,"rx_packets":392565,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2115,"tx_bytes":324561060,"tx_packets":411910,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":63754500,"rx_packets":89336,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":2545340,"tx_packets":25218,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":10004737171,"sample_span_ns":22076674,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":9139,"nice":603,"system":7262,"idle":715949,"iowait":743,"irq":1819,"softirq":1373,"steal":1196,"guest":0,"guest_nice":0},"cpu0":{"user":4567,"nice":581,"system":3553,"idle":357578,"iowait":378,"irq":935,"softirq":818,"steal":604,"guest":0,"guest_nice":0},"cpu1":{"user":4572,"nice":22,"system":3708,"idle":358371,"iowait":365,"irq":883,"softirq":555,"steal":592,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"gateway_hysteria2":{"ticks":505,"threads":9,"rss_bytes":30646272},"trusttunnel_client":{"ticks":193,"threads":7,"rss_bytes":9703424},"gateway_sing_box":{"ticks":424,"threads":8,"rss_bytes":69685248}},"host_net":{"udp":{"InDatagrams":196,"NoPorts":0,"InErrors":0,"OutDatagrams":197,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":4,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":173547,"rx_packets":877,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":173547,"tx_packets":877,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":740521875,"rx_packets":442249,"rx_errors":0,"rx_dropped":1751,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":334200507,"tx_packets":439954,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6626196,"rx_packets":22491,"rx_errors":0,"rx_dropped":1751,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":844164,"NoPorts":0,"InErrors":0,"OutDatagrams":717315,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":399597,"Udp6NoPorts":25,"Udp6InErrors":0,"Udp6OutDatagrams":421679,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":640710288,"rx_packets":849417,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":640710288,"tx_packets":849417,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":380561915,"rx_packets":401873,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2115,"tx_bytes":332271481,"tx_packets":421834,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":71397284,"rx_packets":99957,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":2835292,"tx_packets":28205,"tx_errors":7,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"interserver_rx":{"packets":70757,"bytes":79667124},"client_leg_rx":{"packets":15861,"bytes":1380070},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"interserver_tx":{"packets":36693,"bytes":6452499},"client_leg_tx":{"packets":55521,"bytes":64252259},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":71474772,"tx":2836508}}
+    ],
+    "exit": [
+      {"elapsed_ns":0,"sample_span_ns":30614008,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8308,"nice":2,"system":7416,"idle":713714,"iowait":722,"irq":2073,"softirq":1202,"steal":1423,"guest":0,"guest_nice":0},"cpu0":{"user":4275,"nice":2,"system":3694,"idle":356812,"iowait":358,"irq":1056,"softirq":538,"steal":710,"guest":0,"guest_nice":0},"cpu1":{"user":4032,"nice":0,"system":3721,"idle":356902,"iowait":364,"irq":1016,"softirq":663,"steal":713,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":17,"threads":7,"rss_bytes":26267648},"trusttunnel_server":{"ticks":17,"threads":3,"rss_bytes":13791232},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":113423753,"rx_packets":155901,"rx_errors":0,"rx_dropped":1744,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":293487085,"tx_packets":262189,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6594266,"rx_packets":22391,"rx_errors":0,"rx_dropped":1743,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":662588,"NoPorts":25,"InErrors":0,"OutDatagrams":99342,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":128700,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":256686,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":282259989,"rx_packets":462078,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":282259989,"tx_packets":462078,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":25105801,"rx_packets":130896,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2105,"tx_bytes":292476228,"tx_packets":256772,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":221747469,"rx_packets":202357,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618264,"tx_packets":2271,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":140972,"rx_packets":454,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":166216,"tx_packets":449,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":242,"NoPorts":0,"InErrors":0,"OutDatagrams":200767,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618264,"rx_packets":2271,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":221747469,"tx_packets":202357,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"interserver_rx":{"packets":632,"bytes":219651},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"interserver_tx":{"packets":623,"bytes":254119},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":140972,"tx":166216},"trusttunnel_metrics":{"client_sessions_http2":1,"inbound_traffic_bytes_http2":108105,"outbound_tcp_sockets":0,"outbound_traffic_bytes_http2":79953,"outbound_udp_sockets":1,"process_cpu_seconds_total":0,"process_max_fds":1048576,"process_open_fds":16,"process_resident_memory_bytes":13791232,"process_threads":3,"process_virtual_memory_bytes":25010176},"trusttunnel_tcp":[{"state":"ESTAB","recv_queue":0,"send_queue":0,"rto":208,"ato":40,"mss":1068,"pmtu":1120,"rcvmss":1068,"advmss":1068,"cwnd":10,"bytes_sent":119677,"bytes_acked":119677,"bytes_received":95581,"segs_out":425,"segs_in":433,"data_segs_out":299,"data_segs_in":339,"lastsnd":188,"lastrcv":188,"lastack":147,"delivered":300,"rcv_space":10800,"rcv_ssthresh":55296,"snd_wnd":60416,"rcv_wnd":55296,"rtt":[7.047,9.85],"rcv_rtt":2,"minrtt":0.663,"busy":313,"send":12124308,"pacing_rate":24248184,"delivery_rate":22799192}],"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":1004890405,"sample_span_ns":9421016,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8358,"nice":2,"system":7477,"idle":713790,"iowait":722,"irq":2077,"softirq":1210,"steal":1424,"guest":0,"guest_nice":0},"cpu0":{"user":4296,"nice":2,"system":3728,"idle":356851,"iowait":358,"irq":1059,"softirq":541,"steal":710,"guest":0,"guest_nice":0},"cpu1":{"user":4061,"nice":0,"system":3749,"idle":356938,"iowait":364,"irq":1018,"softirq":668,"steal":713,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":41,"threads":8,"rss_bytes":29728768},"trusttunnel_server":{"ticks":38,"threads":3,"rss_bytes":14053376},"iperf_origin":{"ticks":7,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":113698184,"rx_packets":157394,"rx_errors":0,"rx_dropped":1745,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":296909982,"tx_packets":265222,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6596969,"rx_packets":22400,"rx_errors":0,"rx_dropped":1744,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":670058,"NoPorts":25,"InErrors":0,"OutDatagrams":100441,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":130162,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":259693,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":285548245,"rx_packets":467198,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":285548245,"tx_packets":467198,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":25375371,"rx_packets":132360,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2107,"tx_bytes":295893005,"tx_packets":259779,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":224360765,"rx_packets":204735,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":248156,"rx_packets":1553,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3201192,"tx_packets":4457,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":203154,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":224383907,"tx_packets":204756,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":2304,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":2001630331,"sample_span_ns":5093376,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8413,"nice":2,"system":7577,"idle":713805,"iowait":722,"irq":2087,"softirq":1226,"steal":1424,"guest":0,"guest_nice":0},"cpu0":{"user":4330,"nice":2,"system":3776,"idle":356857,"iowait":358,"irq":1065,"softirq":547,"steal":710,"guest":0,"guest_nice":0},"cpu1":{"user":4083,"nice":0,"system":3801,"idle":356948,"iowait":364,"irq":1021,"softirq":679,"steal":714,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":100,"threads":9,"rss_bytes":30121984},"trusttunnel_server":{"ticks":90,"threads":3,"rss_bytes":14053376},"iperf_origin":{"ticks":17,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":114412602,"rx_packets":161205,"rx_errors":0,"rx_dropped":1745,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":305370196,"tx_packets":272462,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6597089,"rx_packets":22402,"rx_errors":0,"rx_dropped":1744,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":689530,"NoPorts":25,"InErrors":0,"OutDatagrams":103414,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":133955,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":266910,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":293736665,"rx_packets":480845,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":293736665,"tx_packets":480845,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":26089158,"rx_packets":136159,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2109,"tx_bytes":304354151,"tx_packets":267010,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":230816281,"rx_packets":210593,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":537276,"rx_packets":4532,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":10718376,"tx_packets":15125,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":209008,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":230835015,"tx_packets":210610,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":4608,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":3001830821,"sample_span_ns":94577790,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8461,"nice":2,"system":7682,"idle":713824,"iowait":722,"irq":2096,"softirq":1243,"steal":1425,"guest":0,"guest_nice":0},"cpu0":{"user":4355,"nice":2,"system":3831,"idle":356863,"iowait":358,"irq":1070,"softirq":553,"steal":710,"guest":0,"guest_nice":0},"cpu1":{"user":4106,"nice":0,"system":3851,"idle":356960,"iowait":364,"irq":1025,"softirq":690,"steal":714,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":159,"threads":9,"rss_bytes":30232576},"trusttunnel_server":{"ticks":139,"threads":3,"rss_bytes":14053376},"iperf_origin":{"ticks":25,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":115072115,"rx_packets":164777,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":313819111,"tx_packets":279895,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6597149,"rx_packets":22403,"rx_errors":0,"rx_dropped":1745,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":708381,"NoPorts":25,"InErrors":0,"OutDatagrams":106107,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":137508,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":274326,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":301836181,"rx_packets":493758,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":301836181,"tx_packets":493758,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":26745500,"rx_packets":139708,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2109,"tx_bytes":312783334,"tx_packets":274412,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":237332407,"rx_packets":216506,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":798268,"rx_packets":7218,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18195336,"tx_packets":25352,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":214924,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":237356651,"tx_packets":216528,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":14229,"bytes":15480096},"interserver_rx":{"packets":9461,"bytes":1739437},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":1,"bytes":32},"interserver_tx":{"packets":18341,"bytes":20403431},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":801980,"tx":18342056},"trusttunnel_metrics":{"client_sessions_http2":1,"inbound_traffic_bytes_http2":15308513,"outbound_tcp_sockets":1,"outbound_traffic_bytes_http2":80156,"outbound_udp_sockets":2,"process_cpu_seconds_total":1,"process_max_fds":1048576,"process_open_fds":18,"process_resident_memory_bytes":14184448,"process_threads":3,"process_virtual_memory_bytes":25194496},"trusttunnel_tcp":[{"state":"ESTAB","recv_queue":0,"send_queue":14766,"rto":202,"ato":40,"mss":1068,"pmtu":1120,"rcvmss":1068,"advmss":1068,"cwnd":78,"ssthresh":22,"bytes_sent":16465124,"bytes_acked":16450358,"bytes_received":104526,"segs_out":26101,"segs_in":7374,"data_segs_out":25974,"data_segs_in":587,"lastrcv":7,"lastack":1,"delivered":25948,"unacked":27,"rcv_space":10800,"rcv_ssthresh":55296,"snd_wnd":202496,"rcv_wnd":55296,"rtt":[1.958,0.335],"rcv_rtt":2,"minrtt":0.543,"busy":2768,"send":340363636,"pacing_rate":408279968,"delivery_rate":125979584}],"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":4608,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":4002860611,"sample_span_ns":7001261,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8512,"nice":2,"system":7787,"idle":713841,"iowait":722,"irq":2105,"softirq":1261,"steal":1425,"guest":0,"guest_nice":0},"cpu0":{"user":4382,"nice":2,"system":3886,"idle":356872,"iowait":358,"irq":1075,"softirq":557,"steal":711,"guest":0,"guest_nice":0},"cpu1":{"user":4130,"nice":0,"system":3900,"idle":356968,"iowait":364,"irq":1029,"softirq":703,"steal":714,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":215,"threads":9,"rss_bytes":30232576},"trusttunnel_server":{"ticks":186,"threads":3,"rss_bytes":14184448},"iperf_origin":{"ticks":34,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":115793358,"rx_packets":168625,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":322391036,"tx_packets":287474,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6600631,"rx_packets":22412,"rx_errors":0,"rx_dropped":1745,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":727757,"NoPorts":25,"InErrors":0,"OutDatagrams":109063,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":141334,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":281893,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":310116753,"rx_packets":507266,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":310116753,"tx_packets":507266,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":27463328,"rx_packets":143540,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2111,"tx_bytes":321356432,"tx_packets":281985,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":243835309,"rx_packets":222407,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":1085436,"rx_packets":10176,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":25807704,"tx_packets":35889,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":220816,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":243849635,"tx_packets":222420,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":16128,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":5001799552,"sample_span_ns":6136813,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8565,"nice":2,"system":7888,"idle":713856,"iowait":722,"irq":2114,"softirq":1278,"steal":1426,"guest":0,"guest_nice":0},"cpu0":{"user":4408,"nice":2,"system":3942,"idle":356878,"iowait":358,"irq":1080,"softirq":563,"steal":711,"guest":0,"guest_nice":0},"cpu1":{"user":4156,"nice":0,"system":3946,"idle":356978,"iowait":364,"irq":1034,"softirq":715,"steal":714,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":271,"threads":9,"rss_bytes":30093312},"trusttunnel_server":{"ticks":234,"threads":3,"rss_bytes":14184448},"iperf_origin":{"ticks":43,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":116512028,"rx_packets":172424,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":330964098,"tx_packets":295029,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6604335,"rx_packets":22425,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":747126,"NoPorts":25,"InErrors":0,"OutDatagrams":112036,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":145107,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":289427,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":318364545,"rx_packets":520730,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":318364545,"tx_packets":520730,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":28176925,"rx_packets":147310,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2111,"tx_bytes":329921043,"tx_packets":289518,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":250318375,"rx_packets":228290,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":1374108,"rx_packets":13150,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":33389928,"tx_packets":46380,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":226704,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":250334905,"tx_packets":228305,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":2304,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":6003777145,"sample_span_ns":10075998,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8610,"nice":2,"system":7994,"idle":713876,"iowait":722,"irq":2123,"softirq":1295,"steal":1426,"guest":0,"guest_nice":0},"cpu0":{"user":4432,"nice":2,"system":4001,"idle":356882,"iowait":358,"irq":1085,"softirq":568,"steal":711,"guest":0,"guest_nice":0},"cpu1":{"user":4177,"nice":0,"system":3992,"idle":356994,"iowait":364,"irq":1038,"softirq":726,"steal":715,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":326,"threads":9,"rss_bytes":30355456},"trusttunnel_server":{"ticks":283,"threads":3,"rss_bytes":14180352},"iperf_origin":{"ticks":52,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":117216116,"rx_packets":176144,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":339496010,"tx_packets":302478,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6607123,"rx_packets":22436,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":766479,"NoPorts":25,"InErrors":0,"OutDatagrams":114948,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":148802,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":296866,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":326606149,"rx_packets":534173,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":326606149,"tx_packets":534173,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":28877567,"rx_packets":151011,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2112,"tx_bytes":338466749,"tx_packets":296963,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":256855439,"rx_packets":234222,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":1657340,"rx_packets":16067,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":40971896,"tx_packets":56906,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":232637,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":256871969,"tx_packets":234237,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":2304,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":7000567677,"sample_span_ns":7428266,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8659,"nice":2,"system":8098,"idle":713893,"iowait":722,"irq":2132,"softirq":1312,"steal":1427,"guest":0,"guest_nice":0},"cpu0":{"user":4461,"nice":2,"system":4051,"idle":356891,"iowait":358,"irq":1090,"softirq":573,"steal":711,"guest":0,"guest_nice":0},"cpu1":{"user":4197,"nice":0,"system":4046,"idle":357002,"iowait":364,"irq":1042,"softirq":738,"steal":715,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":384,"threads":9,"rss_bytes":30355456},"trusttunnel_server":{"ticks":334,"threads":3,"rss_bytes":14049280},"iperf_origin":{"ticks":61,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":117990945,"rx_packets":180313,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":348076810,"tx_packets":309970,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6607885,"rx_packets":22438,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":786347,"NoPorts":25,"InErrors":0,"OutDatagrams":118112,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":152951,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":304336,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":334912901,"rx_packets":548229,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":334912901,"tx_packets":548229,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":29650480,"rx_packets":155167,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2112,"tx_bytes":347050547,"tx_packets":304442,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":263308751,"rx_packets":240078,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":1964892,"rx_packets":19238,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":48577528,"tx_packets":67791,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":238499,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":263330791,"tx_packets":240098,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":8001044046,"sample_span_ns":5479164,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8707,"nice":2,"system":8199,"idle":713912,"iowait":722,"irq":2141,"softirq":1329,"steal":1427,"guest":0,"guest_nice":0},"cpu0":{"user":4485,"nice":2,"system":4105,"idle":356900,"iowait":358,"irq":1095,"softirq":579,"steal":711,"guest":0,"guest_nice":0},"cpu1":{"user":4222,"nice":0,"system":4094,"idle":357012,"iowait":364,"irq":1045,"softirq":749,"steal":715,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":442,"threads":9,"rss_bytes":30191616},"trusttunnel_server":{"ticks":386,"threads":3,"rss_bytes":14049280},"iperf_origin":{"ticks":70,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":118724102,"rx_packets":184267,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":356717285,"tx_packets":317387,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6613210,"rx_packets":22452,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":806150,"NoPorts":25,"InErrors":0,"OutDatagrams":121074,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":156876,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":311735,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":343223797,"rx_packets":562065,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":343223797,"tx_packets":562065,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":30374452,"rx_packets":159079,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2112,"tx_bytes":355656019,"tx_packets":311821,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":269798429,"rx_packets":245967,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":2251036,"rx_packets":22185,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":56214872,"tx_packets":78680,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":244387,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":269819367,"tx_packets":245986,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":2304,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":9001584126,"sample_span_ns":8079816,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8754,"nice":2,"system":8303,"idle":713931,"iowait":722,"irq":2150,"softirq":1347,"steal":1427,"guest":0,"guest_nice":0},"cpu0":{"user":4511,"nice":2,"system":4156,"idle":356908,"iowait":358,"irq":1100,"softirq":586,"steal":712,"guest":0,"guest_nice":0},"cpu1":{"user":4242,"nice":0,"system":4146,"idle":357022,"iowait":364,"irq":1049,"softirq":761,"steal":715,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":500,"threads":9,"rss_bytes":30281728},"trusttunnel_server":{"ticks":436,"threads":3,"rss_bytes":14049280},"iperf_origin":{"ticks":79,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":119471527,"rx_packets":188227,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":365367720,"tx_packets":324898,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6615313,"rx_packets":22460,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":3898,"tx_packets":40,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":826004,"NoPorts":25,"InErrors":0,"OutDatagrams":124162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":160824,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":319235,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":351593713,"rx_packets":576026,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":351593713,"tx_packets":576026,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":31120876,"rx_packets":163030,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2114,"tx_bytes":364311947,"tx_packets":319324,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":276325575,"rx_packets":251890,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":2551644,"rx_packets":25283,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":63893272,"tx_packets":89543,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":250300,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":618979,"rx_packets":2279,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":276336595,"tx_packets":251900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":6912,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]},
+      {"elapsed_ns":10000481230,"sample_span_ns":37293772,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":8801,"nice":2,"system":8408,"idle":713951,"iowait":722,"irq":2158,"softirq":1363,"steal":1428,"guest":0,"guest_nice":0},"cpu0":{"user":4537,"nice":2,"system":4210,"idle":356917,"iowait":358,"irq":1105,"softirq":592,"steal":712,"guest":0,"guest_nice":0},"cpu1":{"user":4264,"nice":0,"system":4197,"idle":357033,"iowait":364,"irq":1053,"softirq":771,"steal":716,"guest":0,"guest_nice":0}},"cpu_pressure":null,"processes":{"exit_hysteria2":{"ticks":556,"threads":9,"rss_bytes":30281728},"trusttunnel_server":{"ticks":485,"threads":3,"rss_bytes":14049280},"iperf_origin":{"ticks":88,"threads":2,"rss_bytes":4440064},"origin_fixture":{"ticks":11,"threads":2,"rss_bytes":19996672}},"host_net":{"udp":{"InDatagrams":162,"NoPorts":0,"InErrors":0,"OutDatagrams":162,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":8,"MemErrors":0},"udp6":{"Udp6InDatagrams":2,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":2,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":172691,"rx_packets":900,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":172691,"tx_packets":900,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":120197056,"rx_packets":192181,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":373920967,"tx_packets":332485,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"secondary_nic":{"rx_bytes":6616107,"rx_packets":22468,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":4008,"tx_packets":41,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":845317,"NoPorts":25,"InErrors":0,"OutDatagrams":127094,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":164746,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":326800,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":359824737,"rx_packets":589438,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":359824737,"tx_packets":589438,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":31842490,"rx_packets":166954,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2115,"tx_bytes":372859852,"tx_packets":326893,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":282804233,"rx_packets":257769,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":618979,"tx_packets":2279,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"wireguard":{"rx_bytes":2835292,"rx_packets":28205,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":71465112,"tx_packets":100033,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"origin_net":{"udp":{"InDatagrams":243,"NoPorts":0,"InErrors":0,"OutDatagrams":256184,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":0,"MemErrors":0},"udp6":{"Udp6InDatagrams":0,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":0,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":0,"rx_packets":0,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":0,"tx_packets":0,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"origin_link":{"rx_bytes":619701,"rx_packets":2282,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":282817523,"tx_packets":257782,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":55418,"bytes":60293728},"interserver_rx":{"packets":36693,"bytes":6452499},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":1,"bytes":32},"interserver_tx":{"packets":70757,"bytes":79667128},"outer_tx_dropped":{"packets":0,"bytes":0}},"wireguard_bytes":{"rx":2836508,"tx":71474920},"trusttunnel_metrics":{"client_sessions_http2":0,"inbound_traffic_bytes_http2":58553333,"outbound_tcp_sockets":0,"outbound_traffic_bytes_http2":80156,"outbound_udp_sockets":0,"process_cpu_seconds_total":4,"process_max_fds":1048576,"process_open_fds":14,"process_resident_memory_bytes":14049280,"process_threads":3,"process_virtual_memory_bytes":24911872},"trusttunnel_tcp":[],"trusttunnel_udp_sockets":[{"socket":1,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":3,"protocol":"udp","peer":"iperf_origin","receive_queue":0,"transmit_queue":0,"drops":0},{"socket":2,"protocol":"udp","peer":"other","receive_queue":0,"transmit_queue":0,"drops":0}]}
+    ],
+    "client": [
+      {"elapsed_ns":0,"sample_span_ns":8836909,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":3992,"nice":9,"system":2527,"idle":728019,"iowait":385,"irq":0,"softirq":462,"steal":570,"guest":0,"guest_nice":0},"cpu0":{"user":1779,"nice":6,"system":1247,"idle":364322,"iowait":187,"irq":0,"softirq":145,"steal":266,"guest":0,"guest_nice":0},"cpu1":{"user":2213,"nice":3,"system":1279,"idle":363696,"iowait":197,"irq":0,"softirq":316,"steal":304,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":2.62,"avg60":4.3,"avg300":1.46,"total":11976693},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":16,"threads":8,"rss_bytes":65449984}},"host_net":{"udp":{"InDatagrams":2602,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1661,"MemErrors":0},"udp6":{"Udp6InDatagrams":2014,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":327251865,"rx_packets":229558,"rx_errors":0,"rx_dropped":1745,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":17669875,"tx_packets":63393,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":200501,"NoPorts":0,"InErrors":0,"OutDatagrams":200547,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":201564,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":57158,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":217215672,"rx_packets":200682,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":217215672,"tx_packets":200682,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":236158473,"rx_packets":203728,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2104,"tx_bytes":5828059,"tx_packets":57224,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"client_leg_rx":{"packets":137,"bytes":25701},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"client_leg_tx":{"packets":140,"bytes":26845},"outer_tx_dropped":{"packets":0,"bytes":0}}},
+      {"elapsed_ns":1000465162,"sample_span_ns":1401336,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4021,"nice":9,"system":2542,"idle":728165,"iowait":386,"irq":0,"softirq":466,"steal":571,"guest":0,"guest_nice":0},"cpu0":{"user":1793,"nice":6,"system":1254,"idle":364397,"iowait":187,"irq":0,"softirq":147,"steal":266,"guest":0,"guest_nice":0},"cpu1":{"user":2227,"nice":3,"system":1288,"idle":363767,"iowait":198,"irq":0,"softirq":319,"steal":304,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":2.62,"avg60":4.3,"avg300":1.46,"total":12048881},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":37,"threads":8,"rss_bytes":71204864},"iperf_client":{"ticks":4,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2602,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1661,"MemErrors":0},"udp6":{"Udp6InDatagrams":2014,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":329745063,"rx_packets":231715,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":17739108,"tx_packets":64021,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":202609,"NoPorts":0,"InErrors":0,"OutDatagrams":202655,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":203688,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":57756,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":219509099,"rx_packets":202805,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":219509099,"tx_packets":202805,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":238647466,"rx_packets":205854,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2106,"tx_bytes":5887476,"tx_packets":57822,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":2000331329,"sample_span_ns":1385836,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4054,"nice":9,"system":2564,"idle":728290,"iowait":386,"irq":0,"softirq":478,"steal":572,"guest":0,"guest_nice":0},"cpu0":{"user":1807,"nice":6,"system":1267,"idle":364460,"iowait":187,"irq":0,"softirq":151,"steal":267,"guest":0,"guest_nice":0},"cpu1":{"user":2247,"nice":3,"system":1297,"idle":363830,"iowait":198,"irq":0,"softirq":327,"steal":305,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":3.41,"avg60":4.39,"avg300":1.5,"total":12190994},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":89,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":9,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2602,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1661,"MemErrors":0},"udp6":{"Udp6InDatagrams":2014,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":336633022,"rx_packets":237600,"rx_errors":0,"rx_dropped":1746,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":17904650,"tx_packets":65679,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":208442,"NoPorts":0,"InErrors":0,"OutDatagrams":208488,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":209560,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":59401,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":225857579,"rx_packets":208640,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":225857579,"tx_packets":208640,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":245537607,"rx_packets":211729,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2108,"tx_bytes":6049945,"tx_packets":59468,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":3000435141,"sample_span_ns":9721719,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4088,"nice":9,"system":2588,"idle":728416,"iowait":386,"irq":0,"softirq":487,"steal":572,"guest":0,"guest_nice":0},"cpu0":{"user":1825,"nice":6,"system":1280,"idle":364523,"iowait":187,"irq":0,"softirq":152,"steal":267,"guest":0,"guest_nice":0},"cpu1":{"user":2263,"nice":3,"system":1307,"idle":363892,"iowait":198,"irq":0,"softirq":335,"steal":305,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":3.41,"avg60":4.39,"avg300":1.5,"total":12333004},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":141,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":15,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2602,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1661,"MemErrors":0},"udp6":{"Udp6InDatagrams":2014,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":343496631,"rx_packets":243456,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18069365,"tx_packets":67330,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":214255,"NoPorts":0,"InErrors":0,"OutDatagrams":214301,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":215400,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":61037,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":232178859,"rx_packets":214450,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":232178859,"tx_packets":214450,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":252403404,"rx_packets":217575,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2108,"tx_bytes":6211189,"tx_packets":61103,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"client_leg_rx":{"packets":14007,"bytes":16108078},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"client_leg_tx":{"packets":4027,"bytes":356348},"outer_tx_dropped":{"packets":0,"bytes":0}}},
+      {"elapsed_ns":4000200911,"sample_span_ns":989451,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4124,"nice":9,"system":2617,"idle":728536,"iowait":386,"irq":0,"softirq":496,"steal":573,"guest":0,"guest_nice":0},"cpu0":{"user":1842,"nice":6,"system":1295,"idle":364583,"iowait":187,"irq":0,"softirq":154,"steal":267,"guest":0,"guest_nice":0},"cpu1":{"user":2282,"nice":3,"system":1321,"idle":363952,"iowait":198,"irq":0,"softirq":342,"steal":305,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":5.15,"avg60":4.67,"avg300":1.57,"total":12481213},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":192,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":20,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2602,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1663,"MemErrors":0},"udp6":{"Udp6InDatagrams":2014,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":350404471,"rx_packets":249364,"rx_errors":0,"rx_dropped":1747,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18240530,"tx_packets":68975,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":220098,"NoPorts":0,"InErrors":0,"OutDatagrams":220148,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":221289,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":62663,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":238548011,"rx_packets":220304,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":238548011,"tx_packets":220304,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":259306904,"rx_packets":223460,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2110,"tx_bytes":6373591,"tx_packets":62729,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":5000371585,"sample_span_ns":1171121,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4157,"nice":9,"system":2640,"idle":728661,"iowait":386,"irq":0,"softirq":502,"steal":574,"guest":0,"guest_nice":0},"cpu0":{"user":1857,"nice":6,"system":1306,"idle":364648,"iowait":187,"irq":0,"softirq":156,"steal":268,"guest":0,"guest_nice":0},"cpu1":{"user":2300,"nice":3,"system":1334,"idle":364013,"iowait":198,"irq":0,"softirq":346,"steal":306,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":5.15,"avg60":4.67,"avg300":1.57,"total":12616850},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":245,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":26,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2605,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1663,"MemErrors":0},"udp6":{"Udp6InDatagrams":2017,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":357356747,"rx_packets":255314,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18413103,"tx_packets":70672,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":225986,"NoPorts":0,"InErrors":0,"OutDatagrams":226032,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":227203,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":64344,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":244945451,"rx_packets":226184,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":244945451,"tx_packets":226184,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":266253644,"rx_packets":229382,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2110,"tx_bytes":6542957,"tx_packets":64413,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":6000257228,"sample_span_ns":940162,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4188,"nice":9,"system":2665,"idle":728785,"iowait":387,"irq":0,"softirq":511,"steal":575,"guest":0,"guest_nice":0},"cpu0":{"user":1872,"nice":6,"system":1318,"idle":364710,"iowait":188,"irq":0,"softirq":159,"steal":268,"guest":0,"guest_nice":0},"cpu1":{"user":2315,"nice":3,"system":1346,"idle":364075,"iowait":198,"irq":0,"softirq":351,"steal":306,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":6.75,"avg60":4.97,"avg300":1.66,"total":12760198},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":297,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":31,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2610,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1663,"MemErrors":0},"udp6":{"Udp6InDatagrams":2022,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":364260507,"rx_packets":261219,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18581596,"tx_packets":72327,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":231830,"NoPorts":0,"InErrors":0,"OutDatagrams":231876,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":233081,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":65980,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":251300459,"rx_packets":232025,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":251300459,"tx_packets":232025,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":273144570,"rx_packets":235253,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2110,"tx_bytes":6707500,"tx_packets":66048,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":7000513515,"sample_span_ns":1555676,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4220,"nice":9,"system":2689,"idle":728908,"iowait":387,"irq":0,"softirq":524,"steal":575,"guest":0,"guest_nice":0},"cpu0":{"user":1889,"nice":6,"system":1330,"idle":364774,"iowait":188,"irq":0,"softirq":162,"steal":268,"guest":0,"guest_nice":0},"cpu1":{"user":2331,"nice":3,"system":1358,"idle":364134,"iowait":198,"irq":0,"softirq":361,"steal":306,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":6.75,"avg60":4.97,"avg300":1.66,"total":12910099},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":351,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":36,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2611,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1663,"MemErrors":0},"udp6":{"Udp6InDatagrams":2023,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":371223619,"rx_packets":267169,"rx_errors":0,"rx_dropped":1748,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18762600,"tx_packets":74108,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":237726,"NoPorts":0,"InErrors":0,"OutDatagrams":237772,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":239021,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":67749,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":257726187,"rx_packets":237931,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":257726187,"tx_packets":237931,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":280117362,"rx_packets":241198,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2111,"tx_bytes":6885532,"tx_packets":67818,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":8000456597,"sample_span_ns":1378332,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4251,"nice":9,"system":2713,"idle":729033,"iowait":387,"irq":0,"softirq":535,"steal":576,"guest":0,"guest_nice":0},"cpu0":{"user":1905,"nice":6,"system":1341,"idle":364837,"iowait":188,"irq":0,"softirq":166,"steal":269,"guest":0,"guest_nice":0},"cpu1":{"user":2345,"nice":3,"system":1372,"idle":364196,"iowait":198,"irq":0,"softirq":369,"steal":307,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":8.06,"avg60":5.27,"avg300":1.74,"total":13054277},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":405,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":42,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2612,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1663,"MemErrors":0},"udp6":{"Udp6InDatagrams":2024,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":378198587,"rx_packets":273131,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":18934901,"tx_packets":75802,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":243613,"NoPorts":0,"InErrors":0,"OutDatagrams":243675,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":244951,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":69427,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":264139947,"rx_packets":243826,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":264139947,"tx_packets":243826,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":287076652,"rx_packets":247126,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2111,"tx_bytes":7054361,"tx_packets":69496,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":9000354654,"sample_span_ns":1204162,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4286,"nice":9,"system":2737,"idle":729155,"iowait":387,"irq":0,"softirq":544,"steal":577,"guest":0,"guest_nice":0},"cpu0":{"user":1923,"nice":6,"system":1355,"idle":364901,"iowait":188,"irq":0,"softirq":168,"steal":269,"guest":0,"guest_nice":0},"cpu1":{"user":2363,"nice":3,"system":1382,"idle":364253,"iowait":198,"irq":0,"softirq":375,"steal":307,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":8.06,"avg60":5.27,"avg300":1.74,"total":13199118},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":460,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":48,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2614,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1665,"MemErrors":0},"udp6":{"Udp6InDatagrams":2026,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":385156669,"rx_packets":279072,"rx_errors":0,"rx_dropped":1749,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":19113206,"tx_packets":77556,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":249513,"NoPorts":0,"InErrors":0,"OutDatagrams":249559,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":250872,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":71168,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":270547179,"rx_packets":249715,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":270547179,"tx_packets":249715,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":294030360,"rx_packets":253048,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2113,"tx_bytes":7229395,"tx_packets":71236,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}}},
+      {"elapsed_ns":10000207437,"sample_span_ns":7019900,"clock_ticks_per_second":100,"cpu":{"cpu":{"user":4325,"nice":9,"system":2761,"idle":729276,"iowait":387,"irq":0,"softirq":555,"steal":577,"guest":0,"guest_nice":0},"cpu0":{"user":1945,"nice":6,"system":1366,"idle":364962,"iowait":188,"irq":0,"softirq":171,"steal":269,"guest":0,"guest_nice":0},"cpu1":{"user":2380,"nice":3,"system":1394,"idle":364313,"iowait":198,"irq":0,"softirq":383,"steal":307,"guest":0,"guest_nice":0}},"cpu_pressure":{"some":{"avg10":9.14,"avg60":5.55,"avg300":1.83,"total":13351229},"full":{"avg10":0.0,"avg60":0.0,"avg300":0.0,"total":0}},"processes":{"client_sing_box":{"ticks":512,"threads":8,"rss_bytes":73371648},"iperf_client":{"ticks":53,"threads":2,"rss_bytes":4489216}},"host_net":{"udp":{"InDatagrams":2614,"NoPorts":1,"InErrors":0,"OutDatagrams":244,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1665,"MemErrors":0},"udp6":{"Udp6InDatagrams":2026,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":30,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":5306,"rx_packets":48,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":5306,"tx_packets":48,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"primary_nic":{"rx_bytes":392098034,"rx_packets":285004,"rx_errors":0,"rx_dropped":1750,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":19285826,"tx_packets":79251,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"role_net":{"udp":{"InDatagrams":255397,"NoPorts":0,"InErrors":0,"OutDatagrams":255443,"RcvbufErrors":0,"SndbufErrors":0,"InCsumErrors":0,"IgnoredMulti":1,"MemErrors":0},"udp6":{"Udp6InDatagrams":256784,"Udp6NoPorts":0,"Udp6InErrors":0,"Udp6OutDatagrams":72840,"Udp6RcvbufErrors":0,"Udp6SndbufErrors":0,"Udp6InCsumErrors":0,"Udp6IgnoredMulti":0,"Udp6MemErrors":0},"interfaces":{"loopback":{"rx_bytes":276943531,"rx_packets":255594,"rx_errors":0,"rx_dropped":0,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":0,"tx_bytes":276943531,"tx_packets":255594,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0},"overlay_uplink":{"rx_bytes":300969753,"rx_packets":258961,"rx_errors":0,"rx_dropped":36,"rx_fifo":0,"rx_frame":0,"rx_compressed":0,"rx_multicast":2113,"tx_bytes":7397773,"tx_packets":72910,"tx_errors":0,"tx_dropped":0,"tx_fifo":0,"tx_collisions":0,"tx_carrier":0,"tx_compressed":0}}},"packet_counters":{"origin_udp_before_trusttunnel_socket":{"packets":0,"bytes":0},"client_leg_rx":{"packets":55388,"bytes":64098259},"outer_rx_dropped":{"packets":0,"bytes":0},"trusttunnel_udp_toward_origin":{"packets":0,"bytes":0},"client_leg_tx":{"packets":15828,"bytes":1377206},"outer_tx_dropped":{"packets":0,"bytes":0}}}
+    ]
+  }
+}

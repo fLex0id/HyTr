@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "measurement_count": 24,
+  "valid_measurement_count": 23,
+  "variants": {
+    "A": "0.4.6",
+    "B": "0.4.7"
+  },
+  "binary_sha256": {
+    "0.4.6": [
+      "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53",
+      {
+        "hytr-transport": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "trusttunnel": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "sing-box": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+        "trusttunnel-client": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826"
+      }
+    ],
+    "0.4.7": [
+      "eee801942a8440135ac05f20d46988b68d55726dda0153b79ef2aeb9bd142a2a",
+      {
+        "hytr-transport": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "trusttunnel": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "sing-box": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+        "trusttunnel-client": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826"
+      }
+    ]
+  },
+  "units": {
+    "latency": "ms",
+    "bitrate": "bit/s unless named Mbps",
+    "observation_time": "ns relative to first sample on that role",
+    "management_time": "ns relative to first check in that slot",
+    "memory": "bytes unless named MiB"
+  },
+  "cleanup_checks": {
+    "gateway": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "transient_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    },
+    "exit": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "transient_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    },
+    "client": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "transient_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    }
+  },
+  "measurements": [
+    {
+      "slot": 1,
+      "rate_mbps": 50,
+      "pair": 1,
+      "variant": "A",
+      "valid": true,
+      "file": "01-50-1-A.json"
+    },
+    {
+      "slot": 2,
+      "rate_mbps": 50,
+      "pair": 1,
+      "variant": "B",
+      "valid": true,
+      "file": "02-50-1-B.json"
+    },
+    {
+      "slot": 3,
+      "rate_mbps": 50,
+      "pair": 2,
+      "variant": "B",
+      "valid": false,
+      "file": "03-50-2-B.json"
+    },
+    {
+      "slot": 4,
+      "rate_mbps": 50,
+      "pair": 2,
+      "variant": "A",
+      "valid": true,
+      "file": "04-50-2-A.json"
+    },
+    {
+      "slot": 5,
+      "rate_mbps": 50,
+      "pair": 3,
+      "variant": "A",
+      "valid": true,
+      "file": "05-50-3-A.json"
+    },
+    {
+      "slot": 6,
+      "rate_mbps": 50,
+      "pair": 3,
+      "variant": "B",
+      "valid": true,
+      "file": "06-50-3-B.json"
+    },
+    {
+      "slot": 7,
+      "rate_mbps": 100,
+      "pair": 1,
+      "variant": "A",
+      "valid": true,
+      "file": "07-100-1-A.json"
+    },
+    {
+      "slot": 8,
+      "rate_mbps": 100,
+      "pair": 1,
+      "variant": "B",
+      "valid": true,
+      "file": "08-100-1-B.json"
+    },
+    {
+      "slot": 9,
+      "rate_mbps": 100,
+      "pair": 2,
+      "variant": "B",
+      "valid": true,
+      "file": "09-100-2-B.json"
+    },
+    {
+      "slot": 10,
+      "rate_mbps": 100,
+      "pair": 2,
+      "variant": "A",
+      "valid": true,
+      "file": "10-100-2-A.json"
+    },
+    {
+      "slot": 11,
+      "rate_mbps": 100,
+      "pair": 3,
+      "variant": "A",
+      "valid": true,
+      "file": "11-100-3-A.json"
+    },
+    {
+      "slot": 12,
+      "rate_mbps": 100,
+      "pair": 3,
+      "variant": "B",
+      "valid": true,
+      "file": "12-100-3-B.json"
+    },
+    {
+      "slot": 13,
+      "rate_mbps": 150,
+      "pair": 1,
+      "variant": "A",
+      "valid": true,
+      "file": "13-150-1-A.json"
+    },
+    {
+      "slot": 14,
+      "rate_mbps": 150,
+      "pair": 1,
+      "variant": "B",
+      "valid": true,
+      "file": "14-150-1-B.json"
+    },
+    {
+      "slot": 15,
+      "rate_mbps": 150,
+      "pair": 2,
+      "variant": "B",
+      "valid": true,
+      "file": "15-150-2-B.json"
+    },
+    {
+      "slot": 16,
+      "rate_mbps": 150,
+      "pair": 2,
+      "variant": "A",
+      "valid": true,
+      "file": "16-150-2-A.json"
+    },
+    {
+      "slot": 17,
+      "rate_mbps": 150,
+      "pair": 3,
+      "variant": "A",
+      "valid": true,
+      "file": "17-150-3-A.json"
+    },
+    {
+      "slot": 18,
+      "rate_mbps": 150,
+      "pair": 3,
+      "variant": "B",
+      "valid": true,
+      "file": "18-150-3-B.json"
+    },
+    {
+      "slot": 19,
+      "rate_mbps": 200,
+      "pair": 1,
+      "variant": "A",
+      "valid": true,
+      "file": "19-200-1-A.json"
+    },
+    {
+      "slot": 20,
+      "rate_mbps": 200,
+      "pair": 1,
+      "variant": "B",
+      "valid": true,
+      "file": "20-200-1-B.json"
+    },
+    {
+      "slot": 21,
+      "rate_mbps": 200,
+      "pair": 2,
+      "variant": "B",
+      "valid": true,
+      "file": "21-200-2-B.json"
+    },
+    {
+      "slot": 22,
+      "rate_mbps": 200,
+      "pair": 2,
+      "variant": "A",
+      "valid": true,
+      "file": "22-200-2-A.json"
+    },
+    {
+      "slot": 23,
+      "rate_mbps": 200,
+      "pair": 3,
+      "variant": "A",
+      "valid": true,
+      "file": "23-200-3-A.json"
+    },
+    {
+      "slot": 24,
+      "rate_mbps": 200,
+      "pair": 3,
+      "variant": "B",
+      "valid": true,
+      "file": "24-200-3-B.json"
+    }
+  ]
+}
