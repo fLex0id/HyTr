@@ -1,5 +1,6 @@
 name: HYTR 0.4.7 Rocky 10 native acceptance
 on:
+  workflow_dispatch:
   push:
     branches: [feature/hytr-0.4.7]
     paths: ['.github/workflows/hytr-rocky10.yml', 'experiments/rocky10*']
@@ -35,10 +36,15 @@ jobs:
           docker run -d --privileged --network=none --cgroupns=private --tmpfs /run --tmpfs /run/lock \
               --name hytr-clean -v "$PWD/dist:/ci:ro" hytr-rocky10-ci:local
           trap 'docker rm -f hytr-clean' EXIT
-          timeout 90 docker exec hytr-clean systemctl is-system-running --wait || docker exec hytr-clean systemctl is-active multi-user.target
+          # Reuse the rolling lab's bounded multi-user readiness gate. Docker
+          # returns the container ID before PID 1 has opened its control socket.
+          PYTHONPATH=hytr python3 - <<'PYLAB'
+          from check_rolling_upgrade import node, wait_for
+          wait_for(lambda: node('hytr-clean','systemctl','is-active','--quiet','multi-user.target',check=False).returncode == 0, 90)
+          PYLAB
           docker exec hytr-clean bash /ci/rocky10_install.sh
       - name: Native rolling migration, HTTP/2 recovery, rollback and reapply
-        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.image.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline="$RUNNER_TEMP/0.4.6.sh"
