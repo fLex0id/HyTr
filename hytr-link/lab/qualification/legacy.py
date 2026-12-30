@@ -105,6 +105,7 @@ class ExactA:
         for ip in ("93.184.216.35/24","198.19.0.1/24","2001:db8:20::1/64"):
             self.node("e","ip","addr","add",ip,"dev","hyrwo0",*(["nodad"] if ":" in ip else []))
         self.node("e","ip","link","set","hyrwo0","mtu",str(self.stand.a.mtu),"up")
+        self.node("e","sysctl","-w","net.ipv4.ip_forward=1")
         for ip in ("93.184.216.34/24","198.19.0.2/24","198.19.0.3/24","2001:db8:20::2/64","2001:db8:20::3/64"):
             run("ip","-n",self.origin,"addr","add",ip,"dev",b,*(["nodad"] if ":" in ip else []))
         run("ip","-n",self.origin,"link","set",b,"mtu",str(self.stand.a.mtu),"up");run("ip","-n",self.origin,"route","add","default","via","93.184.216.35")
@@ -131,10 +132,15 @@ class ExactA:
         until=time.monotonic()+10
         while not ready.exists() and time.monotonic()<until:time.sleep(.1)
         if not ready.exists():raise RuntimeError("A origin failed")
-    def sizes(self):
+    def set_mtu(self,mtu):
+        self.node("g","ip","link","set","hyrwg0","mtu",str(mtu))
+        self.node("e","ip","link","set","hyrwe0","mtu",str(mtu))
+        self.node("e","ip","link","set","hyrwo0","mtu",str(mtu))
+        run("ip","-n",self.origin,"link","set","qa-x"+str(os.getpid()),"mtu",str(mtu))
+    def sizes(self,mtu=1280):
         # Original stock test-in; exact same user datagrams; no patched A.
         result=self.node("g","python3","/qual/functional.py","sizes","--port","18080","--ip",O4,"--count","1000","--output","/tmp/A-sizes.json",timeout=900)
-        v=json.loads(self.node("g","cat","/tmp/A-sizes.json"));record(self.out/"A-sizes.json",v);return v
+        v=json.loads(self.node("g","cat","/tmp/A-sizes.json"));record(self.out/f"A-sizes-{mtu}.json",v);return v
     def close(self):
         for p in self.jobs:self.stand.stop(p)
         for n in self.containers:subprocess.run(["docker","rm","-f",n],check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,timeout=30)

@@ -199,6 +199,7 @@ git clone --branch development/hytr-link-stage2 https://github.com/fLex0id/HyTr.
 cd HyTr-stage2
 # Checkout the exact kit revision recorded by the architect; not a moving HEAD.
 git checkout --detach KIT_REVISION
+sha256sum -c hytr-link/lab/qualification/KIT-SHA256SUMS
 git worktree add --detach /opt/hytr-qual-A 4b2a34fb35838f2325fddd6d52a5bb987a5bea5e
 sudo env PATH="$PATH" bash hytr-link/lab/qualification/prepare.sh /opt/hytr-qual-bin
 sudo env HYTR_LINK_DISPOSABLE=YES PATH="$PATH" python3 hytr-link/lab/qualification/legacy.py \

@@ -5,7 +5,9 @@ set -euo pipefail
 rel=$(awk -F: '$1=="0" {print $3}' /proc/self/cgroup)
 [[ "$rel" == /system.slice/hytr-link-qual-*.service ]]
 cg="/sys/fs/cgroup$rel"
-[[ -d $cg && $(cat "$cg/cgroup.procs") == $$ ]]
+[[ -d $cg ]]
+mapfile -t pids < "$cg/cgroup.procs"
+[[ ${#pids[@]} == 1 && ${pids[0]} == $$ ]]
 mkdir "$cg/manager"
 echo $$ > "$cg/manager/cgroup.procs"
 echo '+cpu +memory +cpuset' > "$cg/cgroup.subtree_control"

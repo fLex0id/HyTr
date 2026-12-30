@@ -195,18 +195,20 @@ class Qualification(Stand):
                 raise Inconclusive("new endpoint loss with unresolved residual "+str(key))
         return s
     def u0(self):
-        for path in ("under","origin"):
+        for path,family in (("under",6),("origin",4),("origin",6)):
             for direction in ("up","down"):
-                p=dict(positions()[0],name="ceiling-"+path,direction=direction,size=1200,pps=60000,flows=8,warmup_s=1,marked_s=3,drain_s=2,path=path)
+                p=dict(positions()[0],name="ceiling-"+path+str(family),direction=direction,size=1200,pps=60000,flows=8,warmup_s=1,marked_s=3,drain_s=2,path=path,origin_family=family)
                 s=self.position("U0",p,"raw")
                 dev=("o-origin" if direction=="up" else "e-origin") if path=="origin" else ("e-under" if direction=="up" else "g-under")
                 l3=sum(v.get("marked_l3_bytes",0) for v in s["boundaries"]["capture"][dev]["by_direction"].values())
-                self.capacity[(path,direction)]=l3*8/p["marked_s"]/1e6
+                value=l3*8/p["marked_s"]/1e6
+                self.capacity[(path,direction)]=min(self.capacity.get((path,direction),value),value)
                 require(self.capacity[(path,direction)]>0,"raw capacity not measured")
         for p in positions():self.position("U0",p,"outer")
-        for d in ("up","down"):
-            p=dict(positions()[0],name="raw-large-origin",direction=d,size=4096,flows=8,pps=1000,path="origin")
-            self.position("U0",p,"raw")
+        for family in (4,6):
+            for d in ("up","down"):
+                p=dict(positions()[0],name="raw-large-origin"+str(family),direction=d,size=4096,flows=8,pps=1000,path="origin",origin_family=family)
+                self.position("U0",p,"raw")
         for p in self.impairment_profiles():
             measured=self.position("U0",p,"outer")
             require(not any(measured["boundaries"]["kernel_pressure"].values()),"impairment control confounded by OS")
@@ -301,18 +303,35 @@ class Qualification(Stand):
         self.stop_guarded()
         self.legacy=legacy.ExactA(self,self.a.legacy_inputs,self.out/"U3")
         try:
-            self.legacy.start();a=self.legacy.sizes()
+            self.legacy.start();a=self.legacy.sizes(1280);self.legacy.set_mtu(1500);a1500=self.legacy.sizes(1500)
         finally:self.legacy.close();self.legacy=None
-        for b in (sizes,sizes1500):
+        for a,b in ((a,sizes),(a1500,sizes1500)):
             require(len(a)==len(b),"A/B size evidence incomplete")
             for x,y in zip(a,b):
                 require(x["size"]==y["size"],"A/B size matrix mismatch")
                 if x["echoed"]:
                     require(x["offered"]==x["attempted"]==y["attempted"],"A/B size evidence incomplete")
                     require(y["echoed"]/y["offered"]>=x["echoed"]/x["offered"]-.005,"A-accepted size incompatible B",Failure)
-        self.live("dual");self.func("sizes","native-ipv6-sizes",ip=O6,count=1000,timeout=900);self.stop_guarded();self.live("ordinary4")
+        self.live("dual")
+        for mtu in (1280,1500):
+            self.switch_mtu(mtu)
+            v=self.func("sizes",f"native-ipv6-sizes-{mtu}",ip=O6,count=1000,timeout=900)
+            require(all(x["echoed"]>0 for x in v if x["size"]<=4096),"native IPv6 required UDP sizes/zero failed",Failure)
+        self.switch_mtu(1280);self.stop_guarded();self.live("ordinary4")
     def p2p3(self):
-        idle=self.status("g");self.snapshot(self.out/"P2P3"/"idle-before.json")
+        def resources():
+            result={}
+            for r in ("g","e"):
+                rss=fd=0
+                for pid in (self.cg[r]/"cgroup.procs").read_text().split():
+                    pr=pathlib.Path("/proc")/pid
+                    try:
+                        rss+=int(next((l.split()[1] for l in (pr/"status").read_text().splitlines() if l.startswith("VmRSS:")),0))*1024
+                        fd+=len(list((pr/"fd").iterdir()))
+                    except (FileNotFoundError,ProcessLookupError):pass
+                result[r]={"rss_bytes":rss,"fd":fd,"memory_peak":int((self.cg[r]/"memory.peak").read_text()),"memory_events":(self.cg[r]/"memory.events").read_text()}
+            return result
+        idle=self.status("g");idle_resources=resources();self.snapshot(self.out/"P2P3"/"idle-before.json")
         self.func("caps","association-target-caps",timeout=240)
         self.func("stale","stale-association")
         until=time.monotonic()+15
@@ -336,14 +355,23 @@ class Qualification(Stand):
         current=json.loads(self.cmd("e","ip","-j","addr","show","dev","under"))
         if not any(x.get("local")==E6 for it in current for x in it.get("addr_info",[])):self.cmd("e","ip","addr","add",E6+"/64","dev","under","nodad")
         self.wait_state("g","READY",125,before["generation"])
+        record(self.out/"P2P3"/"recovery.json",{"new_generation_s":time.monotonic()-t})
         self.func("echo","fresh-udp");self.func("tcp","fresh-tcp",count=1)
         self.func("dns","fresh-dns",timeout=50)
         run(*self.enter("g"),"python3",D/"phm_probe.py",timeout=10)
         self.snapshot(self.out/"P2P3"/"post-fault.json")
+        time.sleep(300)
         now=self.status("g");require(now["counters"]["fd_active"]<=idle["counters"]["fd_active"]+8,"idle FDs did not return",Failure)
-        record(self.out/"P2P3"/"resources-idle.json",{"before":idle,"after":now})
-        record(self.out/"P2P3"/"recovery.json",{"elapsed_s":time.monotonic()-t})
-        self.stop_guarded()
+        final_resources=resources()
+        for r,v in final_resources.items():
+            old=idle_resources[r]
+            require(v["fd"]<=old["fd"]+8 and v["rss_bytes"]<=old["rss_bytes"]+max(20<<20,.1*old["rss_bytes"]),"idle resource limit exceeded",Failure)
+            require(v["memory_peak"]<=512<<20 and "oom_kill 0" in v["memory_events"],"memory cap or OOM",Failure)
+        record(self.out/"P2P3"/"resources-idle.json",{"before":idle,"after":now,"before_resources":idle_resources,"after_resources":final_resources})
+        t=time.monotonic();self.stop_guarded()
+        require(time.monotonic()-t<=5,"actual process shutdown exceeded 5s",Failure)
+        require(all(not (c/"cgroup.procs").read_text().strip() for c in self.cg.values()),"orphaned data-plane process",Failure)
+        record(self.out/"P2P3"/"shutdown.json",{"elapsed_s":time.monotonic()-t})
     def evidence(self):
         # Keep raw files and mark unknown residual rather than fitting sums.
         summaries=[]
@@ -372,6 +400,13 @@ class Qualification(Stand):
     def close(self):
         if self.legacy:self.legacy.close()
         self.stop_stock();super().close()
+        remaining=[]
+        listing=run("ip","netns","list")
+        for name in self.created:
+            if any(line.split()[0]==name for line in listing.splitlines() if line.strip()):remaining.append(name)
+        remaining.extend(str(c) for c in self.cg.values() if c.exists())
+        record(self.out/"cleanup.json",{"remaining":remaining,"status":"PASS" if not remaining else "INCONCLUSIVE"})
+        require(not remaining,"fixture cleanup incomplete")
 def main():
     a=argparse.ArgumentParser();a.add_argument("--bins",type=pathlib.Path,required=True);a.add_argument("--out",type=pathlib.Path,required=True);a.add_argument("--base",type=pathlib.Path,required=True);a.add_argument("--legacy-inputs",type=pathlib.Path,required=True);a.add_argument("--cgroup-root",required=True);v=a.parse_args();v.mtu=1280
     for name in ("bins","out","base","legacy_inputs"):setattr(v,name,getattr(v,name).resolve())

@@ -410,3 +410,30 @@ violation is FAIL. No automatic tuning, retry-until-pass or promotion.
 Use the README commands and exact immutable kit revision for the
 independent Codex VM; do not qualify on the smaller CI runner.
 Block 2B and Stage 3 remain prohibited absent architectural approval.
+
+### 8.1. New instrument workflow evidence
+
+[Run 52817201855](https://github.com/fLex0id/HyTr/actions/runs/52817201855)
+stopped before the build because the invariance check erroneously treated the
+previously accepted IPv6 `*_test.go` additions as changes to operational
+code. This was an instrument-gate error, not a product test failure.
+The corrected [run 52817734801](https://github.com/fLex0id/HyTr/actions/runs/52817734801)
+on `1bc92afdf390d1a3ccf5dc46891a712ea699d57f` completed **PASS**:
+Go 1.27.5, quic-go v0.67.0, unchanged production source and official
+sing-box 1.14.12 verified; all five binaries compiled and checksum
+verification passed. Five new analyzer regressions passed. Actual
+native flow-credit-blocked Write released in **84.127 µs** after closure,
+while the independent DATAGRAM delivered successfully. This confirms a
+new transport-only instrument, not complete control-path or UDP
+qualification of the MVP. The old accepted component and IPv6 workflows
+were not rerun. No privileged full qualification or owner VPS access.
+
+The final handoff additionally records P1 ingress packet captures (so an
+unauthorized TCP SYN is not hidden by a missing application payload),
+route/NAT diagnostic tuples, actual cleartext logical sequence sets at
+the SOCKS UDP and origin link boundaries (no SOCKS TCP credentials in
+capture), both MTUs for A-size and native IPv6 checks, and explicit
+cgroup/namespace teardown and idle resource evidence. These additions
+must be exercised on the dedicated VM; their presence is not a measured
+PASS. Resource and path adequacy are evaluated against the accepted
+specification, not tuned to force success.

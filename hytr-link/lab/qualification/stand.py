@@ -170,11 +170,13 @@ class Stand:
             for r in order:
                 action="send" if r==sender else "receive"
                 addr=G6 if r=="g" else E6;peer=E6 if r=="g" else G6
-                if p.get("path")=="origin":addr,peer=(EO6,O6) if r=="e" else (O6,EO6)
+                if p.get("path")=="origin":
+                    aa,bb=(EO4,O4) if p.get("origin_family")==4 else (EO6,O6)
+                    addr,peer=(aa,bb) if r=="e" else (bb,aa)
                 opts=["--action",action,"--out",str(path),"--start",str(start),"--flows",str(p["flows"]),"--size",str(p["size"]),"--pps",str(p["pps"]),"--pacing",p["mode"],"--seed",str(p["seed"]),"--warm",str(p["warmup_s"]),"--marked",str(p["marked_s"]),"--drain",str(p["drain_s"]),"--origin",f"{O4}:30000"]
                 if mode in ("raw","outer","quic"):
                     port=24443 if mode=="quic" else 31000
-                    args=[*self.ns(r),self.bins/"hytr-load","--mode",mode,"--role","gateway" if r=="g" else "exit","--local",f"[{addr}]:{port}","--peer",f"[{peer}]:{port}","--keys",self.keys,*opts]
+                    args=[*self.ns(r),self.bins/"hytr-load","--mode",mode,"--role","gateway" if r=="g" else "exit","--local",(f"[{addr}]:{port}" if ":" in addr else f"{addr}:{port}"),"--peer",(f"[{peer}]:{port}" if ":" in peer else f"{peer}:{port}"),"--keys",self.keys,*opts]
                     if p.get("qlog"):args=[*self.ns(r),"env",f"QLOGDIR={path}/qlog",*args[len(self.ns(r)):]]
                     if r=="o" and not self.smoke:args=["taskset","-c",",".join(map(str,self.cpus[4:])),*args]
                     proc=self.spawn(args,path/(r+".log"),role=r)
