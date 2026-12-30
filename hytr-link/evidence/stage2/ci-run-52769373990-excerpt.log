@@ -1,0 +1,42 @@
+2026-12-30T14:24:53.4014888Z === RUN   TestStrictJSON
+2026-12-30T14:24:53.4015302Z --- PASS: TestStrictJSON (0.00s)
+2026-12-30T14:24:53.4103201Z === RUN   TestIdentityPolicy
+2026-12-30T14:24:53.4103664Z --- PASS: TestIdentityPolicy (0.01s)
+2026-12-30T14:24:53.9117603Z === RUN   TestSOCKSFailClosedWithoutSession
+2026-12-30T14:24:53.9118096Z === RUN   TestSOCKSFailClosedWithoutSession/noauth
+2026-12-30T14:24:53.9118590Z === RUN   TestSOCKSFailClosedWithoutSession/wrong
+2026-12-30T14:24:53.9119023Z === RUN   TestSOCKSFailClosedWithoutSession/no_session
+2026-12-30T14:24:53.9119421Z --- PASS: TestSOCKSFailClosedWithoutSession (0.00s)
+2026-12-30T14:24:53.9119872Z     --- PASS: TestSOCKSFailClosedWithoutSession/noauth (0.00s)
+2026-12-30T14:24:53.9120353Z     --- PASS: TestSOCKSFailClosedWithoutSession/wrong (0.00s)
+2026-12-30T14:24:53.9120838Z     --- PASS: TestSOCKSFailClosedWithoutSession/no_session (0.00s)
+2026-12-30T14:24:53.9121310Z === RUN   TestReassemblyReorderDuplicateAndExpiry
+2026-12-30T14:24:53.9121877Z --- PASS: TestReassemblyReorderDuplicateAndExpiry (0.00s)
+2026-12-30T14:24:53.9122381Z === RUN   TestSharedQueueNoPerAssociationCapAndParkedEviction
+2026-12-30T14:24:53.9122956Z --- PASS: TestSharedQueueNoPerAssociationCapAndParkedEviction (0.00s)
+2026-12-30T14:24:53.9123442Z === RUN   TestTXSharedLimits
+2026-12-30T14:24:53.9123747Z --- PASS: TestTXSharedLimits (0.00s)
+2026-12-30T14:24:54.7463461Z === RUN   TestOfficialQUICReverseAndPin
+2026-12-30T14:24:54.7463972Z === RUN   TestOfficialQUICReverseAndPin/authorized
+2026-12-30T14:24:54.7464939Z 2026/12/30 14:24:52 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+2026-12-30T14:24:54.7465915Z === RUN   TestOfficialQUICReverseAndPin/wrong_leaf
+2026-12-30T14:24:54.7466329Z --- PASS: TestOfficialQUICReverseAndPin (0.84s)
+2026-12-30T14:24:54.7467335Z     --- PASS: TestOfficialQUICReverseAndPin/authorized (0.03s)
+2026-12-30T14:24:54.7467808Z     --- PASS: TestOfficialQUICReverseAndPin/wrong_leaf (0.81s)
+2026-12-30T14:24:54.7469428Z === RUN   TestNormativeVectors
+2026-12-30T14:24:54.7469743Z --- PASS: TestNormativeVectors (0.00s)
+2026-12-30T14:24:54.7470080Z === RUN   TestFragmentBoundaries
+2026-12-30T14:24:54.7470395Z --- PASS: TestFragmentBoundaries (0.00s)
+2026-12-30T14:24:54.7470712Z === RUN   TestMalformedAndWindow
+2026-12-30T14:24:54.7470998Z --- PASS: TestMalformedAndWindow (0.00s)
+2026-12-30T14:25:18.9140918Z gateway [['underlay', '198.18.0.1', 24443], ['wrong-port', '198.18.0.1', 24443]]
+2026-12-30T14:25:18.9209737Z 		meta skuid 62001 counter packets 6 bytes 212 drop
+2026-12-30T14:25:22.0837392Z exit [['underlay', '198.18.0.1', 24443], ['dedicated', '198.18.0.4', 23002], ['dns', '198.18.0.4', 22000]]
+2026-12-30T14:25:22.0913930Z 		meta skuid 62001 counter packets 5 bytes 182 drop
+2026-12-30T14:25:24.1778657Z NAT fixture ['control']
+2026-12-30T14:25:24.2083133Z guard smoke passed; NOT full P1
+2026-12-30T14:25:24.3785098Z configuration valid (offline; live guard not checked)
+2026-12-30T14:25:24.3825350Z 2026/12/30 14:25:24 independent guard preflight missing or invalid
+2026-12-30T14:25:24.4766287Z 2026/12/30 14:25:24 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+2026-12-30T14:25:24.6225223Z DOWN NOT_READY
+2026-12-30T14:25:24.9654180Z guard receipt, fail-closed start, local UID and shutdown smoke passed; NOT full P1

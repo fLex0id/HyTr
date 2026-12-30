@@ -60,7 +60,7 @@ used -buildvcs=false for scratch copy, not a change to product code.
 the available executor is restricted. Namespace creation attempt
 `unshare -Urn ip link show` failed at netlink access; independent scoped nft
 guard, controlled loss/RTT/MTU and the accepted cgroup shape could not be
-validated here. No actual owner VPS was used. Stand/lab negative fixture and
+validated here. No actual owner VPS was used. The approved workload generator, matched two-sided captures and cgroup/MTU configuration for the full LAN programme have not been completed on CI; available CI smoke is not the approved 360-minute matrix. Stand/lab negative fixture and
 branch-only GitHub Actions workflow are supplied for independent disposable
 runner. A workflow code path is not a test result. Subsequently the branch-only
 [GitHub Actions run 52768626921](https://github.com/fLex0id/HyTr/actions/runs/52768626921)
@@ -73,8 +73,19 @@ Exit received exactly underlay, dedicated source and configured DNS probes (3),
 blocked 5 others. No owner VPS used. The QUIC run reported receive buffer
 requested 7168 KiB, achieved 2048 KiB; this is a real constraint to record
 and isolate during U0/U1, not a basis for increasing sysctls/queues or claiming
-loss causation. The subsequent candidate extends the negative fixture with
-NAT and actual binary preflight tests; claims for that revision depend on CI.
+loss causation. The next [GitHub Actions run 52769373990](https://github.com/fLex0id/HyTr/actions/runs/52769373990)
+on commit `aabe517591e2a7e97db4691c73ce3c7d898f7673` **also completed successfully**.
+[Log excerpt](../hytr-link/evidence/stage2/ci-run-52769373990-excerpt.log).
+In controlled NAT mutation, only the unaltered positive control was received
+(the forbidden DNAT and wrong-source SNAT probes did not reach the origin).
+Real binary fixture with a fresh root-managed guard: missing receipt exit78,
+offline key/config validation, DOWN/NOT_READY, unauthorized local UID denied,
+authorized no-auth SOCKS greeting rejected, SIGTERM and Unix socket cleanup:
+PASS for this narrow negative fixture. No user operations were transmitted.
+This is meaningful partial P1 evidence but not the complete P1 matrix.
+Follow-on code adds ordinary loopback resolver support (127.0.0.53, guarded
+local route, not a bypass for dedicated mode), strict secret encoding, a
+non-installed systemd unit sample and application negotiation tests.
 
 ### 3.1 Component and negative tests actually completed
 
@@ -89,6 +100,8 @@ These are unit/component checks, not P1 completion or U2.
 | Malformed frames, sequence bitmap duplicates/late/large jump | PASS | Wire test |
 | TLS policy wrong role/pair/duplicate/expired leaf | PASS | Offline certificate validation |
 | Actual official QUIC reversed bidi stream open, both directions, 1112 B DATAGRAM, wrong leaf rejected | PASS | Local transport-only loopback, not sustained throughput |
+| Actual v1 HELLO/SELECT/READY over official QUIC, ready/not-ready, controlled shutdown | PASS | Component fixture cannot dial any user destination |
+| Ordinary configured 127.0.0.53 stub vs unconfigured or dedicated mode | PASS | Policy unit, not live DNS performance |
 | SOCKS no-auth, wrong password, valid credentials without session | PASS | Local rejection, does not transmit origin data |
 | UDP reassembly/reorder/duplicates/expiry | PASS | In-memory component, no sockets |
 | 32 parked DNS packets accepted; shared 64 limit; eviction only when full, newest parked; cancellation releases | PASS | In-memory fixture, not resolver performance |
@@ -114,7 +127,7 @@ substitute loopback for the isolated LAN, no queue or kernel tuning.
 | Setup | 20 min | **INCONCLUSIVE** — exact Go/library verified, controlled privileged test network and cgroup unavailable |
 | U0 | 45 min | **NOT COMPLETED** — short raw loopback diagnostic only, no qualifying common profiles |
 | U1 | 55 min | **NOT COMPLETED** — transport smoke only, no matched workload, qlog or loss attribution |
-| P1 | 40 min | **NOT COMPLETED** — TLS/unit negatives partly passed, isolated basic IPv4 guard smoke passed, full source/port/route/NAT/UID gate not established |
+| P1 | 40 min | **NOT COMPLETED** — TLS/unit negatives partly passed, isolated basic IPv4 guard, controlled NAT mutation, actual missing-receipt/UID startup smoke passed, full gate not established |
 | U2 | 65 min | **NOT RUN** — no P1, no validated U0/U1; no egress via core |
 | U3 | 65 min | **NOT RUN** — no U2, no verified native sing-box 1.14.12 full fixture |
 | P2/P3 | 45 min | **PARTIAL COMPONENT CHECKS** only; full functional/resource matrix outstanding |

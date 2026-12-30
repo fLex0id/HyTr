@@ -174,8 +174,10 @@ func (e *Engine) resolverAllowed(ip netip.Addr) bool {
 		return false
 	}
 	if !e.source.IsValid() && ip.IsLoopback() {
-		a, x := LocalAddresses()
-		return x == nil && a[ip]
+		// Linux 127/8 is routed to loopback even when a stub such as
+		// 127.0.0.53 is not an individually assigned interface address.
+		// The independent guard requires local fib/oif and loopback source.
+		return true
 	}
 	return e.Allowed(ip)
 }

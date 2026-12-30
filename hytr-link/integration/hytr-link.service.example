@@ -1,0 +1,35 @@
+# Candidate only; existing root manager must validate/apply independent guard
+# and protected runtime paths before starting. Never install on owner VPS at stage 2.
+[Unit]
+Description=HYTR-Link v1 candidate
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=hytr-link
+Group=hytr-link
+ExecStart=/usr/local/libexec/hytr-link run --config /etc/hytr-link-v1/config.json
+Restart=on-failure
+RestartSec=3
+RestartPreventExitStatus=78
+TimeoutStopSec=10
+LimitNOFILE=4096
+Environment=GOMEMLIMIT=128MiB
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+ReadWritePaths=/run/hytr-link-v1/link
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

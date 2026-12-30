@@ -106,8 +106,9 @@ def render(c, uid, sing_uid, proxy_mark):
             return any(v in p for p in deny)
         for r in map(address, c["resolver_ips"]):
             s = source(r)
-            if r.is_loopback and not dedicated:
-                s = f"{family(r)} saddr {r} oifname \"lo\""
+            if r.is_loopback and not dedicated and s:
+                prefix = "127.0.0.0/8" if r.version == 4 else "::1"
+                s = f"{family(r)} saddr {prefix} fib daddr type local oifname \"lo\""
             elif denied(r):
                 raise ValueError("prohibited external resolver")
             if s:

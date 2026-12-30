@@ -230,7 +230,7 @@ func (c *Config) Secret() ([]byte, error) {
 	if e != nil {
 		return nil, e
 	}
-	d, e := base64.RawURLEncoding.DecodeString(string(b))
+	d, e := base64.RawURLEncoding.Strict().DecodeString(string(b))
 	if e != nil || len(d) != 32 || len(b) != 43 {
 		return nil, errors.New("invalid SOCKS password")
 	}
