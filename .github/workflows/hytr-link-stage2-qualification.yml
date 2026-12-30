@@ -1,0 +1,58 @@
+name: HYTR-Link stage2 qualification fixture
+on:
+  push:
+    branches: [development/hytr-link-stage2]
+    paths:
+      - 'hytr-link/lab/qualification/**'
+      - 'hytr-link/internal/**'
+      - '.github/workflows/hytr-link-stage2-qualification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned Go
+        run: |
+          curl -fsSL https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Component checks including IPv6
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go test -race -count=1 -v ./...
+          go vet ./...
+      - name: Build exact fixture and official sing-box
+        run: bash hytr-link/lab/qualification/prepare.sh "$RUNNER_TEMP/hytr-qualification-bin"
+      - name: Setup capability probe (not a qualification PASS)
+        run: |
+          sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/stand.py             --bins "$RUNNER_TEMP/hytr-qualification-bin" --out "$RUNNER_TEMP/hytr-setup-probe" --probe
+      - name: IPv6 guard negative fixtures
+        run: sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/ipv6_guard.py
+      - name: Isolated IPv6 workload and actual control/PHM pair at both MTUs (no user plane)
+        run: |
+          for mtu in 1280 1500; do
+            sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/stand.py               --bins "$RUNNER_TEMP/hytr-qualification-bin" --out "$RUNNER_TEMP/hytr-smoke-$mtu" --mtu "$mtu" --smoke
+            sudo cat "$RUNNER_TEMP/hytr-smoke-$mtu/pair-result.json"
+            sudo cat "$RUNNER_TEMP/hytr-smoke-$mtu/result.json"
+          done
+      - name: Preserve fixture evidence
+        if: always()
+        run: |
+          sudo mkdir -p "$RUNNER_TEMP/hytr-qualification-evidence"
+          for dir in "$RUNNER_TEMP"/hytr-setup-probe "$RUNNER_TEMP"/hytr-smoke-*; do
+            test ! -d "$dir" || sudo cp -a "$dir" "$RUNNER_TEMP/hytr-qualification-evidence/"
+          done
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/hytr-qualification-evidence"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hytr-stage2-fixture-evidence
+          path: ${{ runner.temp }}/hytr-qualification-evidence
+          retention-days: 14
