@@ -3,9 +3,10 @@
 **Дата:** 2026-12-30. **Рекомендация: INCONCLUSIVE. Этап 2 не принят.**
 Исходная ревизия `eb8d0b76ad0e0d86c755590bec063737c78cd629`,
 ветка `development/hytr-link-stage2`. Протокол и пороги принятой
-[спецификации](HYTR-LINK-STAGE1.md) не изменены. Ревизией кандидата является
-коммит, в котором впервые добавлен данный отчёт и дерево hytr-link; отдельно
-в отчёте архитектору указывается точный SHA после публикации.
+[спецификации](HYTR-LINK-STAGE1.md) не изменены. Точная ревизия исходного
+кода кандидата: `b42fd3ed722981eb70078126addae596818552e9`. Последующая
+ревизия отчёта меняет только документацию, без изменения исходников или
+утверждённой спецификации.
 
 ## 1. Что разработано
 
@@ -86,6 +87,13 @@ This is meaningful partial P1 evidence but not the complete P1 matrix.
 Follow-on code adds ordinary loopback resolver support (127.0.0.53, guarded
 local route, not a bypass for dedicated mode), strict secret encoding, a
 non-installed systemd unit sample and application negotiation tests.
+The [third CI run 52770032311](https://github.com/fLex0id/HyTr/actions/runs/52770032311)
+on the final source revision `b42fd3ed722981eb70078126addae596818552e9`
+completed **successfully** (unit/race/build; ready and not-ready HELLO/SELECT;
+ordinary resolver test; isolated guard and NAT/receipt/UID admission smoke).
+The receive-buffer warning remained: wanted 7168 KiB, achieved 2048 KiB;
+NAT receiver saw only the positive control. All these results remain
+component/partial-P1 evidence, not the §11.3 performance/functional gate.
 
 ### 3.1 Component and negative tests actually completed
 
@@ -150,6 +158,28 @@ library's packet/frame queues, OS UDP pressure, capture error and missing
 fragment attribution remain unmeasured. Keep #6561 as an upstream official
 release gate, not automatically merge or change queue. Complete §5.6
 boundary accounting and common profiles only in approved isolated stand.
+
+### 3.4. Traceability status (stage-1 §11.1/11.2)
+
+No full F/N requirement is marked PASS based only on a partial test.
+The source-level coverage and actually performed proof are separated below;
+the normative numbers/acceptance conditions remain as specified.
+
+| F/N | Current proof and outstanding gate |
+|---|---|
+| F01, F03–F04, N01 | Reverse real QUIC, pinned TLS, wrong/expired/role/pair fixtures, v1 auth/admission, local generation and protected-config smoke. Full duplicate live pair, revoked leaf, rotation, interrupted apply and ≥10 negative cases not done. |
+| F02, F05, N05 | Numeric families/reconnect/generation cleanup implemented, component shutdown confirmed; native IPv6 refresh, blackhole/12-cycle recovery under load, new TCP/UDP/DNS not done. |
+| F06, F07, F08, F10 | Stream/association code, frames and reassembly pass, SOCKS rejection verified; byte-exact TCP, actual UDP delivery/size/PMTU, stock sing-box and A parity outstanding. |
+| F09, N04 | Bounded shared queue and parked/eviction/truncation logic; unit evidence only. Full U0–U3, slow-reader/heartbeat, ≥512 associations, resource limits and long run not done. |
+| F11–F13, F15, N10 | No changes to legacy and client/routing/list ownership; actual switch, stock route overlap/UDP modes and legacy preservation not executed. |
+| F14 | Resolver hooks/deny and parked jobs implemented; configured local stub policy unit; live controlled DNS and queue releases/DoH/no fallback not tested. |
+| F16–F19, N02–N03, N08 | Actual isolated IPv4 raw guard/controlled NAT/missing receipt/local UID/dedicated-source probes passed; full P1, ordinary/IPv6, 10 repeats, effective DNS answers, route kill/source removal, existing service/SELinux checks due. |
+| F20–F21, N07 | Typed PHM and local hub adapter only; persisted ACK/legacy Telegram/hub restart/freshness cycles not executed. |
+| F22 | Real status DOWN/NOT_READY, negotiated readiness in component test, fixed counters; full lifecycle, actual test-in correlation and journal/redaction checks outstanding. |
+| F23–F24, N06 | Safe config, lab root preflight, MIT, AMD64/ARM64 cross-build; no signed release, mixed-version or actual update/rollback/foreign service tests. |
+| F25–F26, N09 | Approved standard QUIC only; no WAN/TSPU access or performance proof. No fallback/obfs. |
+| F27–F31 | Scope review: no TUN, inner TT patch/H2, public service, admin UI, speedtest in product or increased application queues. Real coexistence/integration not exercised. |
+| §§4.8–4.10 | Native QUIC confined to adapter/orchestrator; independent wire/golden tests, original shared-budget/DNS scheduler, dependency notices. Functional regression, bounded upstream comparison and later version compatibility still required. |
 
 ## 4. Limits and risks for architect
 
