@@ -62,7 +62,19 @@ the available executor is restricted. Namespace creation attempt
 guard, controlled loss/RTT/MTU and the accepted cgroup shape could not be
 validated here. No actual owner VPS was used. Stand/lab negative fixture and
 branch-only GitHub Actions workflow are supplied for independent disposable
-runner. A workflow code path is not a test result.
+runner. A workflow code path is not a test result. Subsequently the branch-only
+[GitHub Actions run 52768626921](https://github.com/fLex0id/HyTr/actions/runs/52768626921)
+on source commit `5933d68263b7f6d2896b915a17d3a50bc58da9e9` **completed successfully**:
+native Linux build/race and isolated IPv4 raw guard smoke succeeded. Thus a disposable
+runner is available for further tests, not yet a configured qualifying §11.3 stand.
+[CI log excerpt](../hytr-link/evidence/stage2/ci-run-52768626921-excerpt.log).
+Gateway received exactly allowed underlay probes (2), blocked 6 others;
+Exit received exactly underlay, dedicated source and configured DNS probes (3),
+blocked 5 others. No owner VPS used. The QUIC run reported receive buffer
+requested 7168 KiB, achieved 2048 KiB; this is a real constraint to record
+and isolate during U0/U1, not a basis for increasing sysctls/queues or claiming
+loss causation. The subsequent candidate extends the negative fixture with
+NAT and actual binary preflight tests; claims for that revision depend on CI.
 
 ### 3.1 Component and negative tests actually completed
 
@@ -102,13 +114,13 @@ substitute loopback for the isolated LAN, no queue or kernel tuning.
 | Setup | 20 min | **INCONCLUSIVE** — exact Go/library verified, controlled privileged test network and cgroup unavailable |
 | U0 | 45 min | **NOT COMPLETED** — short raw loopback diagnostic only, no qualifying common profiles |
 | U1 | 55 min | **NOT COMPLETED** — transport smoke only, no matched workload, qlog or loss attribution |
-| P1 | 40 min | **NOT COMPLETED** — TLS/unit negatives partly passed, independent source/port/route/NAT/UID guard gate not established |
+| P1 | 40 min | **NOT COMPLETED** — TLS/unit negatives partly passed, isolated basic IPv4 guard smoke passed, full source/port/route/NAT/UID gate not established |
 | U2 | 65 min | **NOT RUN** — no P1, no validated U0/U1; no egress via core |
 | U3 | 65 min | **NOT RUN** — no U2, no verified native sing-box 1.14.12 full fixture |
 | P2/P3 | 45 min | **PARTIAL COMPONENT CHECKS** only; full functional/resource matrix outstanding |
 | Evidence / repeat reserve | 25 min | Raw smoke evidence retained; no qualifying repeat |
 
-The CI guard smoke, if executed, is only a subset of P1: exact UDP underlay,
+The successful first CI guard smoke is only a subset of P1: exact UDP underlay,
 forbidden addresses, wrong source/port, dedicated IP and DNS-purpose sockets.
 It is not a substitute for full NAT/IPv6/local ingress/mark/revocation,
 production manager and stock client checks. Stop U2/U3 until P1 confirmed.

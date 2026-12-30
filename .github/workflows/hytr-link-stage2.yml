@@ -34,3 +34,6 @@ jobs:
       - name: Isolated partial P1 guard negative fixture
         run: |
           sudo bash hytr-link/lab/guard_smoke.sh
+      - name: Disposable binary admission and runtime preflight
+        run: |
+          sudo bash hytr-link/lab/guard_apply_smoke.sh "$RUNNER_TEMP/hytr-link-amd64"

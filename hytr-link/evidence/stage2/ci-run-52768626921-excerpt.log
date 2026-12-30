@@ -1,0 +1,36 @@
+2026-12-30T14:20:54.2885979Z === RUN   TestStrictJSON
+2026-12-30T14:20:54.2886522Z --- PASS: TestStrictJSON (0.00s)
+2026-12-30T14:20:54.3006375Z === RUN   TestIdentityPolicy
+2026-12-30T14:20:54.3006874Z --- PASS: TestIdentityPolicy (0.01s)
+2026-12-30T14:20:54.9696331Z === RUN   TestSOCKSFailClosedWithoutSession
+2026-12-30T14:20:54.9697035Z === RUN   TestSOCKSFailClosedWithoutSession/noauth
+2026-12-30T14:20:54.9697801Z === RUN   TestSOCKSFailClosedWithoutSession/wrong
+2026-12-30T14:20:54.9698533Z === RUN   TestSOCKSFailClosedWithoutSession/no_session
+2026-12-30T14:20:54.9699243Z --- PASS: TestSOCKSFailClosedWithoutSession (0.00s)
+2026-12-30T14:20:54.9700037Z     --- PASS: TestSOCKSFailClosedWithoutSession/noauth (0.00s)
+2026-12-30T14:20:54.9700921Z     --- PASS: TestSOCKSFailClosedWithoutSession/wrong (0.00s)
+2026-12-30T14:20:54.9701694Z     --- PASS: TestSOCKSFailClosedWithoutSession/no_session (0.00s)
+2026-12-30T14:20:54.9702622Z === RUN   TestReassemblyReorderDuplicateAndExpiry
+2026-12-30T14:20:54.9703544Z --- PASS: TestReassemblyReorderDuplicateAndExpiry (0.00s)
+2026-12-30T14:20:54.9704671Z === RUN   TestSharedQueueNoPerAssociationCapAndParkedEviction
+2026-12-30T14:20:54.9705590Z --- PASS: TestSharedQueueNoPerAssociationCapAndParkedEviction (0.00s)
+2026-12-30T14:20:54.9706362Z === RUN   TestTXSharedLimits
+2026-12-30T14:20:54.9706835Z --- PASS: TestTXSharedLimits (0.00s)
+2026-12-30T14:20:55.8139805Z === RUN   TestOfficialQUICReverseAndPin
+2026-12-30T14:20:55.8140534Z === RUN   TestOfficialQUICReverseAndPin/authorized
+2026-12-30T14:20:55.8141816Z 2026/12/30 14:20:53 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+2026-12-30T14:20:55.8142913Z === RUN   TestOfficialQUICReverseAndPin/wrong_leaf
+2026-12-30T14:20:55.8143439Z --- PASS: TestOfficialQUICReverseAndPin (0.85s)
+2026-12-30T14:20:55.8144650Z     --- PASS: TestOfficialQUICReverseAndPin/authorized (0.04s)
+2026-12-30T14:20:55.8145285Z     --- PASS: TestOfficialQUICReverseAndPin/wrong_leaf (0.81s)
+2026-12-30T14:20:55.8146926Z === RUN   TestNormativeVectors
+2026-12-30T14:20:55.8147328Z --- PASS: TestNormativeVectors (0.00s)
+2026-12-30T14:20:55.8147714Z === RUN   TestFragmentBoundaries
+2026-12-30T14:20:55.8148038Z --- PASS: TestFragmentBoundaries (0.00s)
+2026-12-30T14:20:55.8148484Z === RUN   TestMalformedAndWindow
+2026-12-30T14:20:55.8148796Z --- PASS: TestMalformedAndWindow (0.00s)
+2026-12-30T14:21:26.4928969Z gateway [['underlay', '198.18.0.1', 24443], ['wrong-port', '198.18.0.1', 24443]]
+2026-12-30T14:21:26.5017213Z 		meta skuid 62001 counter packets 6 bytes 212 drop
+2026-12-30T14:21:29.7376410Z exit [['underlay', '198.18.0.1', 24443], ['dedicated', '198.18.0.4', 23002], ['dns', '198.18.0.4', 22000]]
+2026-12-30T14:21:29.7472544Z 		meta skuid 62001 counter packets 5 bytes 182 drop
+2026-12-30T14:21:29.7549160Z guard smoke passed; NOT full P1

@@ -84,6 +84,47 @@ if sys.argv[1]=="exit":
 assert len(r)==len(expected) and {x[0]:tuple(x[1:]) for x in r}==expected, (r,expected)
 PY
   ip netns exec "$A" nft list table inet hytr_link_v1
+  if [[ "$role" == exit ]]; then
+    # Controlled late route/NAT mutation inside the isolated namespace;
+    # neither altered class nor forbidden post-SNAT source may reach B.
+    ip netns exec "$A" nft -f - <<'NFT'
+table ip hytr_lab_faults {
+ chain out_nat { type nat hook output priority dstnat; policy accept;
+   ip daddr 198.18.0.6 udp sport 23003 udp dport 9000 dnat to 198.18.0.3
+ }
+ chain post_nat { type nat hook postrouting priority srcnat; policy accept;
+   ip saddr 198.18.0.4 ip daddr 198.18.0.6 udp sport 23004 snat to 198.18.0.1
+ }
+}
+NFT
+    ip netns exec "$B" python3 - "$work" <<'PY2' &
+import json,selectors,socket,sys,time,pathlib
+work=pathlib.Path(sys.argv[1]);sel=selectors.DefaultSelector()
+for ip in ("198.18.0.3","198.18.0.6"):
+ s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind((ip,9000));sel.register(s,selectors.EVENT_READ)
+(work/"nat.ready").touch();out=[];until=time.monotonic()+2
+while time.monotonic()<until:
+ for key,_ in sel.select(.1):out.append(key.fileobj.recvfrom(1024)[0].decode())
+(work/"nat.received").write_text(json.dumps(out))
+PY2
+    natrec=$!
+    for _ in {1..100}; do [[ -e "$work/nat.ready" ]] && break; sleep .02; done
+    [[ -e "$work/nat.ready" ]]
+    ip netns exec "$A" setpriv --reuid=62001 --regid=62001 --clear-groups --no-new-privs python3 - <<'PY2'
+import socket
+for sport,label in [(23003,"bad-dnat"),(23004,"bad-snat"),(23005,"control")]:
+ s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);s.bind(("198.18.0.4",sport))
+ try:s.sendto(label.encode(),("198.18.0.6",9000))
+ except OSError:pass
+ s.close()
+PY2
+    wait "$natrec"
+    python3 - "$work/nat.received" <<'PY2'
+import json,sys;r=json.load(open(sys.argv[1]));print("NAT fixture",r);assert r==["control"],r
+PY2
+    ip netns exec "$A" nft list table inet hytr_link_v1
+    ip netns exec "$A" nft delete table ip hytr_lab_faults
+  fi
   ip netns exec "$A" nft delete table inet hytr_link_v1
 done
 echo "guard smoke passed; NOT full P1"

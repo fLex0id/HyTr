@@ -8,6 +8,7 @@ import hashlib
 import ipaddress as ip
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -165,8 +166,13 @@ def apply(args, c, rules):
     if os.geteuid() != 0:
         raise RuntimeError("root required")
     # Never install on a default host namespace or use a shared /run.
-    name=subprocess.check_output(["ip","netns","identify",str(os.getpid())],text=True).strip()
-    if not name.startswith("hytr-link-lab-") or os.stat("/proc/self/ns/net").st_ino==os.stat("/proc/1/ns/net").st_ino:
+    # /run is private, so ip netns identify cannot see the host registry.
+    # Verify the explicit name against the trusted PID1 mount namespace.
+    name=args.netns
+    if not name or not re.fullmatch(r"hytr-link-lab-[A-Za-z0-9_-]+",name):
+        raise RuntimeError("explicit lab namespace required")
+    registered=Path("/proc/1/root/run/netns")/name
+    if not os.path.samefile("/proc/self/ns/net",registered) or os.stat("/proc/self/ns/net").st_ino==os.stat("/proc/1/ns/net").st_ino:
         raise RuntimeError("refusing non-lab namespace")
     if os.stat("/proc/self/ns/mnt").st_ino==os.stat("/proc/1/ns/mnt").st_ino or os.path.samefile("/run","/proc/1/root/run"):
         raise RuntimeError("private mount namespace required")
@@ -215,6 +221,7 @@ def main():
     p=argparse.ArgumentParser()
     p.add_argument("command",choices=["render","manifest","apply"])
     p.add_argument("--config",required=True)
+    p.add_argument("--netns",help="required for apply; named disposable namespace")
     p.add_argument("--uid",required=True,type=int)
     p.add_argument("--gid",required=True,type=int)
     p.add_argument("--sing-uid",required=True,type=int)
