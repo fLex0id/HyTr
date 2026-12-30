@@ -14,7 +14,7 @@ def require(v,message,cls=Inconclusive):
 def timer(_sig,_frame):raise Inconclusive("qualification wall-clock limit")
 class Qualification(Stand):
     def __init__(self,a,bins,out):
-        super().__init__(a,bins,out);self.ledger=[];self.results={};self.phase=None;self.p1_pass=False;self.stock=[];self.origin=None;self.seq=0;self.legacy=None;self.deadline=self.run_start+360*60
+        super().__init__(a,bins,out);self.ledger=[];self.results={};self.phase=None;self.p1_pass=False;self.stock=[];self.origin=None;self.seq=0;self.legacy=None;self.capacity={};self.deadline=self.run_start+360*60
     def stage(self,name,fn):
         self.phase=name;(self.out/name).mkdir(exist_ok=True);self.stage_start=time.monotonic();start=self.stage_start
         seconds=min(BUDGET[name]*60,self.deadline-start-45)
@@ -168,6 +168,13 @@ class Qualification(Stand):
         require(s["scheduled_late_gt_2ms"]<=.01*s["planned"],"generator pacing invalid")
         for r,res in ev["resources"].items():
             require(res["max_process_fds"]<=4096 and res["peak_cgroup_bytes"]<=512<<20,"resource cap exceeded",Failure)
+        if phase in ("U0","U1","U2","U3") and self.capacity and not p["name"].startswith("ceiling"):
+            kind="origin" if p.get("path")=="origin" else "under"
+            cap=self.capacity.get((kind,p["direction"]))
+            if cap:
+                dev=("o-origin" if p["direction"]=="up" else "e-origin") if kind=="origin" else ("e-under" if p["direction"]=="up" else "g-under")
+                peak=max((v.get("peak_l3_bytes_in_2ms",0)*8/.002/1e6 for v in ev["capture"][dev]["by_direction"].values()),default=0)
+                require(cap>=1.25*peak,"independent path capacity below 1.25x observed peak including L3 overhead")
         if phase in ("U1","U2","U3"):
             # Receiver-side captured outer packets; sender-side GSO alone
             # is not evidence of physical PMTU violation.
@@ -178,7 +185,7 @@ class Qualification(Stand):
                         require(not d.get("quic_oversize_observed") and not d.get("ip_fragments"),"outer QUIC exceeds approved PMTU envelope",Failure)
         if ev.get("kernel_pressure") and phase=="U0" and not p.get("loss_control"):
             require(not any(ev["kernel_pressure"].values()),"U0 kernel pressure, path/control invalid")
-        if phase in ("U1","U2","U3") and p["name"] in ("S1","S2","S3","S4","S5","S6","B1","B2","B3","B4"):
+        if phase in ("U1","U2","U3") and (p["name"] in ("S1","S2","S3","S4","S5","S6","B1","B2","B3","B4") or p["name"].startswith("control-")):
             limit={50:1,100:5,150:10,200:15}[int(p["rate_mbps"])]
             require(s["loss_pct"]<=limit,"valid adequate-path UDP cannot meet accepted threshold",Failure)
         if phase in ("U2","U3") and not p.get("impairment"):
@@ -192,12 +199,23 @@ class Qualification(Stand):
             for direction in ("up","down"):
                 p=dict(positions()[0],name="ceiling-"+path,direction=direction,size=1200,pps=60000,flows=8,warmup_s=1,marked_s=3,drain_s=2,path=path)
                 s=self.position("U0",p,"raw")
-                require(s["actual_rx_mbps"]>=550,"raw capacity below peak+practical overhead; no qualification")
+                dev=("o-origin" if direction=="up" else "e-origin") if path=="origin" else ("e-under" if direction=="up" else "g-under")
+                l3=sum(v.get("marked_l3_bytes",0) for v in s["boundaries"]["capture"][dev]["by_direction"].values())
+                self.capacity[(path,direction)]=l3*8/p["marked_s"]/1e6
+                require(self.capacity[(path,direction)]>0,"raw capacity not measured")
         for p in positions():self.position("U0",p,"outer")
         for d in ("up","down"):
             p=dict(positions()[0],name="raw-large-origin",direction=d,size=4096,flows=8,pps=1000,path="origin")
             self.position("U0",p,"raw")
-        for p in self.impairment_profiles():self.position("U0",p,"outer")
+        for p in self.impairment_profiles():
+            measured=self.position("U0",p,"outer")
+            require(not any(measured["boundaries"]["kernel_pressure"].values()),"impairment control confounded by OS")
+            if p["impairment"]=="loss":
+                n=measured["planned"];expected=.001*n
+                require(abs(measured["missing"]-expected)<=5*math.sqrt(expected),"actual random loss control differs from nominal 0.1%")
+            else:
+                fraction=measured["transit_delayed_ge5ms"]/max(1,measured["unique_rx"])
+                require(.02<=fraction<=.04,"actual selected delay control not demonstrated")
     def u1(self):
         for p in positions():self.position("U1",p,"quic")
         for p in self.impairment_profiles():self.position("U1",p,"quic")
@@ -209,7 +227,7 @@ class Qualification(Stand):
         # A trace diagnoses one bounded position; it is not attribution of
         # other positions. Persist all raw evidence for independent review.
         unexplained=[key for (ph,key),s in self.results.items() if ph=="U1" and s["missing"] and not any(s["boundaries"]["kernel_pressure"].values())]
-        if unexplained:raise Inconclusive("U1 has loss without position-specific verified attribution: "+repr(unexplained))
+        if unexplained:record(self.out/"U1"/"unresolved-transport.json",{"positions":unexplained,"status":"UNRESOLVED; continue only with valid threshold/independent path, no final PASS before attribution"})
     def p1(self):
         path=self.out/"P1";path.mkdir(exist_ok=True)
         (path/"tls.log").write_text(run(self.bins/"hytr-p1",timeout=420))
@@ -251,14 +269,14 @@ class Qualification(Stand):
         p=self.out/"U2"/"control-delay.json";observations=[]
         for name in ("S2","S4","B1","B2"):
             profile=dict(next(x for x in positions() if x["name"]==name),name="control-"+name)
-            slow=self.spawn([*self.enter("g"),"python3",D/"functional.py","slow","--secret","/run/hytr-link-config/socks","--output",self.out/"U2"/("slow-"+name+".json")],self.out/"U2"/("slow-"+name+".log"))
+            slow=self.spawn([*self.enter("g"),"python3",D/"functional.py","slow","--start-delay","12","--secret","/run/hytr-link-config/socks","--output",self.out/"U2"/("slow-"+name+".json")],self.out/"U2"/("slow-"+name+".log"))
             try:
                 result=self.position("U2",profile,"client")
                 require(slow.wait(timeout=45)==0,"independent slow TCP fixture failed",Failure)
                 observations.append({"profile":name,"loss_pct":result["loss_pct"],"status":self.status("g")})
             finally:self.stop(slow)
         log=(self.out/f"pair-{self.seq}-exit.log").read_text()
-        require("FAULT PONG delay 3s" in log,"PONG fault was not exercised")
+        require("FAULT PONG delay 3s" in log and any(x["status"]["counters"]["rtt_control_ms"]>=2900 for x in observations),"PONG fault was not exercised")
         require(all(x["status"]["session"]=="ESTABLISHED" for x in observations),"control fault killed working session",Failure)
         record(p,observations);self.stop_guarded()
         result=run(self.bins/"hytr-fault","blocked-control",timeout=20)
@@ -347,6 +365,7 @@ class Qualification(Stand):
         mandatory=("U2/control-delay.json","U2/blocked-control-write.json","U2/deferred-overflow.json","U2/fragment-faults.json","U3/client-policy-dns.json","P2P3/mixed-cancel.json","P2P3/resources-idle.json")
         missing=[x for x in mandatory if not (self.out/x).is_file()]
         if missing:raise Inconclusive("mandatory discriminator evidence missing: "+", ".join(missing))
+        if (self.out/"U1"/"unresolved-transport.json").exists():raise Inconclusive("U1 position-specific transport loss attribution still unresolved")
     def execute_all(self):
         for name,fn in (("Setup",self.create_setup),("U0",self.u0),("U1",self.u1),("P1",self.p1),("U2",self.u2),("U3",self.u3),("P2P3",self.p2p3),("Evidence",self.evidence)):
             self.stage(name,fn)

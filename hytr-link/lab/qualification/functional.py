@@ -246,7 +246,7 @@ def slow(port,pw,ip):
         with concurrent.futures.ThreadPoolExecutor(1) as ex:
             def write():
                 s.sendall(b);s.shutdown(socket.SHUT_WR)
-            f=ex.submit(write);time.sleep(4)
+            f=ex.submit(write);time.sleep(18)
             h=hashlib.sha256();n=0
             while True:
                 q=s.recv(65536)
@@ -298,9 +298,10 @@ def stale(port,pw,ip):
         return {"stale_rejected":True}
     finally:u.close()
 def main():
-    a=argparse.ArgumentParser();a.add_argument("case",choices=("serve","tcp","sizes","dns","caps","echo","deny","overflow","fragments","slow","dns-wire","reset","flood","stale"));a.add_argument("--port",type=int,default=1080);a.add_argument("--secret");a.add_argument("--ip",default=O4);a.add_argument("--count",type=int,default=1000);a.add_argument("--ready");a.add_argument("--log");a.add_argument("--output");p=a.parse_args()
+    a=argparse.ArgumentParser();a.add_argument("case",choices=("serve","tcp","sizes","dns","caps","echo","deny","overflow","fragments","slow","dns-wire","reset","flood","stale"));a.add_argument("--port",type=int,default=1080);a.add_argument("--secret");a.add_argument("--ip",default=O4);a.add_argument("--count",type=int,default=1000);a.add_argument("--ready");a.add_argument("--log");a.add_argument("--output");a.add_argument("--start-delay",type=float,default=0);p=a.parse_args()
     if p.case=="serve":serve(p.ready,p.log);return
     pw=pathlib.Path(p.secret).read_text() if p.secret else ""
+    if p.start_delay:time.sleep(p.start_delay)
     if p.case=="tcp":r=tcp_check(p.port,pw,p.ip,p.count)
     elif p.case=="sizes":r=size_check(p.port,pw,p.ip,p.count)
     elif p.case=="dns":r=dns_check(p.port,pw,p.ip)

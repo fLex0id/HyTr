@@ -25,7 +25,8 @@ jobs:
           echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
       - name: Verify unchanged candidate and build instruments
         run: |
-          git diff --exit-code b42fd3ed722981eb70078126addae596818552e9 HEAD -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum docs/HYTR-LINK-STAGE1.md
+          git diff --exit-code b42fd3ed722981eb70078126addae596818552e9 HEAD -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum docs/HYTR-LINK-STAGE1.md ':(exclude,glob)hytr-link/internal/**/*_test.go'
+          git diff --exit-code e55a71ae94245eeecec5f7fabb13b43f80dae5a7 HEAD -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum docs/HYTR-LINK-STAGE1.md docs/HYTR-LINK-STAGE2-CONTINUITY.md
           bash hytr-link/lab/qualification/prepare.sh "$RUNNER_TEMP/kit-bins"
           (cd "$RUNNER_TEMP/kit-bins"; sha256sum -c SHA256SUMS)
       - name: New instrument tests only (no qualified user traffic)

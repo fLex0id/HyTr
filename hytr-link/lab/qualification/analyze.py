@@ -15,7 +15,7 @@ def summarize(path,profile,fragmented,addr_bytes):
     total=math.floor(profile["pps"]*(profile["warmup_s"]+profile["marked_s"]));n=total-warm
     lo=warm+1;hi=total;size=profile["size"];flows=profile["flows"]
     nf=math.ceil((size+addr_bytes)/1088) if fragmented else 1;whole=(1<<nf)-1
-    tx=collections.defaultdict(int);rx=collections.defaultdict(int);pending={}
+    tx=collections.defaultdict(int);rx=collections.defaultdict(int);pending={};first_send={};latencies=[]
     errors=collections.Counter();rx_order=[0]*flows;reorder=dup=0;send_ns=[];late=0;stalls=0;stall_ns=0
     start=profile["start_ns"];pace_late=0;pace_max_ns=0;cutoff=start+int((profile["warmup_s"]+profile["marked_s"]+profile["drain_s"])*1e9)
     mark_end=start+int((profile["warmup_s"]+profile["marked_s"])*1e9)
@@ -27,7 +27,7 @@ def summarize(path,profile,fragmented,addr_bytes):
       key=(seq,idx)
       if result==0 or result==1:pending[key]=ns
       if result==0 and idx==0:
-          send_ns.append(ns);i=q-1;offset=i/profile["pps"]
+          send_ns.append(ns);first_send[q]=ns;i=q-1;offset=i/profile["pps"]
           if profile["mode"]=="burst":
             cycle=math.floor(offset/.004);offset=cycle*.004+(offset-cycle*.004)/2
           elif profile["mode"]=="batch":offset=(i//flows)*.04
@@ -47,6 +47,7 @@ def summarize(path,profile,fragmented,addr_bytes):
       if rx[seq]&(1<<idx):dup+=1;continue
       rx[seq]|=1<<idx
       if rx[seq]==whole:
+        if seq in first_send:latencies.append((ns-first_send[seq])/1e6)
         if seq<rx_order[flow]:reorder+=1;byflow[flow]["reordered"]+=1
         rx_order[flow]=max(rx_order[flow],seq)
         if ns>=mark_end:late+=1;byflow[flow]["late"]+=1
@@ -63,7 +64,9 @@ def summarize(path,profile,fragmented,addr_bytes):
     for right,t in enumerate(send_ns):
       while send_ns[left]<t-2_000_000:left+=1
       peak=max(peak,right-left+1)
-    return dict(planned=n,logical_accepted=accepted,unique_rx=unique,missing=n-unique,loss_pct=100*(n-unique)/max(1,n),
+    median_latency=statistics.median(latencies) if latencies else None
+    latencies.sort()
+    return dict(transit_ms_p50=median_latency,transit_ms_p95=latencies[min(len(latencies)-1,int(.95*len(latencies)))] if latencies else None,transit_delayed_ge5ms=sum(v>=median_latency+5 for v in latencies) if latencies else 0,planned=n,logical_accepted=accepted,unique_rx=unique,missing=n-unique,loss_pct=100*(n-unique)/max(1,n),
       accepted_shortfall_pct=100*(n-accepted)/max(1,n),actual_rx_mbps=unique*size*8/profile["marked_s"]/1e6,
       late_within_drain=late,reorder=reorder,duplicate_frames=dup,
       accepted_frames=sum(v.bit_count() for v in tx.values()),received_unique_frames=sum(v.bit_count() for v in rx.values()),

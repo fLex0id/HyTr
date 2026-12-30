@@ -1,7 +1,8 @@
 """Loss evidence from actual endpoint events, kernel snapshots and pcap.
 Counts at different layers are intentionally never added as if equivalent.
 """
-import collections,ipaddress,json,pathlib,re,struct,threading,time
+import collections,hashlib,ipaddress,json,math,pathlib,re,struct,threading,time
+from analyze import records
 from stand import record
 
 def snmp(text):
@@ -21,8 +22,8 @@ def snmp6(text):
 def delta(a,b):
     return {k:v-a[k] for k,v in b.items() if k in a and isinstance(v,int) and isinstance(a[k],int)}
 
-def pcap(path,profile=None):
-    counts=collections.Counter(); by=collections.defaultdict(collections.Counter)
+def pcap(path,profile=None,markers=None):
+    counts=collections.Counter(); by=collections.defaultdict(collections.Counter); peaks=collections.defaultdict(collections.deque);peak_bytes=collections.Counter()
     with path.open("rb") as f:
         h=f.read(24)
         if len(h)!=24:raise ValueError("short pcap")
@@ -59,9 +60,32 @@ def pcap(path,profile=None):
             c=by[src+" > "+dst];c["packets"]+=1;c["l3_bytes"]+=length
             if profile and profile["start_ns"]+profile["warmup_s"]*1e9<=ts<profile["start_ns"]+(profile["warmup_s"]+profile["marked_s"])*1e9:
                 c["marked_l3_bytes"]+=length;c["marked_packets"]+=1
+                key=src+" > "+dst;dq=peaks[key];dq.append((ts,length));peak_bytes[key]+=length
+                while dq and dq[0][0]<ts-2_000_000:peak_bytes[key]-=dq.popleft()[1]
+                c["peak_l3_bytes_in_2ms"]=max(c["peak_l3_bytes_in_2ms"],peak_bytes[key])
             if fragmented:c["ip_fragments"]+=1
             if proto==17 and not nonfirst and len(q)>=i+8:
                 sp,dp,u,_=struct.unpack_from("!HHHH",q,i)
+                if markers is not None and profile:
+                    data=q[i+8:]
+                    # Only clear SOCKS UDP payload or actual origin marker.
+                    # Never scan encrypted QUIC bytes or store SOCKS TCP auth.
+                    direction=None;j=0
+                    if path.parent.name=="g-lo":
+                        if 20000<=dp<=21023:direction="up"
+                        elif 20000<=sp<=21023:direction="down"
+                        if direction and len(data)>=4 and data[:3]==b"\0\0\0":
+                            j={1:10,4:22}.get(data[3],7+data[4] if len(data)>=5 and data[3]==3 else -1)
+                        else:j=-1
+                    elif path.parent.name in ("e-origin","o-origin"):
+                        if 30000<=dp<30064:direction="up"
+                        elif 30000<=sp<30064:direction="down"
+                    if direction and j>=0 and len(data)>=j+24 and data[j:j+4]==b"HL2!":
+                        seq,flow,seed=struct.unpack_from("!QIQ",data,j+4)
+                        lo=math.floor(profile["pps"]*profile["warmup_s"])+1
+                        hi=math.floor(profile["pps"]*(profile["warmup_s"]+profile["marked_s"]))
+                        if seed==profile["seed"] and lo<=seq<=hi and flow==(seq-1)%profile["flows"]:
+                            markers.setdefault(path.parent.name+":"+direction,set()).add(seq)
                 c["udp_packets"]+=1;c["udp_payload_bytes"]+=max(0,u-8)
                 if sp==24443 or dp==24443:
                     c["quic_udp"]+=1;c["quic_max_udp"]=max(c["quic_max_udp"],u-8)
@@ -69,12 +93,12 @@ def pcap(path,profile=None):
             counts["packets"]+=1
     return {"by_direction":{k:dict(v) for k,v in by.items()},"decoded":counts["packets"]}
 
-def capture_report(path):
+def capture_report(path,markers):
     result={};profile=json.loads((path/"profile.json").read_text())
     for f in path.glob("*/capture.pcap"):
         log=(f.parent/"capture.log").read_text()
         m=re.search(r"(\d+) packets dropped by kernel",log)
-        result[f.parent.name]={"kernel_drops":int(m[1]) if m else None,**pcap(f,profile)}
+        result[f.parent.name]={"kernel_drops":int(m[1]) if m else None,**pcap(f,profile,markers)}
     return result
 
 def process_samples(cgroups,stop,filename):
@@ -115,7 +139,8 @@ def qlog_report(path):
 
 def summarize_evidence(path):
     a=json.loads((path/"before.json").read_text());b=json.loads((path/"after.json").read_text())
-    res={"kernel":{},"core":{},"capture":capture_report(path),"cause":"unknown","scope":"whole position including warmup/drain, not marked-only"}
+    markers={}
+    res={"kernel":{},"core":{},"capture":capture_report(path,markers),"cause":"unknown","scope":"whole position including warmup/drain, not marked-only"}
     for r in ("g","e","o"):
         x,y=a[r],b[r]
         sa=snmp(x.get("cat /proc/net/snmp"))|snmp6(x.get("cat /proc/net/snmp6"))
@@ -129,9 +154,22 @@ def summarize_evidence(path):
     res["local_pressure"]={r:{k:v for k,v in d.items() if k in reasons and v} for r,d in res["core"].items()}
     profile=json.loads((path/"profile.json").read_text())
     expected="origin" if profile.get("path")=="origin" else "under"
-    res["capture_valid"]=len(res["capture"])==4 and all(d["kernel_drops"]==0 and (d["decoded"]>0 if expected in k else True) for k,d in res["capture"].items())
+    res["capture_valid"]=len(res["capture"])==(5 if path.name.endswith(("-client","-stock")) else 4) and all(d["kernel_drops"]==0 and (d["decoded"]>0 if expected in k else True) for k,d in res["capture"].items())
     # No counter-only causal verdict. Keep full sequence/capture for review.
     res["qlog"]=qlog_report(path)
+    if path.name.endswith(("-client","-stock")):
+        d=profile["direction"];lo=math.floor(profile["pps"]*profile["warmup_s"])+1;hi=math.floor(profile["pps"]*(profile["warmup_s"]+profile["marked_s"]))
+        sent={q for ns,q,*x in records(path/"send.bin") if lo<=q<=hi and x[3]==4}
+        rx={q for ns,q,*x in records(path/"receive.bin") if lo<=q<=hi and x[3]==0}
+        local=markers.get("g-lo:"+d,set());origin=markers.get("e-origin:"+d,set());remote=markers.get("o-origin:"+d,set())
+        order=[("endpoint-send",sent),("socks-boundary",local),("exit-origin-link",origin),("origin-peer",remote),("endpoint-receive",rx)] if d=="up" else [("endpoint-send",sent),("origin-peer",remote),("exit-origin-link",origin),("socks-boundary",local),("endpoint-receive",rx)]
+        def detail(s):
+            a=sorted(s);return {"count":len(a),"sha256":hashlib.sha256(b"".join(struct.pack("!Q",q) for q in a)).hexdigest(),"sample":a[:32]}
+        if not local or not origin or not remote:res["capture_valid"]=False
+        res["logical_marker_boundaries"]=[{"boundary":n,**detail(s)} for n,s in order]
+        res["logical_marker_deltas"]=[{"from":a,"to":b,"not_seen_next":detail(x-y),"unexpected_next":detail(y-x)} for (a,x),(b,y) in zip(order,order[1:])]
+        # First fragment observation is not proof of complete IP delivery.
+        res["marker_scope"]="marked logical ID observed in clear first fragment, full application integrity decided by endpoint event sets"
     # Node utilization, RSS, FD and socket/kernel event data separated.
     resource={}
     for line in (path/"resources.jsonl").read_text().splitlines():

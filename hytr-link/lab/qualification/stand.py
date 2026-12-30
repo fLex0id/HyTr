@@ -122,7 +122,7 @@ class Stand:
     def capture(self,r,dev,p):
         # Linux capture preserves actual wire length in pcap record; snaplen
         # only headers. GSO/offload information in adjacent snapshots.
-        return self.spawn([*["taskset","-c",",".join(map(str,self.cpus[4:]))],*self.ns(r),"tcpdump","-n","-i",dev,"-s","96","-w",p/"capture.pcap","ip or ip6"],p/"capture.log")
+        return self.spawn(["taskset","-c",",".join(map(str,self.cpus[4:])),*self.ns(r),"tcpdump","-n","-i",dev,"-s","128","-w",p/"capture.pcap","udp and portrange 20000-21023" if dev=="lo" else "ip or ip6"],p/"capture.log")
     def stop(self,p,sig=signal.SIGTERM,timeout=5):
         if p.poll() is None:
             try:os.killpg(p.pid,sig)
@@ -159,7 +159,7 @@ class Stand:
             sampler=threading.Thread(target=process_samples,args=(self.cg,sampler_stop,path/"resources.jsonl"),daemon=True);sampler.start()
         try:
             if not self.smoke:
-                for r,dev in [("g","under"),("e","under"),("e","origin"),("o","origin")]:
+                for r,dev in [("g","under"),("e","under"),("e","origin"),("o","origin")]+([("g","lo")] if mode in ("client","stock") else []):
                     cp=path/f"{r}-{dev}";cp.mkdir();captures.append(self.capture(r,dev,cp))
             start=time.time_ns()+int((10 if mode in ("client","stock") else 3)*1e9);p=dict(p,start_ns=start);record(path/"profile.json",p)
             roles=(("e","o") if p.get("path")=="origin" else ("g","e")) if mode in ("raw","outer","quic") else ("g","o")
