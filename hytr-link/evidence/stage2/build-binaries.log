@@ -1,0 +1,38 @@
+go version go1.27.5 linux/amd64
+all modules verified
+hytr-link 0.0.0-mvp wire=1 go1.27.5
+github.com/quic-go/quic-go v0.67.0
+../tooling/bin/hytr-link-linux-amd64: ELF 64-bit LSB executable, x86-64, version 1 (SYSV), statically linked, Go BuildID=bGu1cPdZbUBKqMvNEcuF/MB13ngftaqcgOX3JfZNq/HTJq88s-FodEt7ztgOIA/2OMiIOkCk_CK-kWzuoRT, BuildID[sha1]=17336ddbcf5a80d7d5b6788e6f76e48050793a4d, with debug_info, not stripped
+../tooling/bin/hytr-link-linux-arm64: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, Go BuildID=BNqIyQn26TIHAIZfknqV/BWNnHYbACI0Yi85qsPak/dU56KHz9YTehMWFb_ved/lBaXWF6KcZ4brs8D9Txw, BuildID[sha1]=0f2ce08408eb2aa67feee3c0bac6899c14ffa620, with debug_info, not stripped
+38cc45a3dd337201c5be91441bdebdf3467b17f147af5b5137f0ad9cbf76d73e  ../tooling/bin/hytr-link-linux-amd64
+570396b402a0262280544de94b705c9e52a7878f0e4fbd7dce13f6435a335da0  ../tooling/bin/hytr-link-linux-arm64
+../tooling/bin/hytr-link-linux-amd64: go1.27.5
+	path	github.com/fLex0id/HyTr/hytr-link/cmd/hytr-link
+	mod	github.com/fLex0id/HyTr/hytr-link	(devel)	
+	dep	github.com/quic-go/quic-go	v0.67.0	h1:Hkbp3hI0oyGE3yAo/+HlqLNnxhoxwdW397waplyrXCQ=
+	dep	golang.org/x/crypto	v0.60.0	h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=
+	dep	golang.org/x/net	v0.64.0	h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=
+	dep	golang.org/x/sys	v0.50.0	h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=linux
+	build	GOAMD64=v1
+github.com/fLex0id/HyTr/hytr-link
+github.com/jordanlewis/gcassert v0.0.0-20250430164644-389ef753e22e
+github.com/quic-go/go-ossfuzz-seeds v0.1.0
+github.com/quic-go/qpack v0.6.0
+github.com/quic-go/quic-go v0.67.0
+github.com/stretchr/testify v1.12.1
+go.uber.org/mock v0.5.2
+go.yaml.in/yaml/v3 v3.0.5
+golang.org/x/crypto v0.60.0
+golang.org/x/mod v0.42.0
+golang.org/x/net v0.64.0
+golang.org/x/sync v0.25.0
+golang.org/x/sys v0.50.0
+golang.org/x/term v0.48.0
+golang.org/x/text v0.44.0
+golang.org/x/tools v0.52.0

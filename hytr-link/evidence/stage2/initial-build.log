@@ -1,0 +1,12 @@
+all modules verified
+?   	github.com/fLex0id/HyTr/hytr-link/cmd/hytr-link	[no test files]
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/config	1.010s
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/identity	1.021s
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/link	1.013s
+?   	github.com/fLex0id/HyTr/hytr-link/internal/metrics	[no test files]
+?   	github.com/fLex0id/HyTr/hytr-link/internal/phm	[no test files]
+?   	github.com/fLex0id/HyTr/hytr-link/internal/policy	[no test files]
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/transport	1.863s
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/wire	1.012s
+error obtaining VCS status: exit status 128
+	Use -buildvcs=false to disable VCS stamping.

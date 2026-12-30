@@ -1,0 +1,36 @@
+name: HYTR-Link stage2 candidate checks
+on:
+  push:
+    branches: [development/hytr-link-stage2]
+    paths:
+      - 'hytr-link/**'
+      - '.github/workflows/hytr-link-stage2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  component:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pinned Go
+        run: |
+          curl -fsSL https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Unit and compile checks
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go version
+          go mod verify
+          go vet ./...
+          go test -race -count=1 -v ./...
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-amd64" ./cmd/hytr-link
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-arm64" ./cmd/hytr-link
+      - name: Isolated partial P1 guard negative fixture
+        run: |
+          sudo bash hytr-link/lab/guard_smoke.sh

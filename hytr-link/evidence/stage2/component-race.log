@@ -1,0 +1,44 @@
+?   	github.com/fLex0id/HyTr/hytr-link/cmd/hytr-link	[no test files]
+=== RUN   TestStrictJSON
+--- PASS: TestStrictJSON (0.00s)
+PASS
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/config	1.053s
+=== RUN   TestIdentityPolicy
+--- PASS: TestIdentityPolicy (0.01s)
+PASS
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/identity	1.032s
+=== RUN   TestSOCKSFailClosedWithoutSession
+=== RUN   TestSOCKSFailClosedWithoutSession/noauth
+=== RUN   TestSOCKSFailClosedWithoutSession/wrong
+=== RUN   TestSOCKSFailClosedWithoutSession/no_session
+--- PASS: TestSOCKSFailClosedWithoutSession (0.01s)
+    --- PASS: TestSOCKSFailClosedWithoutSession/noauth (0.00s)
+    --- PASS: TestSOCKSFailClosedWithoutSession/wrong (0.00s)
+    --- PASS: TestSOCKSFailClosedWithoutSession/no_session (0.00s)
+=== RUN   TestReassemblyReorderDuplicateAndExpiry
+--- PASS: TestReassemblyReorderDuplicateAndExpiry (0.00s)
+=== RUN   TestSharedQueueNoPerAssociationCapAndParkedEviction
+--- PASS: TestSharedQueueNoPerAssociationCapAndParkedEviction (0.00s)
+=== RUN   TestTXSharedLimits
+--- PASS: TestTXSharedLimits (0.00s)
+PASS
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/link	1.017s
+?   	github.com/fLex0id/HyTr/hytr-link/internal/metrics	[no test files]
+?   	github.com/fLex0id/HyTr/hytr-link/internal/phm	[no test files]
+?   	github.com/fLex0id/HyTr/hytr-link/internal/policy	[no test files]
+=== RUN   TestOfficialQUICReverseAndPin
+=== RUN   TestOfficialQUICReverseAndPin/authorized
+=== RUN   TestOfficialQUICReverseAndPin/wrong_leaf
+--- PASS: TestOfficialQUICReverseAndPin (0.83s)
+    --- PASS: TestOfficialQUICReverseAndPin/authorized (0.02s)
+    --- PASS: TestOfficialQUICReverseAndPin/wrong_leaf (0.81s)
+PASS
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/transport	1.849s
+=== RUN   TestNormativeVectors
+--- PASS: TestNormativeVectors (0.00s)
+=== RUN   TestFragmentBoundaries
+--- PASS: TestFragmentBoundaries (0.00s)
+=== RUN   TestMalformedAndWindow
+--- PASS: TestMalformedAndWindow (0.00s)
+PASS
+ok  	github.com/fLex0id/HyTr/hytr-link/internal/wire	1.009s
