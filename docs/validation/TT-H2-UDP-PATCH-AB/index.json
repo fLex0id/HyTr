@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "planned_count": 18,
+  "valid_measurement_count": 17,
+  "variants": {
+    "A": "TrustTunnel Server 1.3.1 upstream source",
+    "B": "TrustTunnel Server 1.3.1 experimental 5 ms UDP HTTP/2 patch"
+  },
+  "binaries": {
+    "installer_version": "0.4.7",
+    "revision": "f9996628492350725ebc59610e59a61b5bcf5e0e",
+    "artifact_run": 52622734249,
+    "artifact_id": 18188415518,
+    "zip_sha256": "bf5d9018a0f25204df6111855320a29c6e4f631d9256dc730d2e51dc876d64fd",
+    "common_sha256": {
+      "hytr-transport": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "sing-box": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+      "trusttunnel-client": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826"
+    },
+    "generator_sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+    "server_sha256": {
+      "A": "ea9289ce525fd4154aea776d15cc37fec0167580887bf08b7f33fdfc113c8fb6",
+      "B": "eb25ab3ded3b7dae08d03913c59f2e1cfe5a6379a3a3622b50f6648688d98a78"
+    },
+    "installer_sha256": "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda",
+    "installer_revision": "b0e599b5ac2b6116653f0c1d2ababf48c56a4b97",
+    "upstream_trusttunnel_revision": "113cdc89559b9d2698e1477b3d0af89e95c0b7cf",
+    "h2_version": "0.3.27"
+  },
+  "glibc_required": "2.38",
+  "glibc_at_exit": "2.39",
+  "units": {
+    "latency": "ms",
+    "bitrate": "bit/s unless named Mbps",
+    "observation_time": "ns relative to first sample on that role",
+    "management_time": "ns relative to first check in that slot",
+    "memory": "bytes unless named MiB"
+  },
+  "cleanup_checks": {
+    "gateway": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "test_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    },
+    "exit": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "test_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    },
+    "client": {
+      "stage_absent": true,
+      "test_namespaces_absent": true,
+      "test_units_absent": true,
+      "ssh_reachable": true,
+      "production_state_matches_baseline": true
+    }
+  },
+  "measurements": [
+    {
+      "rate_mbps": 50,
+      "pair": 1,
+      "variant": "A",
+      "slot": 1,
+      "valid": true,
+      "file": "01-50-1-A.json"
+    },
+    {
+      "rate_mbps": 50,
+      "pair": 1,
+      "variant": "B",
+      "slot": 2,
+      "valid": true,
+      "file": "02-50-1-B.json"
+    },
+    {
+      "rate_mbps": 50,
+      "pair": 2,
+      "variant": "B",
+      "slot": 3,
+      "valid": true,
+      "file": "03-50-2-B.json"
+    },
+    {
+      "rate_mbps": 50,
+      "pair": 2,
+      "variant": "A",
+      "slot": 4,
+      "valid": true,
+      "file": "04-50-2-A.json"
+    },
+    {
+      "rate_mbps": 50,
+      "pair": 3,
+      "variant": "A",
+      "slot": 5,
+      "valid": true,
+      "file": "05-50-3-A.json"
+    },
+    {
+      "rate_mbps": 50,
+      "pair": 3,
+      "variant": "B",
+      "slot": 6,
+      "valid": true,
+      "file": "06-50-3-B.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 1,
+      "variant": "A",
+      "slot": 7,
+      "valid": true,
+      "file": "07-100-1-A.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 1,
+      "variant": "B",
+      "slot": 8,
+      "valid": true,
+      "file": "08-100-1-B.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 2,
+      "variant": "B",
+      "slot": 9,
+      "valid": true,
+      "file": "09-100-2-B.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 2,
+      "variant": "A",
+      "slot": 10,
+      "valid": true,
+      "file": "10-100-2-A.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 3,
+      "variant": "A",
+      "slot": 11,
+      "valid": true,
+      "file": "11-100-3-A.json"
+    },
+    {
+      "rate_mbps": 100,
+      "pair": 3,
+      "variant": "B",
+      "slot": 12,
+      "valid": true,
+      "file": "12-100-3-B.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 1,
+      "variant": "A",
+      "slot": 13,
+      "valid": true,
+      "file": "13-200-1-A.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 1,
+      "variant": "B",
+      "slot": 14,
+      "valid": false,
+      "file": "14-200-1-B.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 2,
+      "variant": "B",
+      "slot": 15,
+      "valid": true,
+      "file": "15-200-2-B.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 2,
+      "variant": "A",
+      "slot": 16,
+      "valid": true,
+      "file": "16-200-2-A.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 3,
+      "variant": "A",
+      "slot": 17,
+      "valid": true,
+      "file": "17-200-3-A.json"
+    },
+    {
+      "rate_mbps": 200,
+      "pair": 3,
+      "variant": "B",
+      "slot": 18,
+      "valid": true,
+      "file": "18-200-3-B.json"
+    }
+  ]
+}
