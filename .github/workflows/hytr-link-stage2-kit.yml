@@ -1,0 +1,41 @@
+name: HYTR-Link test-kit build and instrument verification
+on:
+  push:
+    branches: [development/hytr-link-stage2]
+    paths:
+      - 'hytr-link/lab/qualification/**'
+      - '.github/workflows/hytr-link-stage2-kit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  instruments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pinned Go
+        run: |
+          curl -fsSL https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+      - name: Verify unchanged candidate and build instruments
+        run: |
+          git diff --exit-code b42fd3ed722981eb70078126addae596818552e9 HEAD -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum docs/HYTR-LINK-STAGE1.md
+          bash hytr-link/lab/qualification/prepare.sh "$RUNNER_TEMP/kit-bins"
+          (cd "$RUNNER_TEMP/kit-bins"; sha256sum -c SHA256SUMS)
+      - name: New instrument tests only (no qualified user traffic)
+        run: |
+          python3 -m unittest discover -s hytr-link/lab/qualification -p 'test_kit.py' -v
+          bash -n hytr-link/lab/qualification/node.sh
+          "$RUNNER_TEMP/kit-bins/hytr-fault" blocked-control
+      - name: Retain evidence of instrument build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kit-build-manifest
+          path: ${{ runner.temp }}/kit-bins/SHA256SUMS

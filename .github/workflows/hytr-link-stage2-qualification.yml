@@ -3,9 +3,7 @@ on:
   push:
     branches: [development/hytr-link-stage2]
     paths:
-      - 'hytr-link/lab/qualification/**'
       - 'hytr-link/internal/**'
-      - '.github/workflows/hytr-link-stage2-qualification.yml'
   workflow_dispatch:
 permissions:
   contents: read

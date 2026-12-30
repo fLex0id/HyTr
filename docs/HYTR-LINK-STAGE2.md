@@ -367,3 +367,46 @@ transport); это существенный риск интерпретации 
 программу на подходящем стенде и получить отдельное архитектурное решение
 по перечню доработок 4.11. Принятые спецификация, зависимости,
 лимиты и количественные критерии сохранены.
+
+## 8. Block 2A — qualification handoff candidate
+
+Status remains **INCONCLUSIVE**. The previously accepted component
+and IPv6 checks (§6) and ten 4.11 continuity gaps (§7 and
+[register](HYTR-LINK-STAGE2-CONTINUITY.md)) remain unchanged. No
+operational code, dependency lock, protocol, queue, quantitative threshold,
+stable HYTR/TP installation or 4.11 implementation was modified.
+
+The new [qualification kit](../hytr-link/lab/qualification/README.md)
+contains a single bounded runner (Setup → U0 → U1 → P1 → U2 → U3 →
+P2/P3 → Evidence), independent TLS/guard probes and gate, exact
+stock sing-box renderer, pinned stable A container control,
+TCP/UDP/DNS/fragment/fault/capacity fixtures, pcap and kernel/cgroup
+diagnostics and explicit teardown. Each position preserves the marked
+offered/accepted/unique set, late/reorder/duplicate separately and
+kernel/core/qlog observations. Counts from different layers are not
+summed to invent an explanation. No user-data operation is allowed
+before the P1 gate. Historical partial stand is not the new entry point.
+The native blocked-control Write discriminator is deliberately a
+transport test; the delayed PONG and fragment cases exercise the same
+core through an explicitly test-only peer.
+
+Actual validation in the current executor: five new instrument
+regressions passed (budget/60 positions, endpoint loss/reorder sets,
+pcap parsing, kernel delta, SOCKS address lengths); Python compilation
+and shell syntax passed. The executor has no network namespace
+capability or official Go toolchain; it cannot execute the qualifying
+VM programme. A separate branch-only workflow builds the new
+instrument binaries and exercises their new native blocked-Write
+discriminator, without repeating the accepted product/IPv6 smoke
+workflows. Results of that workflow are evidence of instruments only.
+
+The full privileged programme has **not** been executed, and the new
+fixture has not yet proven the complete §11.3 requirements on the
+target VM: precise loss attribution/impairment, all guard/policy
+negatives, end-to-end A-size parity, mixed cancellation, resource limits
+and actual timing remain empirical. An incomplete requirement or unknown
+cause/budget exhaustion remains INCONCLUSIVE, security or integrity
+violation is FAIL. No automatic tuning, retry-until-pass or promotion.
+Use the README commands and exact immutable kit revision for the
+independent Codex VM; do not qualify on the smaller CI runner.
+Block 2B and Stage 3 remain prohibited absent architectural approval.

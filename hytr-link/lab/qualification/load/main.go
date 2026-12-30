@@ -23,6 +23,8 @@ import (
 	"github.com/fLex0id/HyTr/hytr-link/internal/identity"
 	"github.com/fLex0id/HyTr/hytr-link/internal/transport"
 	"github.com/fLex0id/HyTr/hytr-link/internal/wire"
+ quic "github.com/quic-go/quic-go"
+ "github.com/quic-go/quic-go/qlog"
 )
 
 type options struct {
@@ -176,16 +178,16 @@ func (s *sockets) Close() {
 }
 
 type quicEdge struct {
-	s     transport.Session
+	s     *quic.Conn
 	close func()
 }
 
-func (q *quicEdge) Send(_ int, b []byte) error { return q.s.Send(b) }
+func (q *quicEdge) Send(_ int, b []byte) error { return q.s.SendDatagram(b) }
 func (q *quicEdge) Receive(ctx context.Context) (int, []byte, error) {
-	b, e := q.s.Receive(ctx)
+	b, e := q.s.ReceiveDatagram(ctx)
 	return -1, b, e
 }
-func (q *quicEdge) Close() { q.s.Close(0); q.close() }
+func (q *quicEdge) Close() { q.s.CloseWithError(0, ""); q.close() }
 func qEdge(o options) edge {
 	p := "000102030405060708090a0b0c0d0e0f"
 	peer := "exit"
@@ -198,14 +200,17 @@ func qEdge(o options) edge {
 	must(e)
 	ctx, can := context.WithTimeout(context.Background(), 12*time.Second)
 	defer can()
-	if o.role == "gateway" {
-		l, e := transport.Listen(tr, tc, nil)
+	cfg := transport.QUICConfig(o.role)
+ if os.Getenv("QLOGDIR") != "" { cfg.Tracer = qlog.DefaultConnectionTracer }
+ if o.role == "gateway" {
+  tr.VerifySourceAddress = func(net.Addr) bool { return true }
+		l, e := tr.Listen(tc, cfg)
 		must(e)
 		s, e := l.Accept(ctx)
 		must(e)
 		return &quicEdge{s, func() { l.Close(); transport.Close(tr) }}
 	}
-	s, e := transport.Dial(ctx, tr, ap(o.peer), tc)
+	s, e := tr.Dial(ctx, net.UDPAddrFromAddrPort(ap(o.peer)), tc, cfg)
 	must(e)
 	return &quicEdge{s, func() { transport.Close(tr) }}
 }
@@ -434,7 +439,7 @@ func main() {
 			flow := int(i % uint64(o.flows))
 			b := payload(o, seq, flow)
 			// Do not catch up an expired sending interval or turn queue stalls into a new burst.
-			if time.Now().After(start.Add(time.Duration(o.warm+o.marked) * time.Second)) {
+			if time.Since(due) > 2*time.Millisecond || time.Now().After(start.Add(time.Duration(o.warm+o.marked) * time.Second)) {
 				log.put(event{uint64(time.Now().UnixNano()), seq, uint32(flow), 0, phase(o, seq), 2, 0})
 				continue
 			}

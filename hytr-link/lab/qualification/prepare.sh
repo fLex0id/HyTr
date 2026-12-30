@@ -4,11 +4,14 @@ cd "$(dirname "$0")/../.."
 dest=$(realpath -m "${1:?output directory}")
 mkdir -p "$dest"
 export GOTOOLCHAIN=local
+export CGO_ENABLED=0
 [[ $(go version | awk '{print $3}') == go1.27.5 ]]
 go mod download
 go mod verify
 go build -trimpath -o "$dest/hytr-link" ./cmd/hytr-link
 go build -trimpath -o "$dest/hytr-load" ./lab/qualification/load
+go build -trimpath -o "$dest/hytr-p1" ./lab/qualification/security
+go build -trimpath -o "$dest/hytr-fault" ./lab/qualification/fault
 # official locked archive and binary, not an arbitrary current build
 case $(uname -m) in
  x86_64) arch=amd64; archive=46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a; executable=e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c;;
@@ -24,4 +27,4 @@ echo "$executable  $dest/sing-box" | sha256sum -c -
 "$dest/sing-box" version
 "$dest/hytr-link" version
 go version -m "$dest/hytr-link"
-(cd "$dest"; sha256sum hytr-link hytr-load sing-box > SHA256SUMS)
+(cd "$dest"; sha256sum hytr-link hytr-load hytr-p1 hytr-fault sing-box > SHA256SUMS)

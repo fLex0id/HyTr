@@ -4,7 +4,7 @@
 Automated common matrix. Deliberate stop/review boundaries for unresolved
 qualification, not an automatic PASS. Smoke qualification is explicitly false.
 """
-import argparse, contextlib, hashlib, json, os, pathlib, secrets, shutil, signal, subprocess, sys, tempfile, time
+import argparse, contextlib, hashlib, json, os, pathlib, secrets, shutil, signal, subprocess, sys, tempfile, time, threading
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parent))
 from profiles import positions,PROFILES
 from analyze import summarize
@@ -52,7 +52,7 @@ class Stand:
         # The CI checkout and RUNNER_TEMP may be inaccessible to role UID.
         # Copy only verified executables to our root-owned disposable directory.
         self.bins=self.work/"bin";self.bins.mkdir(mode=0o755)
-        for name in ("hytr-link","hytr-load","sing-box"):
+        for name in ("hytr-link","hytr-load","sing-box","hytr-p1","hytr-fault"):
             dst=self.bins/name;shutil.copyfile(bins/name,dst);dst.chmod(0o755)
             if sha(dst)!=sha(bins/name):fail("fixture executable copy hash mismatch")
         self.stage_start=time.monotonic();self.run_start=self.stage_start
@@ -122,7 +122,7 @@ class Stand:
     def capture(self,r,dev,p):
         # Linux capture preserves actual wire length in pcap record; snaplen
         # only headers. GSO/offload information in adjacent snapshots.
-        return self.spawn([*self.ns(r),"tcpdump","-n","-U","-i",dev,"-s","96","-w",p/"capture.pcap","udp or tcp"],p/"capture.log")
+        return self.spawn([*["taskset","-c",",".join(map(str,self.cpus[4:]))],*self.ns(r),"tcpdump","-n","-i",dev,"-s","96","-w",p/"capture.pcap","ip or ip6"],p/"capture.log")
     def stop(self,p,sig=signal.SIGTERM,timeout=5):
         if p.poll() is None:
             try:os.killpg(p.pid,sig)
@@ -147,14 +147,22 @@ class Stand:
         path=self.out/block/(p["name"]+"-"+p["direction"]+"-"+str(p["repeat"])+"-"+mode);path.mkdir(parents=True,exist_ok=False)
         # Exact same host monotonic clock basis; Unix start passed to both.
         self.snapshot(path/"before.json")
-        if p["rtt_ms"]:self.impair(p["rtt_ms"])
+        if p["rtt_ms"]:
+            self.impair(p["rtt_ms"])
+            if p.get("netem"):
+                for r in ("g","e"):
+                    self.cmd(r,"tc","qdisc","replace","dev","under","root","netem","delay","15ms",*p["netem"])
         captures=[];procs=[]
+        sampler_stop=threading.Event();sampler=None
+        if not self.smoke:
+            from evidence import process_samples
+            sampler=threading.Thread(target=process_samples,args=(self.cg,sampler_stop,path/"resources.jsonl"),daemon=True);sampler.start()
         try:
             if not self.smoke:
                 for r,dev in [("g","under"),("e","under"),("e","origin"),("o","origin")]:
                     cp=path/f"{r}-{dev}";cp.mkdir();captures.append(self.capture(r,dev,cp))
             start=time.time_ns()+int((10 if mode in ("client","stock") else 3)*1e9);p=dict(p,start_ns=start);record(path/"profile.json",p)
-            roles=("g","e") if mode in ("raw","outer","quic") else ("g","o")
+            roles=(("e","o") if p.get("path")=="origin" else ("g","e")) if mode in ("raw","outer","quic") else ("g","o")
             # up = Gateway/Client -> Exit/origin. Down uses same reverse connection.
             sender,receiver=roles if p["direction"]=="up" else roles[::-1]
             order=roles # gateway Listen first for QUIC; origin must start first for SOCKS
@@ -162,13 +170,16 @@ class Stand:
             for r in order:
                 action="send" if r==sender else "receive"
                 addr=G6 if r=="g" else E6;peer=E6 if r=="g" else G6
+                if p.get("path")=="origin":addr,peer=(EO6,O6) if r=="e" else (O6,EO6)
                 opts=["--action",action,"--out",str(path),"--start",str(start),"--flows",str(p["flows"]),"--size",str(p["size"]),"--pps",str(p["pps"]),"--pacing",p["mode"],"--seed",str(p["seed"]),"--warm",str(p["warmup_s"]),"--marked",str(p["marked_s"]),"--drain",str(p["drain_s"]),"--origin",f"{O4}:30000"]
                 if mode in ("raw","outer","quic"):
                     port=24443 if mode=="quic" else 31000
                     args=[*self.ns(r),self.bins/"hytr-load","--mode",mode,"--role","gateway" if r=="g" else "exit","--local",f"[{addr}]:{port}","--peer",f"[{peer}]:{port}","--keys",self.keys,*opts]
+                    if p.get("qlog"):args=[*self.ns(r),"env",f"QLOGDIR={path}/qlog",*args[len(self.ns(r)):]]
+                    if r=="o" and not self.smoke:args=["taskset","-c",",".join(map(str,self.cpus[4:])),*args]
                     proc=self.spawn(args,path/(r+".log"),role=r)
                 elif r=="g":
-                    args=[*self.enter("g"),"setpriv","--reuid",str(SUID),"--regid",str(SUID),"--clear-groups","--no-new-privs",self.bins/"hytr-load","--mode","client","--socks","127.0.0.1:"+("19080" if mode=="stock" else "1080"),*opts]
+                    args=[*self.enter("g"),self.bins/"hytr-load","--mode","client","--socks","127.0.0.1:"+("18080" if mode=="stock" else "1080"),*opts]
                     if mode=="client":args+=["--secret","/run/hytr-link-config/socks"]
                     # Generator not included in data-plane cgroup.
                     if not self.smoke:args=["taskset","-c",",".join(map(str,self.cpus[4:])),*args]
@@ -183,13 +194,20 @@ class Stand:
         finally:
             for pr in procs:self.stop(pr)
             for cap in captures:self.stop(cap,signal.SIGINT)
-            if p["rtt_ms"]:self.clear_impair()
+            sampler_stop.set()
+            if sampler:sampler.join(timeout=3)
             self.snapshot(path/"after.json")
+            if p["rtt_ms"]:self.clear_impair()
         summary=summarize(path,p,mode in ("outer","quic"),7);record(path/"summary.json",summary)
         print(block,path.name,json.dumps({k:summary[k] for k in ("planned","logical_accepted","unique_rx","loss_pct","errors")}),flush=True)
         if summary["errors"].get("corrupt_or_invalid_rx") or summary["rx_not_accepted"]:fail("integrity error")
         if summary["accepted_shortfall_pct"]>1:fail("actual offer below required tolerance; not PASS")
-        if block=="U0" and summary["missing"]:fail("raw control has loss, isolate path/host before U1")
+        if not self.smoke:
+            from evidence import summarize_evidence
+            ev=summarize_evidence(path)
+            if not ev["capture_valid"]:fail("capture invalid; preserve evidence "+str(path))
+            summary["boundaries"]=ev
+        if block=="U0" and summary["missing"] and not p.get("loss_control"):fail("raw control has loss, isolate path/host before U1")
         return summary
     def start_pair(self,mode):
         for r,role in (("g","gateway"),("e","exit")):

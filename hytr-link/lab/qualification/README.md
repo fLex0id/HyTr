@@ -1,6 +1,7 @@
 # Stage 2 isolated qualification handoff
 
-**Status: PARTIAL executable fixture, not complete §11.3 qualification kit.**
+**Status: unified Block 2A driver below; complete VM qualification remains INCONCLUSIVE.**
+The original fixture described in the first sections is historical/partial.
 Product source B remains b42fd3ed722981eb70078126addae596818552e9;
 tested fixture revision b1c7c365fff68ec31c6300adac85fba5a72b3f13.
 See [stage1](../../../docs/HYTR-LINK-STAGE1.md) §11.3, the
@@ -90,7 +91,7 @@ if forcibly killed, inspect exact named handles for this PID (never flush
 host firewall or remove unrelated namespaces). A fresh disposable VM can
 be destroyed after preserving evidence.
 
-### Qualification mode currently supplied
+### Historical qualification entry point (do not use for Block 2A)
 
 ```bash
 # only AFTER completing missing setup validation described below
@@ -154,3 +155,102 @@ is implemented; current common generator uses IPv4 logical origin on IPv6
 outer. Loss denominator, accepted and unique separately; late in drain not
 missing, reorder/duplicate not network loss. Inspect full logs/pcap/OS
 deltas; no conclusion of cause from enqueue or aggregate counters alone.
+
+## Block 2A: unified qualification driver (new)
+
+**Only use the new entry point `run-vm.sh` / `qualify.py` for the
+360-minute programme.** The previous `stand.py --smoke` and direct
+`stand.py` entry points above are historical/diagnostic; they remain
+deliberately partial. Do not execute prior accepted CI checks again merely
+to increase the test count. The new instrument is a candidate for the
+independent VM, not evidence that the full qualification has passed.
+
+The driver runs Setup, U0, U1, P1, U2, U3, P2P3 and Evidence in that order.
+Each block has its original cap; a global monotonic clock reserves 45 s
+for termination. Every stage result and incomplete position is preserved.
+P1 runs actual negative TLS handshakes, independent guard probes (both
+families, TCP/UDP, NAT, distinct source policies) and live no-user-data
+checks. P1 must succeed before the driver opens any admitted user
+operations. U2 exercises actual SOCKS and controlled origins, and U3
+uses the exact 0.4.7 sing-box renderer plus only RFC1929 backend
+credentials. The test-only fault peer uses the same core and locked
+transport, with explicit targeted PONG delay and fragment faults. It is
+not the tested production binary and is never deployed. A separate
+native stream-credit fixture verifies a genuinely blocked QUIC Write.
+The unchanged A-size control uses the existing 0.4.7 installer and
+original isolated CI initialization inside two disposable systemd
+containers, not a reconstruction of its transport. A control is not a
+full comparative Stage 3 measurement.
+
+### Prepare before entering the timed qualification
+
+Use a fresh disposable native Linux VM with at least 6 independent CPU
+slots, 4 GiB RAM (8 GiB recommended), 80 GiB free disk recommended for
+full captures, systemd, cgroup v2 controllers, Docker (no other
+containers/workloads), root, and the tools listed above plus openssl and
+git. Use a disposable VM snapshot before package downloads. No owner
+equipment, no externally reachable interfaces in the test namespaces.
+Obtain official Go 1.27.5 exactly as described above; do not install an
+unverified alternative. Check AMD64/ARM64 toolchain digest against
+the official archive. No kernel or socket buffer tuning.
+
+```bash
+git clone --branch development/hytr-link-stage2 https://github.com/fLex0id/HyTr.git HyTr-stage2
+cd HyTr-stage2
+# Checkout the exact kit revision recorded by the architect; not a moving HEAD.
+git checkout --detach KIT_REVISION
+git worktree add --detach /opt/hytr-qual-A 4b2a34fb35838f2325fddd6d52a5bb987a5bea5e
+sudo env PATH="$PATH" bash hytr-link/lab/qualification/prepare.sh /opt/hytr-qual-bin
+sudo env HYTR_LINK_DISPOSABLE=YES PATH="$PATH" python3 hytr-link/lab/qualification/legacy.py \
+    --base /opt/hytr-qual-A --out /opt/hytr-qual-A-inputs
+(cd /opt/hytr-qual-bin && sha256sum -c SHA256SUMS)
+```
+
+Preparation is only acquisition/build/verification of immutable inputs;
+no throughput/functional qualification is conducted here. The exact A
+installer must match SHA256
+`83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda`.
+The original component registry verifies official archives, signatures
+and binaries. `legacy.py` preserves an input manifest incl. container
+image ID and actual component ELF hashes; failures are not bypassed.
+
+### Run once, supervised, with one budget
+
+The service creates its own empty cgroup delegation, manager child and
+two data-plane children; only its own namespaces/containers are removed.
+Choose one new evidence path and unique unit name. The following
+assumes the checkout and all inputs are on the disposable VM.
+
+```bash
+sudo systemd-run --unit=hytr-link-qual-2a \
+  --property=Delegate=yes --property=RuntimeMaxSec=360min \
+  --property=TimeoutStopSec=45s --wait --collect --pipe \
+  --setenv=HYTR_LINK_DISPOSABLE=YES \
+  /bin/bash "$PWD/hytr-link/lab/qualification/run-vm.sh" \
+  --bins /opt/hytr-qual-bin --base /opt/hytr-qual-A \
+  --legacy-inputs /opt/hytr-qual-A-inputs --out /var/tmp/hytr-link-stage2a
+```
+
+Exit 0 = early gate only; 2 = hard FAIL, 3 = INCONCLUSIVE. Inspect
+`result.json`, `ledger.json`, endpoint binaries, pcaps, kernel/cgroup
+snapshots, resources.jsonl, boundary/qlog results and origin events.
+The driver never treats an unavailable capture, generator underdelivery,
+missing P1 evidence or unresolved attribution as PASS. In particular,
+an isolated VM may expose genuine base transport/fixture limits. Stop
+and preserve evidence, do not increase buffers or run a second full
+360-minute programme. A targeted repeat is permitted only for an
+identified measurement error inside the original budget and after
+recording the reason. No upstream experimental version or 4.11 feature.
+
+The new kit has not yet been executed as a complete privileged VM
+qualification. A successful build/measurement-tool regression is not
+a proof of the complete P1, U0–U3 or P2/P3 requirements. The architect
+must review actual raw evidence, including impairment accuracy, precise
+loss attribution, A-size parity, and resource/cancellation tests.
+Retain all ten entries of the 4.11 register until separately resolved
+in block 2B. The driver has no Stage 3 or production deployment action.
+
+Cleanup: supervise termination; on abnormal VM loss preserve available
+evidence and destroy the disposable VM. Never globally flush nftables,
+delete unrelated systemd units, container names or namespaces, or change
+a host route. Record exact remaining fixture handles if cleanup failed.

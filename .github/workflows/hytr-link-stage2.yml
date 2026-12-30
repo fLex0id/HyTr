@@ -4,7 +4,7 @@ on:
     branches: [development/hytr-link-stage2]
     paths:
       - 'hytr-link/**'
-      - '.github/workflows/hytr-link-stage2.yml'
+      - '!hytr-link/lab/qualification/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -37,3 +37,4 @@ jobs:
       - name: Disposable binary admission and runtime preflight
         run: |
           sudo bash hytr-link/lab/guard_apply_smoke.sh "$RUNNER_TEMP/hytr-link-amd64"
+
