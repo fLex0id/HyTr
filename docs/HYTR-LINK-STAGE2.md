@@ -4,9 +4,10 @@
 Исходная ревизия `eb8d0b76ad0e0d86c755590bec063737c78cd629`,
 ветка `development/hytr-link-stage2`. Протокол и пороги принятой
 [спецификации](HYTR-LINK-STAGE1.md) не изменены. Точная ревизия исходного
-кода кандидата: `b42fd3ed722981eb70078126addae596818552e9`. Последующая
-ревизия отчёта меняет только документацию, без изменения исходников или
-утверждённой спецификации.
+кода кандидата: `b42fd3ed722981eb70078126addae596818552e9`. Продолжение: испытательная оснастка и тесты в ревизии
+[b1c7c365fff68ec31c6300adac85fba5a72b3f13](https://github.com/fLex0id/HyTr/commit/b1c7c365fff68ec31c6300adac85fba5a72b3f13),
+без изменения эксплуатационного кода, go.mod/go.sum или утверждённой спецификации.
+Новые результаты ниже в §6–7; предыдущие §1–5 сохранены как исторический отчёт.
 
 ## 1. Что разработано
 
@@ -209,3 +210,160 @@ unexplained loss at the direction concerned. Any protocol/approved
 parameter change, alternative transport or upstream revision needs separate
 architectural decision. Legacy HYTR 0.4.7 / TP2.3.5 and accepted stage1
 specification not edited.
+
+
+## 6. Продолжение этапа 2 — фактически выполненные проверки (30.12.2026)
+
+**Итог INCONCLUSIVE.** Рабочие компоненты подтверждены на дополнительном
+объёме IPv6, но безопасность P1 в полном объёме, пользовательский сквозной
+тракт и утверждённый профиль нагрузки ещё не квалифицированы.
+Испытательная оснастка: [lab/qualification](../hytr-link/lab/qualification).
+Точная испытанная ревизия b1c7c365fff68ec31c6300adac85fba5a72b3f13,
+эксплуатационный код соответствует исходному кандидату b42fd3ed.
+Зафиксированы официальные Go 1.27.5, quic-go v0.67.0 и неизменённый
+sing-box 1.14.12 (проверены архив и binary, не подключён к user plane).
+Буферы, wire, очереди, протокол и критерии не изменялись. Стабильная ветка
+HYTR и TP не модифицировалась; ни одного действия на VPS владельца.
+
+### 6.1. CI, первичный дефект испытательной оснастки и доказательства
+
+- [CI 52774144823](https://github.com/fLex0id/HyTr/actions/runs/52774144823)
+  на a105efe6940b230fdaabc6aec7b96a6dc45be592: race/vet и exact build PASS,
+  guard-проба остановилась при запуске Python под непривилегированным
+  UID из runner checkout (возврат 2; stdout/stderr не был выведен,
+  поэтому исходное сообщение ОС неизвестно). Это не доказанная ошибка
+  guard или Link. Исправлен запуск sender без доступа к checkout из role
+  UID; в disposable каталоге создана проверенная копия бинарников,
+  добавлены вывод ошибок и сохранение guard log/hash. Также стартовый
+  таймер теперь назначается после подготовки snapshots/capture, не до неё.
+  Это изменение **только тестовой** оснастки.
+- [CI 52809159967](https://github.com/fLex0id/HyTr/actions/runs/52809159967)
+  и [component 52809160020](https://github.com/fLex0id/HyTr/actions/runs/52809160020)
+  на b1c7c365fff68ec31c6300adac85fba5a72b3f13: оба SUCCESS.
+  Повтор guard/transport/PHM выполнен реально, а не только по source.
+- [Исходный архив событий, counters, state snapshots, сырой guard log и
+  SHA256SUMS](../hytr-link/evidence/stage2/continuation/ci-run-52809159967-evidence.zip).
+  425135 bytes, 71 files; SHA256
+  5434f40ae951593a9222ca555e2c7b27045e93029fe73aac6d100532ac3b8070.
+  Скачанный CI artifact сверён с digest GitHub, сохранён в репозитории
+  (исходный [артефакт 18265311692](https://github.com/fLex0id/HyTr/actions/runs/52809159967/artifacts/18265311692)).
+  [Лог CI](../hytr-link/evidence/stage2/continuation/ci-run-52809159967-excerpt.log),
+  [хеши бинарников CI](../hytr-link/evidence/stage2/continuation/ci-binary-SHA256SUMS),
+  [хеши оснастки](../hytr-link/evidence/stage2/continuation/fixture-SHA256SUMS).
+  VIP/cert fingerprints лабораторные, ключи не включены.
+- Подтверждено, что Github-hosted runner имеет 4 доступных CPU (0–3),
+  а делегированное cgroup2 поддерево не предоставлено. Требуемые
+  2+2 CPU для узлов и независимый резерв генератора/снятия метрик не
+  помещаются; постфактум приписывать shared CPU квалификационным узлам
+  недопустимо. Поэтому полная программа не запускалась в этой среде.
+  Оба run выполняют smoke/компонентные tests, не проходят Setup
+  квалификационной программы.
+
+### 6.2. UDP: исходные данные и атрибуция
+
+Каждая позиция: 1060 B logical user-equivalent bytes, 1 поток, 1000 PPS,
+1 s прогрев, 2 s measured, 1 s drain, 2000 marked datagrams. Направление
+up. Это **не** утверждённые 50/100/150/200 Mbps и не U2/U3.
+Outer-shaped = raw transport-fragment-shaped datagram, not actual encrypted
+L3 overhead. Все шесть summary JSON были заново рассчитаны из send.bin /
+receive.bin независимо после скачивания, побайтно эквивалентны сохранённым
+JSON по значениям.
+
+| MTU | Тракт | Accepted / unique RX | Loss | RTT/DNS/CPU/RSS |
+|---:|---|---:|---:|---|
+| 1280 | raw | 2000/2000 | 0% | Не квалифицировались |
+| 1280 | outer-shaped raw | 2000/2000 | 0% | Не квалифицировались |
+| 1280 | direct official QUIC | 2000/2000 | 0% | Не квалифицировались |
+| 1500 | raw | 2000/2000 | 0% | Не квалифицировались |
+| 1500 | outer-shaped raw | 2000/2000 | 0% | Не квалифицировались |
+| 1500 | direct official QUIC | 2000/2000 | 0% | Не квалифицировались |
+
+Во всех шести: 8.48 Mbps logical useful RX, 0 late within drain, 0 reorder,
+0 duplicate, 0 send API stalls ≥1ms, 0 unfinished API, 0 invalid receive,
+0 shortfall. С обеих сторон дельта Udp6InErrors, Udp6RcvbufErrors,
+Udp6SndbufErrors, Udp6NoPorts — 0 (из /proc/net/snmp6). Нет выявленных
+потерь **в пределах этих коротких проб**, поэтому нет доказанной причины
+потерь под утверждённой нагрузкой. Этот вывод не переносится на R18.
+Библиотека продолжает сообщать, что запрошенный receive buffer 7168 KiB
+ограничивается 2048 KiB (исходный 1024 KiB). Это наблюдение, не доказанная
+причина высоконагрузочных потерь. До U0/U1 с валидной capacity, qlog,
+socket/capture diagnostics никакой коррекции размера не требуется.
+
+Блокировка SendDatagram при blackhole воспроизведена компонентно на IPv6:
+66 принятых транспортом frames, после явного Close заблокированный вызов
+завершился за 294.101 µs в успешном CI (первый CI: 233.889 µs).
+Не равно полной проверке shutdown всех core queues/FD, ≤5s join и
+независимости управляющего обмена при смешанной нагрузке.
+
+### 6.3. Отдельная ведомость IPv6
+
+| Требование владельца | Фактическое подтверждение | Остаток |
+|---|---|---|
+| 1 Reverse QUIC через IPv6 | Реальный Gateway/Exit с guard, ESTABLISHED READY | PASS узкого сценария |
+| 2 TCP, UDP, служебный обмен | Двунаправленные QUIC streams, DATAGRAM в transport-only тесте; реальный PHM ACK до/после разрыва | Пользовательские TCP/UDP через ядро и stock sing-box НЕ RUN |
+| 3 IPv6 transport при запрещённом пользовательском IPv6 egress | ordinary4 реальные nodes READY/PHM; raw guard с ipv6_egress=false не пропустил user6 | Пользовательская data-plane отрицательная проверка pending |
+| 4 Обычный/выделенный исходящий IPv4/IPv6 | raw gateway/ordinary4/dual/dedicated4/dedicated6 с exact actual source, обе MTU | Реальный origin TCP/UDP/DNS через core не испытан |
+| 5 Независимый guard | 148 raw UDP/NAT probes: 40 разрешённых достигли exact receiver, 108 запрещённых не достигли; IPv6 DNAT/SNAT отрицательные | Не полный P1. TCP, local marked routes, full auth/revoke, lifecycle deny and repetitions остаются |
+| 6 Межсемейная утечка | Raw cross-family, user wrong-family and primary-source negatives PASS в обеих MTU | End-to-end and route/DNS failure under real traffic pending |
+| 7 DNS A/AAAA + deny | Exact resolver purpose UDP port53 raw tests обе семьи; standalone deny/policy components | Контролируемый A/AAAA, NXDOMAIN, DNS задержки/deny after resolution NOT RUN |
+| 8 MTU1280 и 1500 | Edge sockets, guard, 1060B logical smoke и actual pair/PHM на каждом MTU | Large/fragmented, A-size parity, downward/insufficient floor and actual L3 capture not established |
+| 9 Recovery after IPv6 disruption | Link DOWN, поколение 1→2 на обоих узлах, ACK после re-establishment: 4.500 s (1280), 3.481 s (1500) **после восстановления интерфейса**, в двух одиночных пробах | Не доказаны fresh TCP/UDP/DNS, освобождение всех user resources, 12 recovery cycles |
+
+Guard дозволяет Gateway ответ peer с иным destination port по §6.4
+(нормативно не фиксируется remote port Gateway); Exit exact remote port.
+Этот intentional positive в таблице не является внезапной утечкой.
+Все тестовые потоки до P1 были raw/transport/negative/control only,
+без пользовательского выхода ядра. Настоящий P1 не объявлен PASS.
+
+### 6.4. Статус квалификационной программы и передача Codex
+
+| Блок | Мин | Статус |
+|---|---:|---|
+| Setup | 20 | INCONCLUSIVE — GitHub capacity mismatch; exact binaries verified |
+| U0 | 45 | Smoke 4 позиции PASS; full profiles/ceiling/capture not qualified |
+| U1 | 55 | Smoke 2 позиции PASS; full profiles, qlog/impairments unknown |
+| P1 | 40 | Partial IPv4/IPv6 negative, real pair/PHM; полная P1 не выполнена |
+| U2 | 65 | NOT RUN — safety gate |
+| U3 | 65 | NOT RUN — no U2/P1, sing-box binary verified only |
+| P2/P3 | 45 | Partial component/close, remaining functional/limit/resource checks |
+| Evidence | 25 | Raw smoke evidence retained; high-rate attribution absent |
+| Итого | 360 | Approved budget unchanged, no repeated full programme |
+
+[Инструкция передачи Codex](../hytr-link/lab/qualification/README.md)
+содержит конкретную ревизию, требования к выделенной VM, исполняемые
+prepare/probe/smoke/common U0/U1 и матрицу остаточных действий/stop.
+**Это частично готовый испытательный комплект, не полностью
+автоматизированная программа §11.3.** Необходимо закончить проверяемый
+full P1, qlog/impairment/ceiling/capture instrumentation, запуск U2/U3,
+контролируемый DNS, TCP/UDP functional and stock config/A-size parity и
+P2/P3. Нельзя обходить этот пробел простым флагом или запускать user plane
+раньше P1. Собранные hytr-load client/origin primitives ещё не испытаны
+через ядро; test-in 18080 и фактические legacy rules должны быть взяты
+из точной A конфигурации, не подменены упрощённой маршрутизацией.
+Разработка/доводка инструментов выполняется до начала полного
+квалификационного бюджета. Не переносить недостоверный smoke в полномасштабную
+приёмку, не увеличивать буферы.
+
+## 7. Дополнение 4.11 — контроль фактического функционала
+
+Подготовлен отдельный [реестр соответствия всех действующих меню и IP
+вариантов](HYTR-LINK-STAGE2-CONTINUITY.md) с привязкой к коду стабильного
+HYTR и 10 группами пробелов. Критический выявленный пробел: обязательная
+возможность межсерверной Gecko (по умолчанию) и Salamander отсутствует у
+стандартного QUIC MVP; клиентская HY_MODE Salamander/Gecko/none независима
+и должна оставаться штатной. В режиме Reverse Link доступны также native
+public TT, внутренний H2/H3, настройка приватного WG MTU, per-user H2/H3
+лимиты, варианты раздельных IP и управляющие операции backend.
+Не удалять их самовольно; технологические механизмы могут быть заменены
+при доказанной эквивалентности результатов. A sing-box отдельно запрещает
+IPv6 пользовательские назначения (не IPv6 клиентский вход и не outer
+transport); это существенный риск интерпретации выделенного IPv6 выхода
+и U3, требующий решения архитектора без изменения A.
+
+**Рекомендация: INCONCLUSIVE, этап 3 не начинать.** 4.11 не отменяет
+выполнение уже утверждённой испытательной программы; это дополнительная
+архитектурная блокировка объявления полной преемственности. Объём
+исполняемого MVP не расширен. Перед GO необходимо закончить раннюю
+программу на подходящем стенде и получить отдельное архитектурное решение
+по перечню доработок 4.11. Принятые спецификация, зависимости,
+лимиты и количественные критерии сохранены.
