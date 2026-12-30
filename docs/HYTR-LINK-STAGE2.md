@@ -437,3 +437,14 @@ cgroup/namespace teardown and idle resource evidence. These additions
 must be exercised on the dedicated VM; their presence is not a measured
 PASS. Resource and path adequacy are evaluated against the accepted
 specification, not tuned to force success.
+
+[Run 52818504352](https://github.com/fLex0id/HyTr/actions/runs/52818504352)
+on `84a08037213123ca1d11ad1e89d4cbe5777f4422` also passed the
+source manifest, build, binary hashes and five instrument regressions.
+The native blocked Write released in **59.711 µs** and the independent
+DATAGRAM was received. The final gate retains position-specific
+unresolved transport losses, rejects new local terminal UDP pressure
+even if aggregate losses look unchanged, and refuses to credit the
+mixed cancellation fault without observed send stall and transport
+cancellation counters. No verified cause is inferred from those
+counters alone. Full VM execution remains due.

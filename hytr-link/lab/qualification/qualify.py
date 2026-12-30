@@ -189,6 +189,8 @@ class Qualification(Stand):
             limit={50:1,100:5,150:10,200:15}[int(p["rate_mbps"])]
             require(s["loss_pct"]<=limit,"valid adequate-path UDP cannot meet accepted threshold",Failure)
         if phase in ("U2","U3") and not p.get("impairment"):
+            if p["name"] in {v["name"] for v in positions()} or p["name"].startswith("control-"):
+                require(not any(ev["local_pressure"].values()),"new local terminal UDP pressure; no loss migration accepted",Failure)
             previous="U1" if phase=="U2" else "U2";old=self.results.get((previous,key))
             if old is not None and s["missing"]>old["missing"]:
                 require(not any(ev["local_pressure"].values()),"new local UDP loss: inspect boundary evidence",Failure)
@@ -228,7 +230,7 @@ class Qualification(Stand):
         # Conservatively refuse to hide unexplained transport-only loss.
         # A trace diagnoses one bounded position; it is not attribution of
         # other positions. Persist all raw evidence for independent review.
-        unexplained=[key for (ph,key),s in self.results.items() if ph=="U1" and s["missing"] and not any(s["boundaries"]["kernel_pressure"].values())]
+        unexplained=[key for (ph,key),s in self.results.items() if ph=="U1" and s["missing"]]
         if unexplained:record(self.out/"U1"/"unresolved-transport.json",{"positions":unexplained,"status":"UNRESOLVED; continue only with valid threshold/independent path, no final PASS before attribution"})
     def p1(self):
         path=self.out/"P1";path.mkdir(exist_ok=True)
@@ -349,7 +351,10 @@ class Qualification(Stand):
         self.stop(fl)
         down=self.status("g")
         require(not any(down["counters"][k] for k in ("udp_assoc_active","tcp_active","queue_packets","reassembly_bytes")),"generation resources not released",Failure)
-        record(self.out/"P2P3"/"mixed-cancel.json",{"before":before,"down":down})
+        stall_delta=down["counters"]["udp_send_stall"]-before["counters"]["udp_send_stall"]
+        abort_delta=down["counters"]["udp_transport_error"]-before["counters"]["udp_transport_error"]
+        record(self.out/"P2P3"/"mixed-cancel.json",{"before":before,"down":down,"send_stall_delta":stall_delta,"transport_error_delta":abort_delta})
+        require(stall_delta>0 and abort_delta>0,"mixed fault did not evidence pending transport send cancellation; do not credit it as PASS")
         self.func("deny","no-fallback-when-down",ip=O4)
         t=time.monotonic();self.cmd("e","ip","link","set","under","up")
         current=json.loads(self.cmd("e","ip","-j","addr","show","dev","under"))
