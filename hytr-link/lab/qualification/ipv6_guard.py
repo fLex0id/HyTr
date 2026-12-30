@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Actual dual-stack nft fixture, no Link user-plane; temporary namespaces only."""
-import argparse, json, os, pathlib, selectors, socket, subprocess, sys, tempfile, time
+import inspect, json, os, pathlib, selectors, socket, subprocess, sys, tempfile, time
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from guard import render
 
@@ -9,7 +9,10 @@ U=62001; S=62002; MARK=0x1743
 G="2001:db8:10::1"; E="2001:db8:10::2"; BAD6="2001:db8:10::3"; ORG6="2001:db8:10::6"; DNS6="2001:db8:10::5"; D6="2001:db8:10::4"
 A4="198.18.0.1"; B4="198.18.0.2"; BAD4="198.18.0.3"; D4="198.18.0.4"; DNS4="198.18.0.5"; ORG4="198.18.0.6"
 def run(*a, data=None):
-    return subprocess.check_output(a,input=data,stderr=subprocess.STDOUT,text=True)
+    try:
+        return subprocess.check_output(a,input=data,stderr=subprocess.STDOUT,text=True)
+    except subprocess.CalledProcessError as e:
+        print(e.output,file=sys.stderr,flush=True);raise
 def ns(n,*a,data=None):return run("ip","netns","exec",n,*a,data=data)
 def receiver(cases, ready, result):
     sel=selectors.DefaultSelector()
@@ -69,7 +72,7 @@ def measure(a,b,w,name,cases):
             if r.poll() is not None:raise RuntimeError("receiver exited")
             time.sleep(.02)
         if not ready.exists():raise RuntimeError("receiver not ready")
-        ns(a,"setpriv","--reuid",str(U),"--regid",str(U),"--clear-groups","--no-new-privs","python3",SELF,"send",json.dumps(cases))
+        ns(a,"setpriv","--reuid",str(U),"--regid",str(U),"--clear-groups","--no-new-privs","python3","-c","import json,socket,sys\n"+inspect.getsource(sender)+"\nsender(json.loads(sys.argv[1]))",json.dumps(cases))
         if r.wait(timeout=4):raise RuntimeError("receiver failure")
         seen=json.loads(result.read_text())
         expected=sorted([label,src,sp] for src,sp,dst,dp,label,allow in cases if allow)

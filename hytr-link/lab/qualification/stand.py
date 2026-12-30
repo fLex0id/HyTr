@@ -49,6 +49,12 @@ class Stand:
     def __init__(self,a,bins,out,smoke=False):
         self.a=a;self.bins=bins;self.out=out;self.smoke=smoke;self.names={r:f"hytr-link-lab-{r}-{os.getpid()}" for r in ("g","e","o")};self.created=[];self.jobs=[];self.cg={};self.mounts={};self.cpus=sorted(os.sched_getaffinity(0))
         self.temp=tempfile.TemporaryDirectory(prefix="hytr-link-lab-");self.work=pathlib.Path(self.temp.name);self.work.chmod(0o755)
+        # The CI checkout and RUNNER_TEMP may be inaccessible to role UID.
+        # Copy only verified executables to our root-owned disposable directory.
+        self.bins=self.work/"bin";self.bins.mkdir(mode=0o755)
+        for name in ("hytr-link","hytr-load","sing-box"):
+            dst=self.bins/name;shutil.copyfile(bins/name,dst);dst.chmod(0o755)
+            if sha(dst)!=sha(bins/name):fail("fixture executable copy hash mismatch")
         self.stage_start=time.monotonic();self.run_start=self.stage_start
     def ns(self,r):return ["ip","netns","exec",self.names[r]]
     def cmd(self,r,*a,**kw):return run(*self.ns(r),*a,**kw)
@@ -140,7 +146,6 @@ class Stand:
         if time.monotonic()-self.stage_start>BUDGET[block]*60:fail("block budget")
         path=self.out/block/(p["name"]+"-"+p["direction"]+"-"+str(p["repeat"])+"-"+mode);path.mkdir(parents=True,exist_ok=False)
         # Exact same host monotonic clock basis; Unix start passed to both.
-        start=time.time_ns()+int((10 if mode in ("client","stock") else 3)*1e9);p=dict(p,start_ns=start);record(path/"profile.json",p)
         self.snapshot(path/"before.json")
         if p["rtt_ms"]:self.impair(p["rtt_ms"])
         captures=[];procs=[]
@@ -148,6 +153,7 @@ class Stand:
             if not self.smoke:
                 for r,dev in [("g","under"),("e","under"),("e","origin"),("o","origin")]:
                     cp=path/f"{r}-{dev}";cp.mkdir();captures.append(self.capture(r,dev,cp))
+            start=time.time_ns()+int((10 if mode in ("client","stock") else 3)*1e9);p=dict(p,start_ns=start);record(path/"profile.json",p)
             roles=("g","e") if mode in ("raw","outer","quic") else ("g","o")
             # up = Gateway/Client -> Exit/origin. Down uses same reverse connection.
             sender,receiver=roles if p["direction"]=="up" else roles[::-1]
@@ -196,7 +202,9 @@ class Stand:
         deadline=time.monotonic()+timeout
         last=None
         while time.monotonic()<deadline:
-            if self.mounts[r].poll() is not None:fail("node exited: "+r)
+            if self.mounts[r].poll() is not None:
+                log=self.out/(("gateway" if r=="g" else "exit")+"-runtime.log")
+                fail("node exited: "+r+"\n"+log.read_text()[-4000:])
             try:
                 last=self.status(r)
                 if state=="READY":

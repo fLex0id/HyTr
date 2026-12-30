@@ -34,7 +34,9 @@ jobs:
         run: |
           sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/stand.py             --bins "$RUNNER_TEMP/hytr-qualification-bin" --out "$RUNNER_TEMP/hytr-setup-probe" --probe
       - name: IPv6 guard negative fixtures
-        run: sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/ipv6_guard.py
+        run: |
+          set -o pipefail
+          sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/ipv6_guard.py 2>&1 | tee "$RUNNER_TEMP/hytr-guard.log"
       - name: Isolated IPv6 workload and actual control/PHM pair at both MTUs (no user plane)
         run: |
           for mtu in 1280 1500; do
@@ -49,6 +51,8 @@ jobs:
           for dir in "$RUNNER_TEMP"/hytr-setup-probe "$RUNNER_TEMP"/hytr-smoke-*; do
             test ! -d "$dir" || sudo cp -a "$dir" "$RUNNER_TEMP/hytr-qualification-evidence/"
           done
+          test ! -f "$RUNNER_TEMP/hytr-guard.log" || sudo cp "$RUNNER_TEMP/hytr-guard.log" "$RUNNER_TEMP/hytr-qualification-evidence/"
+          sudo cp "$RUNNER_TEMP/hytr-qualification-bin/SHA256SUMS" "$RUNNER_TEMP/hytr-qualification-evidence/" || true
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/hytr-qualification-evidence"
       - uses: actions/upload-artifact@v4
         if: always()
