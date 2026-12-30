@@ -29,7 +29,10 @@ if [[ $mode == initialize ]]; then
     test ! -e /etc/tt
     install -d -m 700 /etc/tt
     install -d -m 755 /var/lib/tt /usr/local/lib/tt
-    install -m 755 /ci/baseline.sh /usr/local/sbin/hytr
+    case ${3:-baseline} in
+        baseline|candidate) install -m 755 "/ci/${3:-baseline}.sh" /usr/local/sbin/hytr ;;
+        *) exit 2 ;;
+    esac
     touch /var/log/tt.log
     source <(sed '$d' /usr/local/sbin/hytr)
     os_detect
@@ -37,7 +40,11 @@ if [[ $mode == initialize ]]; then
     py_install
     getent group hytr-link >/dev/null || groupadd -r hytr-link
     id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /usr/sbin/nologin hytr-link
-    install -m 755 /ci/bins/hysteria /usr/local/bin/hytr-hysteria
+    test -d /ci/0.4.6
+    install -m 755 /ci/curl.py /usr/local/bin/curl
+    exec 9>/run/hytr.lock
+    flock -n 9
+    hytr_components_bootstrap
     if [[ $role_name == gateway ]]; then
         for user in ttclient sing-box; do
             getent group "$user" >/dev/null || groupadd -r "$user"
@@ -45,14 +52,9 @@ if [[ $mode == initialize ]]; then
         done
         install -d -m 755 /opt/trusttunnel_client /etc/sing-box /var/lib/sing-box
         chown sing-box:sing-box /var/lib/sing-box
-        install -m 755 /ci/bins/sing-box /usr/local/bin/sing-box
-        install -m 755 /ci/bins/trusttunnel_client-hytr "$(hytr_client_path)"
         python3 -c "$(hytr_link_python)" listen reverse-hy2 gecko 2606:4700:abcd::1 443 18443
     else
         install -d -m 755 /opt/trusttunnel
-        install -m 755 /ci/bins/trusttunnel_endpoint /opt/trusttunnel/trusttunnel_endpoint
-        install -m 644 /ci/endpoint.sig /opt/trusttunnel/trusttunnel_endpoint.sig
-        printf '%s\n' "$TT_PINNED" >/opt/trusttunnel/VERSION
         python3 -c "$(hytr_link_python)" join
     fi
     hytr_link_apply
@@ -75,11 +77,20 @@ case "$mode" in
         py ep pin
         mkdir -p /etc/tt/fixture
         openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=gw-ci.test -addext subjectAltName=DNS:gw-ci.test -keyout /etc/tt/fixture/key.pem -out /etc/tt/fixture/cert.pem >/dev/null 2>&1
-        install -m 644 /etc/tt/fixture/cert.pem /usr/local/share/ca-certificates/hytr-ci.crt
-        install -m 644 /ci/doh-ca.crt /usr/local/share/ca-certificates/hytr-ci-doh.crt
-        update-ca-certificates >/dev/null
+        if [[ -f /etc/rocky-release ]]; then
+            anchors=/etc/pki/ca-trust/source/anchors
+            trust=(update-ca-trust extract)
+        else
+            anchors=/usr/local/share/ca-certificates
+            trust=(update-ca-certificates)
+        fi
+        install -m 644 /etc/tt/fixture/cert.pem "$anchors/hytr-ci.crt"
+        install -m 644 /ci/doh-ca.crt "$anchors/hytr-ci-doh.crt"
+        "${trust[@]}" >/dev/null
         conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
         py hy init ci
+        printf '# retained direct\nlocal-only.example\n' >/etc/tt/ru-direct.list
+        printf '// retained tunnel\nremote-only.example\n' >/etc/tt/ru-proxy.list
         # Setup only: isolated lab has no public api.ipify.org. Independent
         # authenticated TCP+UDP probes enforce end-to-end availability below.
         gw_exit_ip() { echo 93.184.216.34; }

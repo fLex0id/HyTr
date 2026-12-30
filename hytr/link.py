@@ -408,6 +408,10 @@ def main():
     if action=="dns-records": print_dns_records(sys.argv[3], sys.argv[2]);return
     if action=="repair-hosts": repair_hosts(sys.argv[2]);return
     if action=="egress-addresses": egress_addresses(sys.argv[2], sys.argv[3:]);return
+    if action=="inspect-peer":
+        mode,_,ip,*_=decode(sys.stdin.read().strip())
+        print(ip,mode)
+        return
     if action=="inspect-ip": print(decode(sys.stdin.read().strip())[2]);return
     if action=="inspect":
         v=decode(sys.stdin.read().strip())

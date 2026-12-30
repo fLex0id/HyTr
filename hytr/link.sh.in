@@ -161,23 +161,41 @@ hytr_hysteria_matches() {
   actual=$(sha256sum "$HYTR_HYSTERIA_BIN") || return 1
   [[ ${actual%% *} == "$expected" ]]
 }
-# No configuration renderer may silently replace a historical client path.
-# Migrate its executable+unit through one durable transaction before rendering
-# the current config. For transport-only migration, config apply goes first.
+# Detect changes independently. Direct TT also uses sing-box.
+hytr_singbox_matches() {
+  local sum expected
+  case $(arch) in
+    x86_64) expected=$HYTR_SB_HASH_X86_64 ;;
+    aarch64) expected=$HYTR_SB_HASH_AARCH64 ;;
+    *) return 1 ;;
+  esac
+  [[ -f $SB_BIN && ! -L $SB_BIN && -x $SB_BIN ]] || return 1
+  sum=$(sha256sum "$SB_BIN") && [[ ${sum%% *} == "$expected" ]]
+}
 hytr_link_upgrade_apply() {
-  if ! hytr_is_link; then role_apply; return; fi
-  if [[ $(role) == gateway ]] && ! hytr_client_prepare; then
-    hytr_link_check || { err "Для миграции требуется работающий межсерверный транспорт"; return 1; }
+  local update=0
+  if hytr_is_link; then
+    if [[ $(role) == gateway ]] && ! hytr_client_prepare; then
+      hytr_link_check && hytr_components_update && role_apply
+      return
+    fi
+    hytr_hysteria_matches || update=1
+  fi
+  if [[ $(role) == gateway ]] && ! hytr_singbox_matches; then update=1; fi
+  if (( ! update )); then role_apply; return; fi
+  if hytr_is_link; then hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }; fi
+  # Pre-journal installations must authenticate legacy files before use.
+  if [[ ! -e $STATE/component-transactions/index.json ]]; then
     hytr_components_update && role_apply
     return
   fi
-  if hytr_hysteria_matches; then role_apply; return; fi
-  hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }
+  # Apply the compatible configuration first. Component commit is the last
+  # fallible step, so failed activation restores the prior journal and bytes.
   role_apply && hytr_components_update
 }
 hytr_link_pkgs() {
   os_detect
-  hy_pkgs && pkg_install wireguard-tools || return 1
+  (( HYTR_DEPS_READY )) || hytr_dependencies "$(role)" "$(cf LINK_MODE)" || return 1
   command -v wg >/dev/null && command -v wg-quick >/dev/null || return 1
   getent group hytr-link >/dev/null || groupadd -r hytr-link || return 1
   id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /sbin/nologin hytr-link || return 1
@@ -480,12 +498,22 @@ hytr_link_prepare() {
   [[ -n $PM ]] || die "Нужен apt или dnf"
   install -d -m 700 "$ETC" && install -d -m 755 "$STATE" && touch "$LOG" && chmod 600 "$LOG" || die "Каталоги"
   section "Подготовка системы" "Проверка базовых зависимостей."
-  pkg_install python3 ca-certificates curl util-linux || die "Базовые зависимости"
+  case $action in reverse-hy2) r=gateway ;; direct-hy2) r=server ;; join) r=join ;; esac
+  [[ $action == join ]] || hytr_clean_targets "$r" "$action" || die "Заняты пути компонентов"
+  hytr_dependencies "$r" "$action" || die "Системные зависимости не готовы"
   hytr_ipv6_report
   if [[ $action == join ]]; then
     section "Сопряжение серверов" "Введите код H2-... (IPv4) или H6-... (IPv6), полученный на первом VPS. Это не ключ TrustTunnel."
     hytr_read_masked code "Код сопряжения (H2-/H6-...): " 65536 || return 1
-    ip=$(printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect-ip) || die "Неверный код"
+    meta=$(printf '%s' "$code" | python3 -c "$(hytr_link_python)" inspect-peer) || die "Неверный код"
+    read -r ip mode <<<"$meta"
+    if [[ $mode == reverse-hy2 ]]; then r=server; else r=gateway; fi
+    hytr_clean_targets "$r" "$mode" || die "Заняты пути компонентов"
+    if [[ $mode == reverse-hy2 ]]; then
+      local -a server_packages=(nginx)
+      [[ $PM != dnf ]] || server_packages+=(policycoreutils-python-utils)
+      pkg_install "${server_packages[@]}" || die "Зависимости сервера не готовы"
+    fi
     if [[ $ip == *:* ]]; then
       hytr_ipv6_source "$ip" >/dev/null || die "Нет пригодного IPv6-маршрута к первому VPS; код не применён"
       ok "IPv6-маршрут к первому VPS найден (UDP-связность ещё не проверена)"

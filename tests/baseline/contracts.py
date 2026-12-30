@@ -124,7 +124,7 @@ if __name__ == "__main__":
     if args.save_reference:
         args.save_reference.write_text(reference)
     expected_candidate = reference
-    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5", "0.4.6"):
+    if args.version in ("0.4.1", "0.4.2", "0.4.4", "0.4.5", "0.4.6", "0.4.7"):
         expected_data = json.loads(reference)
         expected_data["cli"] = expected_r08_cli(expected_data["cli"], args.version)
         for key, value in list(expected_data.items()):
@@ -137,7 +137,7 @@ if __name__ == "__main__":
                 raise ValueError("R08 menu anchor mismatch: " + key)
             line = f"    {number:2d}  {'Обслуживание и удаление':30}\r\n"
             value = value.replace(anchor, line + anchor, 1)
-            if args.version in ("0.4.5", "0.4.6") and phase == "complete":
+            if args.version in ("0.4.5", "0.4.6", "0.4.7") and phase == "complete":
                 if role == "gateway":
                     old = f"    22  {'Уведомления Telegram':30}"
                     if value.count(old) != 1:
@@ -146,7 +146,7 @@ if __name__ == "__main__":
                 else:
                     value = value.replace(anchor, f"    20  {'Мониторинг и Telegram':30}\r\n" + anchor, 1)
             expected_data[key] = value
-        if args.version == "0.4.6":
+        if args.version in ("0.4.6", "0.4.7"):
             # Approved DNS reliability change only: the frozen fixture uses
             # 1.14.8 and RU_DIRECT off. Keep the 0.3.6 reference immutable.
             # Construct the exact permitted delta from the frozen baseline,

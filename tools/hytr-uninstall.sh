@@ -80,6 +80,8 @@ done
 protected_file /etc/tt/tt.conf && [[ $(grep -c '^EDITION=' /etc/tt/tt.conf) == 1 && $(grep -c '^ROLE=' /etc/tt/tt.conf) == 1 && $(grep -c '^LINK_MODE=' /etc/tt/tt.conf || true) -le 1 ]] && grep -Fxq 'EDITION="hytr"' /etc/tt/tt.conf || { echo "Не удалось подтвердить принадлежность конфигурации HYTR. Ничего не удалено." >&2; exit 1; }
 role=$(sed -n 's/^ROLE="\(gateway\|server\)"$/\1/p' /etc/tt/tt.conf)
 mode=$(sed -n 's/^LINK_MODE="\([^"]*\)"$/\1/p' /etc/tt/tt.conf)
+keep_sb=0
+if grep -Fxq 'HYTR_KEEP_SB="1"' /etc/tt/tt.conf; then keep_sb=1; fi
 link_owned=0
 case $mode in
   ""|direct-tt) mode=direct-tt ;;
@@ -395,7 +397,7 @@ if (( link_owned )); then rm -rf --one-file-system /etc/hytr-link; fi
 rm -f /usr/local/sbin/hytr
 if [[ $role == gateway ]]; then
   rm -rf --one-file-system /etc/sing-box /opt/trusttunnel_client /var/lib/sing-box
-  rm -f /usr/local/bin/sing-box
+  if (( ! keep_sb )); then rm -f /usr/local/bin/sing-box; fi
 else
   rm -rf --one-file-system /opt/trusttunnel /var/www/tt-acme
   if (( site_safe )); then rm -rf --one-file-system /var/www/tt-decoy; fi

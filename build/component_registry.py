@@ -20,7 +20,7 @@ def load(root=ROOT):
 def legacy_bindings(lock):
     """Validate the compatibility boundary of the inherited installer template.
 
-    Nonmatching naming schemes, official Hysteria switch and repository moves
+    Nonmatching naming schemes and repository moves
     require the canonical installer/manager (C/D), not silent fallback.
     """
     c = lock["components"]
@@ -30,7 +30,8 @@ def legacy_bindings(lock):
         ("trusttunnel-client", "TrustTunnel/TrustTunnelClient", "trusttunnel_client"),
     ):
         item = c[name]
-        require(item["release_repo"] == repo and item["binary"] == binary
+        require(all(sha(a.get("executable_sha256")) for a in item["assets"].values())
+                and item["release_repo"] == repo and item["binary"] == binary
                 and item["tag"] == "v" + item["version"] and item["format"] == "tar.gz",
                 f"{name}: incompatible inherited installer contract")
     for arch, ttarch, sbarch in ((PLATFORMS[0], "x86_64", "amd64"), (PLATFORMS[1], "aarch64", "arm64")):
@@ -47,9 +48,10 @@ def legacy_bindings(lock):
                 and client["assets"][arch]["name"] == client["binary"] + "-" + ttarch,
                 "HYTR client: incompatible binary layout")
         hy = c["hysteria2"]
-        require(hy["kind"] == "patched" and hy["binary"] == "hytr-hysteria"
-                and hy["tag"] == "hytr-hysteria-v" + hy["version"]
-                and hy["assets"][arch]["name"] == "hysteria-q2048-" + sbarch,
+        require(hy["kind"] == "official" and hy["binary"] == "hytr-hysteria"
+                and hy["release_repo"] == "HyNetworks/hysteria" and hy["format"] == "binary"
+                and hy["tag"] == "app/v" + hy["version"]
+                and hy["assets"][arch]["name"] == "hysteria-linux-" + sbarch,
                 "Hysteria2: incompatible inherited binary layout")
     return c
 

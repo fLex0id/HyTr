@@ -1,0 +1,51 @@
+name: HYTR R18 reverse UDP
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  queues:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5456962e3afb738f19b915f972656f110d24bb0c
+          persist-credentials: false
+      - name: Verify unchanged release and prepare four separate native kits
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o dist/hytr.sh
+          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  dist/hytr.sh" | sha256sum -c
+          python3 -u experiments/r18_kits.py "$RUNNER_TEMP/kits"
+      - name: Native IPv6 reverse HY2 + WG on the same runner
+        run: |
+          set -euo pipefail
+          apt_opts=(-o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" update -q
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get "${apt_opts[@]}" install -y --no-install-recommends nftables iproute2 dnsutils libcap2-bin qrencode wireguard-tools python3-yaml iperf3
+          uname -rm
+          wg --version
+          for user in ttclient sing-box hytr-link; do
+            id "$user" >/dev/null 2>&1 || sudo useradd -r -M -s /usr/sbin/nologin "$user"
+          done
+          mkdir "$RUNNER_TEMP/queue-bins" "$RUNNER_TEMP/queue-results"
+          ln -s "$RUNNER_TEMP/kits/A/hysteria" "$RUNNER_TEMP/queue-bins/hysteria-A-amd64"
+          ln -s "$RUNNER_TEMP/kits/HY/hysteria" "$RUNNER_TEMP/queue-bins/hysteria-B-amd64"
+          # Global on kernels without namespaced socket-buffer defaults.
+          # Restore all values even if the experiment fails.
+          keys=(net.core.rmem_max net.core.wmem_max net.core.rmem_default net.core.wmem_default)
+          old=()
+          for k in "${keys[@]}"; do old+=("$(sysctl -n "$k")"); done
+          restore() { for i in 0 1 2 3; do sudo sysctl -qw "${keys[i]}=${old[i]}"; done; }
+          trap restore EXIT
+          sudo sysctl -qw net.core.rmem_max=16777216 net.core.wmem_max=16777216 net.core.rmem_default=1048576 net.core.wmem_default=212992
+          sysctl "${keys[@]}" > "$RUNNER_TEMP/queue-results/socket-buffers.txt"
+          sudo env GITHUB_ACTIONS=true unshare -n -m --propagation private bash -ec 'ip link set lo up; python3 -u experiments/r18_queues.py "$1" "$2"' test "$RUNNER_TEMP/queue-bins" "$RUNNER_TEMP/queue-results"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: r18-queues
+          path: ${{ runner.temp }}/queue-results/queues.jsonl
+          if-no-files-found: warn

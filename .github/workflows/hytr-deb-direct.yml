@@ -1,0 +1,56 @@
+name: HYTR 0.4.7 Direct Link DNS on Debian arm64
+on:
+  push:
+    branches: [feature/hytr-0.4.7]
+    paths: ['.github/workflows/hytr-deb-direct.yml']
+permissions:
+  contents: read
+jobs:
+  direct-link:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pin both installers and select the Direct Link listener in a private fixture
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          python3 hytr/build.py
+          echo '83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  dist/hytr.sh' | sha256sum -c
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$RUNNER_TEMP/0.4.6.sh"
+          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $RUNNER_TEMP/0.4.6.sh" | sha256sum -c
+          mkdir -p "$RUNNER_TEMP/direct/hytr"
+          cp -a build dist src components.toml components.lock.json "$RUNNER_TEMP/direct/"
+          cp hytr/{VERSION,check_rolling*,ci_rolling*} "$RUNNER_TEMP/direct/hytr/"
+          cd "$RUNNER_TEMP/direct/hytr"
+          # The exit listens and owns the pairing certificate. All probes,
+          # thresholds, generation checks and update order stay unchanged.
+          python3 - <<'PY'
+          from pathlib import Path
+          node = Path('check_rolling_upgrade_node.sh')
+          shell = node.read_text()
+          listen = 'listen reverse-hy2 gecko 2606:4700:abcd::1 443 18443'
+          assert shell.count(listen) == 1 and shell.count(')" join') == 1
+          shell = shell.replace(')" join', ')" listen direct-hy2 gecko 2606:4700:abcd::2 4444 18443')
+          node.write_text(shell.replace(listen, 'join').replace('LINK_MODE reverse-hy2', 'LINK_MODE direct-hy2'))
+          assets = Path('ci_rolling_assets.py')
+          assets.write_text(assets.read_text().replace(':reverse-hy2:', ':direct-hy2:'))
+          lab = Path('check_rolling_upgrade.py')
+          source = lab.read_text().replace('FROM ubuntu:24.04', 'FROM debian:13').replace('wireguard-tools dnsutils', 'wireguard-tools bind9-dnsutils')
+          source = source.replace("script(G,'initialize','gateway',selected)", "script(E,'initialize','server',selected)")
+          source = source.replace("token=node(G,", "token=node(E,")
+          source = source.replace("script(E,'initialize','server',selected,data=token)", "script(G,'initialize','gateway',selected,data=token)")
+          keys = ",'/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem'"
+          assert source.count(keys) == 1
+          source = source.replace(keys, '').replace("ep=['/opt/trusttunnel/credentials.toml'", "ep=['/opt/trusttunnel/credentials.toml'" + keys)
+          lab.write_text(source)
+          PY
+          bash -n check_rolling_upgrade_node.sh
+          cmp "$GITHUB_WORKSPACE/dist/hytr.sh" ../dist/hytr.sh
+          git -C "$GITHUB_WORKSPACE" diff --exit-code
+      - name: Direct Link through both actual generations, mixed pair, DoH and rollback
+        run: |
+          set -euo pipefail
+          sudo env GITHUB_ACTIONS=true python3 -u "$RUNNER_TEMP/direct/hytr/check_rolling_upgrade.py" "$RUNNER_TEMP/0.4.6.sh" --rollback

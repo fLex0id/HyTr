@@ -4,6 +4,7 @@ No external network or real Telegram credentials; the client actually uses HY2,
 TT and WG and the updater executes the candidate's real apply on each node.
 """
 import concurrent.futures
+import ci_rolling_assets as assets
 import hashlib
 import json
 import os
@@ -16,7 +17,7 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_HASH = 'f729cb5a140db37182b4518f2b7be3bdea6a06a1fde92bb6ea27200fa72ce613'
+BASE_HASH = '4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9'
 G, E = 'hytr-roll-gw', 'hytr-roll-exit'
 O = 'hytr-roll-origin'
 ORIGIN = '93.184.216.34'
@@ -179,12 +180,13 @@ def protect(n, extra):
     return node(n, 'sha256sum', *paths).stdout
 
 
-def main():
+def main(benchmark=None):
     assert os.geteuid() == 0 and os.environ.get('GITHUB_ACTIONS') == 'true'
-    bins, baseline = map(lambda x: Path(x).resolve(), sys.argv[1:3])
+    baseline = Path(sys.argv[1]).resolve()
+    assert sys.argv[2:] in ([], ["--rollback"])
     assert hashlib.sha256(baseline.read_bytes()).hexdigest() == BASE_HASH
     candidate = (ROOT / 'hytr/VERSION').read_text().strip()
-    assert tuple(map(int, candidate.split('.'))) > (0, 4, 5)
+    assert tuple(map(int, candidate.split('.'))) >= (0, 4, 6)
     image = 'hytr-rolling-ci:local'
     existing = run('docker','ps','-a','--format','{{.Names}}').stdout.decode().splitlines()
     assert not {G,E}.intersection(existing), 'refusing to overwrite container'
@@ -192,12 +194,14 @@ def main():
         d = Path(tmp); d.chmod(0o755)
         shutil.copy2(baseline,d/'baseline.sh')
         shutil.copy2(ROOT/'dist/hytr.sh',d/'candidate.sh')
-        print('Pinned baseline SHA256',BASE_HASH,'candidate SHA256',hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
+        print('Pinned baseline SHA256', hashlib.sha256(baseline.read_bytes()).hexdigest(),
+              'candidate SHA256',
+              hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
-        shutil.copy2(bins.parent/'tt-server/trusttunnel_endpoint.sig', d/'endpoint.sig')
-        (d/'bins').mkdir()
-        for name in ('hysteria','sing-box','trusttunnel_endpoint','trusttunnel_client-hytr'):
-            shutil.copy2(bins/name,d/'bins'/name)
+        selected = 'candidate' if benchmark and benchmark.label == 'B' else 'baseline'
+        initial = candidate if selected == 'candidate' else '0.4.6'
+        kits = benchmark.kits(d, candidate) if benchmark else assets.kits(d, candidate)
+        shutil.copy2(ROOT/'hytr/ci_rolling_curl.py', d/'curl.py')
         # Do not place artifacts or credentials in the Docker build context.
         ctx = d/'image'; ctx.mkdir()
         (ctx/'Dockerfile').write_text('''FROM ubuntu:24.04
@@ -206,8 +210,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends systemd systemd
 STOPSIGNAL SIGRTMIN+3
 CMD ["/sbin/init"]
 ''')
-        print('Building disposable systemd image',flush=True)
-        sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
+        if benchmark:
+            imagefile = ctx/'Dockerfile'
+            imagefile.write_text(imagefile.read_text().replace('iputils-ping &&', 'iputils-ping iperf3 &&'))
+        if os.environ.get('HYTR_CI_ROCKY') == '10':
+            image = 'hytr-rocky10-ci:local'
+        else:
+            print('Building disposable systemd image',flush=True)
+            sp.run(['docker','build','-t',image,str(ctx)],timeout=600,check=True)
         nodes=[]
         origin_created=False
         origins=[]
@@ -215,7 +225,7 @@ CMD ["/sbin/init"]
             for n in (G,E):
                 run('docker','run','-d','--name',n,'--privileged','--cgroupns=private',
                     '--network=none','--tmpfs','/run','--tmpfs','/run/lock',
-                    '-e','GITHUB_ACTIONS=true','-v',f'{d}:/ci:ro',image)
+                    '-e','GITHUB_ACTIONS=true','-e','HYTR_ACCEPT_DOWNLOADS=1','-v',f'{d}:/ci:ro',image)
                 nodes.append(n)
                 wait_for(lambda: node(n,'systemctl','is-active','--quiet','multi-user.target',check=False).returncode==0,90)
             # Veth-only lab: separate gateway, exit and synthetic external origin.
@@ -256,17 +266,21 @@ CMD ["/sbin/init"]
             private=d/'doh-private';private.mkdir(mode=0o700)
             for name in ('doh.key','doh.crt','doh.csr','doh.ext'):
                 (origin/name).rename(private/name)
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,str(ROOT/'hytr/check_rolling_doh.py'),str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
-            script(G,'initialize','gateway')
+            h2 = os.environ.get('HYTR_H2_ORIGIN')
+            resolver = [h2] if h2 else [sys.executable, str(ROOT/'hytr/check_rolling_doh.py')]
+            with (d/'protocol.log').open('wb') as trace:
+                origins.append(sp.Popen(['ip','netns','exec',O,*resolver,str(private/'doh.crt'),str(private/'doh.key'),str(origin/'doh.log')],stdout=trace,stderr=trace))
+            script(G,'initialize','gateway',selected)
             token=node(G,'cat','/etc/hytr-link/code').stdout
-            script(E,'initialize','server',data=token)
+            script(E,'initialize','server',selected,data=token)
             script(E,'server')
             key=node(E,'hytr','key','ci').stdout
             assert key.startswith(b'ttgw:')
             script(G,'gateway',data=key,timeout=180)
             for n in (G,E):
                 script(n,'monitor')
-                assert version(n)=='hytr 0.4.5'
+                assert version(n)=='hytr ' + initial
+                assets.verify(node, n, G, initial, kits[initial])
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             echo=f'''import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('{ORIGIN}',18083))
@@ -277,19 +291,28 @@ while True:
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
             cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'127.0.0.1','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
+            if benchmark:
+                benchmark.client(cfg)
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
-            run('docker','exec','-d',G,'/usr/local/bin/sing-box','run','-c','/tmp/rolling-client.json')
-            traffic('0.4.5 / 0.4.5',origin)
-            baseline_recovery = fault_recovery('0.4.5 / 0.4.5', origin)
-            gp=['/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
+            generator = '/ci/0.4.6/sing-box/sing-box' if benchmark else '/usr/local/bin/sing-box'
+            run('docker','exec','-d',G,generator,'run','-c','/tmp/rolling-client.json')
+            if benchmark:
+                return benchmark.exercise(origin)
+            traffic('0.4.6 / 0.4.6',origin)
+            baseline_recovery = fault_recovery('0.4.6 / 0.4.6', origin)
+            gp=['/etc/tt/ru-direct.list','/etc/tt/ru-proxy.list','/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
             ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
             before={G:protect(G,gp),E:protect(E,ep)}
+            accepted = {}
             upgrade(E,candidate)
-            assert version(G)=='hytr 0.4.5'
+            accepted[E] = assets.verify(node, E, G, candidate, kits[candidate], kits['0.4.6'])
+            assets.verify(node, G, G, '0.4.6', kits['0.4.6'])
+            assert version(G)=='hytr 0.4.6'
             assert protect(E,ep)==before[E] and protect(G,gp)==before[G]
             node(E,'systemctl','is-active','--quiet','hytr-phm-hub.service')
-            traffic('0.4.5 / candidate',origin)
+            traffic('0.4.6 / candidate',origin)
             upgrade(G,candidate)
+            accepted[G] = assets.verify(node, G, G, candidate, kits[candidate], kits['0.4.6'])
             installed_dns = json.loads(node(G,'cat','/etc/sing-box/config.json').stdout)['dns']
             assert installed_dns['rules'][-3:] == [
                 {'action':'evaluate','server':'dns-remote','timeout':'3s'},
@@ -304,6 +327,8 @@ while True:
                 assert protect(n,paths)==before[n]
                 node(n,'systemctl','is-active','--quiet','hytr-phm.timer')
                 upgrade(n,candidate)  # real same-version update must be a no-op
+                node(n,'hytr','components','update', timeout=180)
+                assert accepted[n] == assets.verify(node, n, G, candidate, kits[candidate], kits['0.4.6'])
                 assert protect(n,paths)==before[n]
             # New hub is reachable on the actual private interface, and must
             # store a fresh sample from the real migrated VPS-1 timer.
@@ -335,7 +360,35 @@ while True:
             assert b'status: NXDOMAIN' in p.stdout, p.stdout
             assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.35 {neg} A']
             print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
+            cached = f'cache-{time.monotonic_ns()}.rolling-ci.test'
+            for _ in range(2):
+                reply = node(G,'dig','@127.0.0.1','-p','1054',cached,'A','+short','+noedns','+tries=1','+time=8',timeout=12)
+                assert reply.stdout.strip() == b'203.0.113.42'
+            assert [x for x in (origin/'doh.log').read_text().splitlines() if cached in x.split()] == [f'93.184.216.35 {cached} A']
+            if h2:
+                trace = [s for s in (d/'protocol.log').read_text().splitlines() if s.startswith('H2QUERY ')]
+                peers = [s.split()[1] for s in trace]
+                assert len(trace) == len((origin/'doh.log').read_text().splitlines()) >= 7
+                assert len(set(peers)) == len(peers) and all(' HTTP/2.0 ' in s for s in trace)
+                print('PASS HTTP/2 single-use connections', len(peers), flush=True)
+            print('PASS cache: two replies, one origin request. User lists retained. Protocol',
+                  'HTTP/2' if h2 else 'HTTP/1.1', flush=True)
             print('PASS original recovery criteria and isolated baseline comparison', flush=True)
+            if '--rollback' in sys.argv:
+                # The candidate manager stays installed. Restore only the
+                # retained v0.4.6 executables, then reapply the approved set.
+                old = (kits[candidate][0], kits['0.4.6'][1])
+                for n, paths in ((G, gp), (E, ep)):
+                    node(n, 'hytr', 'components', 'rollback', timeout=240)
+                    assets.verify(node, n, G, 'rollback', old, kits[candidate])
+                    assert protect(n, paths) == before[n]
+                traffic('retained 0.4.6 binaries', origin)
+                for n, paths in ((E, ep), (G, gp)):
+                    node(n, 'hytr', 'components', 'update', timeout=240)
+                    assets.verify(node, n, G, 'reapply', kits[candidate], old)
+                    assert protect(n, paths) == before[n]
+                traffic('reapplied candidate', origin)
+                print('PASS explicit rollback and reapply on both roles, original credentials intact', flush=True)
             print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
         except BaseException:
             for n in nodes:
@@ -352,7 +405,8 @@ while True:
             for n in reversed(nodes): run('docker','rm','-f',n,check=False)
             if origin_created: run('ip','netns','del',O,check=False)
             for iface in ('hyrwg0','hyrwe0','hyrwo0','hyrwo1'): run('ip','link','del',iface,check=False)
-            run('docker','image','rm',image,check=False)
+            if not benchmark:
+                run('docker','image','rm',image,check=False)
 
 
 if __name__=='__main__':

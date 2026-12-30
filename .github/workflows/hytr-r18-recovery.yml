@@ -1,0 +1,40 @@
+name: HYTR R18 isolated recovery
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovery:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [A, SB, HY]
+        protocol: [h1, h2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5456962e3afb738f19b915f972656f110d24bb0c
+          persist-credentials: false
+      - name: Verify unchanged release and prepare four separate native kits
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o dist/hytr.sh
+          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  dist/hytr.sh" | sha256sum -c
+          python3 -u experiments/r18_kits.py "$RUNNER_TEMP/kits"
+      - name: Exercise actual systemd nodes and original DoH budgets
+        env:
+          PROTOCOL: ${{ matrix.protocol }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          set -euo pipefail
+          extra=()
+          if [[ $PROTOCOL == h2 ]]; then
+            curl -q -fsSL --retry 3 https://raw.githubusercontent.com/fLex0id/HyTr/52e0dccd605c15bccd113255267aa50ed2c1a199/hytr/diagnostic_h2_origin.go -o "$RUNNER_TEMP/origin.go"
+            echo "a2ee19584f3efba2d04950bfa1d483dc0c9a12cda0ca700ff1b3edc925c5f867  $RUNNER_TEMP/origin.go" | sha256sum -c
+            go build -o "$RUNNER_TEMP/h2-origin" "$RUNNER_TEMP/origin.go"
+            extra+=("HYTR_H2_ORIGIN=$RUNNER_TEMP/h2-origin")
+          fi
+          sudo env GITHUB_ACTIONS=true "${extra[@]}" python3 -u experiments/r18_link.py "$RUNNER_TEMP/kits/A" dist/hytr.sh "$VARIANT"

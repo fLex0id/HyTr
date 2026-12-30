@@ -57,7 +57,6 @@ def main():
     )
     compile(component_code, "hytr-components.py", "exec")
     client = components["hytr-client"]
-    hy = components["hysteria2"]
     hashes = {
         arch: resolve(lock, "hytr-client", arch)[1]["sha256"]
         for arch in ("x86_64", "aarch64")
@@ -73,6 +72,8 @@ def main():
         "export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin\n"
         "umask 022\n"
         f"SELF_VERSION={version}\n"
+        f"HYTR_SB_HASH_X86_64={resolve(lock, 'sing-box', 'amd64')[1]['executable_sha256']}\n"
+        f"HYTR_SB_HASH_AARCH64={resolve(lock, 'sing-box', 'arm64')[1]['executable_sha256']}\n"
         f"HYTR_TTC_HASH_X86_64={hashes['x86_64']}\n"
         f"HYTR_TTC_HASH_AARCH64={hashes['aarch64']}\n"
         "HYTR_RELEASE_REPO=fLex0id/hytr\n"

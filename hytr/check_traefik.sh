@@ -31,7 +31,7 @@ assert "http3" not in json.loads((p/"traefik.yml").read_text())["entryPoints"]["
 config.write_text('{"tcp":{"routers":{"tp":{}}}}')
 assert subprocess.run(["python3","-c",g,"tp-ci.test","8008",str(m),str(p/"dynamic")]).returncode != 0
 assert json.loads((p/"dynamic/hytr-website.yml").read_text())["http"]["routers"]["hytr-website"]==b
-print("PASS: TP 2.3.3 route priority, HYTR root, preserved TP config, legacy collision rejection.")
+print("PASS: TP 2.3.4 route priority, HYTR root, preserved TP config, legacy collision rejection.")
 PY
 
 # Reuse the pinned TP real-binary integration test. Extend it only with the

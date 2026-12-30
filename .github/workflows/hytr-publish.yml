@@ -41,6 +41,10 @@ jobs:
             echo "5f3a167289bd4917d055bb398901ad1f10cbb564cc7264cd57419d240d55248e  hytr.sh" | sha256sum -c
             echo "13860f1a902281c883b65d712fa2cfb1026bd7c175897c8c316488da83a391c5  hytr-uninstall.sh" | sha256sum -c
             echo "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53  components.lock.json" | sha256sum -c
+          elif [[ "$version" == 0.4.7 ]]; then
+            echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  hytr.sh" | sha256sum -c -
+            echo "41e0350c6620a89f8b5f7cd59f648abcef6aefe3b64677e4f648bcf05519ae0a  hytr-uninstall.sh" | sha256sum -c -
+            echo "eee801942a8440135ac05f20d46988b68d55726dda0153b79ef2aeb9bd142a2a  components.lock.json" | sha256sum -c -
           fi
           bash -n hytr.sh
           bash -n hytr-uninstall.sh
@@ -55,8 +59,8 @@ jobs:
           done
           (cd hysteria; sha256sum -c hysteria-checksums.txt)
           for arch in amd64 arm64; do
-            hash=$(sha256sum "hysteria/hysteria-q2048-$arch" | cut -d" " -f1)
-            grep -Fx "$hash  hysteria-q2048-$arch" hysteria/hysteria-checksums.txt
+            hash=$(sha256sum "hysteria/hysteria-linux-$arch" | cut -d" " -f1)
+            grep -Fx "$hash  hysteria-linux-$arch" hysteria/hysteria-checksums.txt
             grep -Fx "HYTR_HY_HASH_${arch^^}=$hash" hytr.sh
           done
       - name: Publish and verify immutable component assets
@@ -78,31 +82,6 @@ jobs:
           if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
             gh release edit "$tag" --draft=false --prerelease --latest=false
           fi
-      - name: Publish and verify exact experimental Hysteria2 promoted component
-        shell: bash
-        run: |
-          set -euo pipefail
-          tag=hytr-hysteria-v2.14.0-q2048-r1
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --target "$SOURCE_SHA" --draft --prerelease --latest=false \
-              --title "HYTR Hysteria2 2.14.0-q2048-r1" \
-              --notes "Exact successful A/B run 48814425442 binaries, integrated in candidate run $RUN_ID. Queue limits 2048/2048; upstream 2.14.0." \
-              candidate/hysteria/hysteria-q2048-{amd64,arm64} candidate/hysteria/hysteria-checksums.txt \
-              candidate/hysteria/LICENSE candidate/hysteria/QUIC-LICENSE candidate/hysteria/queue.patch \
-              candidate/hysteria/upstream-commit.txt candidate/hysteria/quic-module.json
-          fi
-          mkdir -p hysteria-verify
-          gh release download "$tag" --pattern 'hysteria-q2048-*' --dir hysteria-verify
-          (cd hysteria-verify; sha256sum -c ../candidate/hysteria/hysteria-checksums.txt)
-          if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
-            gh release edit "$tag" --draft=false --prerelease --latest=false
-          fi
-          for arch in amd64 arm64; do
-            name=hysteria-q2048-$arch
-            curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/download/$tag/$name" -o "hysteria-verify/$name"
-            cmp "candidate/hysteria/$name" "hysteria-verify/$name"
-          done
-          (cd hysteria-verify; sha256sum -c ../candidate/hysteria/hysteria-checksums.txt)
       - name: Publish stable release from exact candidate
         shell: bash
         run: |
@@ -126,6 +105,9 @@ jobs:
             printf '\nМониторинг HYTR и русскоязычные уведомления Telegram: настройка двух полей на обеих ролях, локальные проверки 5/2 мин, отдельный контроль API 15/30/60 мин, устойчивая очередь, VPS-1 только через SOCKS5h. Недоступная клиентская и межузловая телеметрия явно отмечается; реальные пользовательские подключения и доставка с пользовательским токеном не заявляются как проверенные в CI. Approved components unchanged. See docs/PASSIVE-HEALTH-MONITOR.md.\n' >> release-notes.md
           elif [[ "$version" == 0.4.6 ]]; then
             printf '\nЦентральный мониторинг на VPS-2: меню Telegram, русские краткие отчёты, состояние приватного обмена Link, подтверждённые локальные показатели, очередь событий. VPS-1 не обращается к Telegram. В Direct TrustTunnel на VPS-1 только локальный мониторинг; центральный обмен требует приватного Link. Исправлен вывод hytr status. Реальная доставка с пользовательским токеном и клиентский DNS/трафик не объявляются проверенными.\n' >> release-notes.md
+          elif [[ "$version" == 0.4.7 ]]; then
+            printf '\n' >> release-notes.md
+            cat docs/releases/0.4.7.md >> release-notes.md
           fi
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt candidate/hysteria/hysteria-checksums.txt

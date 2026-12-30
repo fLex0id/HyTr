@@ -34,7 +34,7 @@ def reply(data):
     answer = b""
     if accepted and qtype == 1:
         # A, IN, TTL=0, 203.0.113.42. No cached answer across phases.
-        answer = bytes.fromhex("c00c00010001000000000004cb00712a")
+        answer = bytes.fromhex("c00c00010001") + struct.pack("!I", 60 if qname.startswith("cache-") else 0) + bytes.fromhex("0004cb00712a")
     flags = 0x8180 if accepted else 0x8183
     return qname, qtype, data[:2] + struct.pack("!HHHHH", flags, 1, int(bool(answer)), 0, 0) + question + answer
 
@@ -64,6 +64,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.send_error(400)
 
     def answer(self, data):
+        assert self.request_version == "HTTP/1.1"
         qname, qtype, body = reply(data)
         # Unique query name plus observed source at the resolver proves that
         # the configured DoH transaction left through the exit, not the gateway.

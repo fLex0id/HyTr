@@ -191,8 +191,7 @@ acme_install() {
 }
 certbot_install() {
   command -v certbot >/dev/null 2>&1 || [[ -x /opt/certbot/bin/certbot ]] && return 0
-  pkg_install certbot && return 0
-  python3 -m venv /opt/certbot && /opt/certbot/bin/pip install --quiet --upgrade pip certbot
+  pkg_install certbot
 }
 cert_hook_write() { # копия сертификата + SIGHUP: TrustTunnel перечитывает его без разрыва подключений
   install -d -m 755 "$LIB"
@@ -557,7 +556,7 @@ srv_install() {
   run "Установка пакетов (nginx, python3, openssl, gnupg)" srv_pkgs || die "Пакеты не установились"
   [[ -f $ETC/nginx.conf.orig || ! -f /etc/nginx/nginx.conf ]] || cp -a /etc/nginx/nginx.conf "$ETC/nginx.conf.orig"
   if [[ ${CERT_SELF_SIGNED:-0} != 1 ]] && hytr_srv_uses_webroot; then
-    if [[ $ACME_CLIENT == certbot ]]; then run "Установка certbot" certbot_install || die "Не удалось установить certbot"
+    if [[ $ACME_CLIENT == certbot ]]; then certbot_install || die "Не удалось установить certbot"
     else run "Установка acme.sh" acme_install || die "Не удалось установить acme.sh (нет доступа к github.com?)"; fi
   fi
 
@@ -565,7 +564,7 @@ srv_install() {
   local ver=${TT_VERSION:-$TT_PINNED}
   [[ "v${ver#v}" == "$TT_PINNED" ]] || die "Версия TrustTunnel не утверждена реестром"
   if ! hytr_is_link; then
-    run "Загрузка и проверка утверждённых компонентов" hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
+    hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
   fi
   conf_set TT_VERSION "$TT_PINNED" || die "Не удалось сохранить версию"
   ok "TrustTunnel: $TT_PINNED"
@@ -661,12 +660,7 @@ srv_install() {
   hytr_server_exports || return 1
 }
 srv_pkgs() {
-  case $PM in
-    apt) pkg_install curl tar gnupg ca-certificates nginx python3 openssl iproute2; pkg_install qrencode || return 1 ;;
-    dnf) pkg_install epel-release || true
-         pkg_install curl tar gnupg2 ca-certificates nginx python3 openssl iproute; pkg_install qrencode policycoreutils-python-utils || true ;;
-  esac
-  local m; for m in nginx python3 openssl curl gpg ss; do command -v "$m" >/dev/null 2>&1 || { echo "нет $m"; return 1; }; done
+  (( HYTR_DEPS_READY )) || hytr_dependencies server "$(cf LINK_MODE direct-tt)"
 }
 
 # ── меню ─────────────────────────────────────────────────────────────────────
