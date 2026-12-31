@@ -1,0 +1,22 @@
+metric,unit,C1,C1_RX_diagnostic
+planned_marked,packets,353774,353774
+generator_not_accepted_marked,packets,1679,1121
+generator_deficit_marked,%,0.474597,0.316869
+origin_api_marked,packets,352095,352653
+client_loopback_marked,packets,314108,313546
+receiver_api_marked,packets,290975,289511
+origin_api_to_client_loopback_marked_loss,%,10.78885,11.089371
+client_loopback_to_receiver_api_marked_loss,packets,23133,24035
+receiver_api_useful,Mbps,164.445856,163.621035
+origin_api_full,packets,469667,469986
+gateway_quic_received_full,datagrams,469284,469708
+gateway_rx_queue_full,datagrams,3053,3682
+gateway_rx_queue_peak,datagrams,64,64
+gateway_loopback_write_count_full,datagrams,466231,466026
+gateway_loopback_to_client_loopback_full_gap,datagrams,46485,49299
+gateway_singbox_socks_socket_drops_full,datagrams,19950,20531
+client_loopback_to_receiver_api_full_gap,datagrams,31153,31555
+client_hytrload_socket_drops_full,datagrams,31153,31555
+pcap_drops,packets,0,0
+gateway_cgroup_cpu,% of 2 vCPU,70.308932,70.308767
+exit_cgroup_cpu,% of 2 vCPU,51.779259,51.855993

@@ -1,0 +1,15 @@
+metric,samples,mean_ns,p50_upper_ns,p95_upper_ns,p99_upper_ns,max_ns
+admission_to_remove,7279,210714.1,131071,1048575,2097151,5962837
+admission_to_write,7279,192423.6,131071,1048575,2097151,5956940
+backlogged_completion_interval,6232,16962.3,8191,65535,262143,1661115
+idle_admission_to_writer_pick,1072,16512.4,8191,65535,262143,3469923
+queue_remove,7279,315.7,255,511,1023,194608
+ready_queue_scan,9166,268.1,127,255,255,918047
+receive_mutex_hold,7338,2304.7,1023,4095,32767,1762331
+receive_mutex_wait,7338,767.0,127,255,4095,708554
+udp_write_call,7279,16938.5,8191,65535,262143,1700141
+writer_complete_mutex_hold,7279,1394.0,1023,2047,16383,557549
+writer_complete_mutex_wait,7279,422.3,127,255,8191,396332
+writer_select_mutex_hold,9166,755.0,511,1023,4095,919221
+writer_select_mutex_wait,9166,203.0,127,255,255,241932
+writer_spawn_to_entry,1,4638.0,4638,4638,4638,4638
