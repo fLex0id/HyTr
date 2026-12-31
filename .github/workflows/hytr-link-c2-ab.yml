@@ -1,0 +1,146 @@
+name: HYTR-Link C2 targeted matched A-B and component regression
+on:
+  push:
+    branches: [development/hytr-link-stage2-c2]
+    paths: ['.github/workflows/hytr-link-c2-ab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ecba41264cd946435b8de23758d23c4469d951e
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pinned Go
+        run: |
+          set -euo pipefail
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/c2-regression"
+      - name: Full existing component + C2 deadline checks, race and dual builds
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          go version; go mod verify; go vet ./...
+          go test -race -count=1 -v ./... 2>&1 | tee "$RUNNER_TEMP/c2-regression/race.log"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-amd64" ./cmd/hytr-link
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-arm64" ./cmd/hytr-link
+          (cd "$RUNNER_TEMP"; sha256sum hytr-link-amd64 hytr-link-arm64) | tee "$RUNNER_TEMP/c2-regression/builds.sha256"
+          go test -c -race -o "$RUNNER_TEMP/c2-race" ./internal/link
+          sudo unshare --net bash -c 'ip link set lo up; env GOMAXPROCS=4 HYTR_C2_MEASURE="$1" "$2" -test.v -test.run "^TestC2RXMeasure$" -test.timeout=30s' -- '{"Path":"wire","Pacing":"steady","Rate":50,"Flows":1,"Size":1060,"Seconds":1}' "$RUNNER_TEMP/c2-race" | tee "$RUNNER_TEMP/c2-regression/udp-race.log"
+      - name: Existing independent guard and admission checks
+        run: |
+          set -euo pipefail
+          sudo bash hytr-link/lab/guard_smoke.sh | tee "$RUNNER_TEMP/c2-regression/guard.log"
+          sudo bash hytr-link/lab/guard_apply_smoke.sh "$RUNNER_TEMP/hytr-link-amd64" | tee "$RUNNER_TEMP/c2-regression/admission.log"
+          sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/ipv6_guard.py | tee "$RUNNER_TEMP/c2-regression/ipv6-guard.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-component-regression
+          path: ${{ runner.temp }}/c2-regression
+          retention-days: 30
+  matched:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ecba41264cd946435b8de23758d23c4469d951e
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Exact A and B, pinned official tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o go.tar.gz
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go.tar.gz" | sha256sum -c -
+          tar -xzf go.tar.gz
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/c2-ab" "$RUNNER_TEMP/c2-bins"
+          pkg=sing-box-1.14.12-linux-amd64
+          curl -fsSL --max-time 180 "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/$pkg.tar.gz" -o sb.tar.gz
+          echo "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a  sb.tar.gz" | sha256sum -c -
+          tar -xOf sb.tar.gz "$pkg/sing-box" > "$RUNNER_TEMP/c2-bins/sing-box"
+          chmod 700 "$RUNNER_TEMP/c2-bins/sing-box"
+          echo "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c  $RUNNER_TEMP/c2-bins/sing-box" | sha256sum -c -
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$RUNNER_TEMP/c2-A" 128dd459169f375abb7ecbb84500d377f809da7a
+          cp "$GITHUB_WORKSPACE/hytr-link/internal/link/c2_rx_test.go" "$RUNNER_TEMP/c2-A/hytr-link/internal/link/"
+          git -C "$RUNNER_TEMP/c2-A" diff --exit-code 128dd459169f375abb7ecbb84500d377f809da7a -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum ':(exclude,glob)hytr-link/internal/**/*_test.go'
+          sha256sum "$GITHUB_WORKSPACE/hytr-link/internal/link/c2_rx_test.go" "$RUNNER_TEMP/c2-A/hytr-link/internal/link/c2_rx_test.go"
+      - name: Targeted paired measurements (not full qualification)
+        env:
+          GOTOOLCHAIN: local
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c2-ab"
+          go version
+          for label in A B; do
+            if [[ "$label" == A ]]; then src="$RUNNER_TEMP/c2-A"; else src="$GITHUB_WORKSPACE"; fi
+            (
+              cd "$src/hytr-link"
+              git rev-parse HEAD | tee "$out/revision-$label.txt"
+              go mod verify
+              go test -c -o "$RUNNER_TEMP/c2-bins/test-$label" ./internal/link
+            )
+          done
+          uname -a | tee "$out/host.txt"
+          all=$(python3 -c 'import os; a=sorted(os.sched_getaffinity(0)); assert len(a)>=4; print(",".join(map(str,a[:4])))')
+          two=$(cut -d, -f1,2 <<< "$all")
+          echo "fixture CPUs $all; isolated RX CPUs $two" | tee "$out/cpus.txt"
+          run() {
+            local name="$1" rep="$2" label="$3" path="$4" pace="$5" rate="$6" flows="$7" size="$8"; shift 8
+            local profile cpus affinity
+            profile=$(printf '{"Path":"%s","Pacing":"%s","Rate":%s,"Flows":%s,"Size":%s,"Seconds":3}' "$path" "$pace" "$rate" "$flows" "$size")
+            cpus=4; affinity="$all"; if [[ "$path" == inject ]]; then cpus=2; affinity="$two"; fi
+            echo "C2PAIR $name $rep $label $profile GOMAXPROCS=$cpus"
+            sudo unshare --net bash -c 'ip link set lo up; export GOMAXPROCS="$1" HYTR_C2_MEASURE="$2" HYTR_C2_SINGBOX="$3"; cpus="$4"; shift 4; exec taskset -c "$cpus" /usr/bin/time -f "C2RESOURCE wall=%e user=%U sys=%S rss_kib=%M" "$@"' -- "$cpus" "$profile" "$RUNNER_TEMP/c2-bins/sing-box" "$affinity" "$RUNNER_TEMP/c2-bins/test-$label" -test.v -test.run '^TestC2RXMeasure$' -test.timeout=30s "$@" 2>&1 | tee "$out/$name-$rep-$label.log"
+          }
+          paired() {
+            local name="$1" repeats="$2"; shift 2
+            for ((rep=1; rep<=repeats; rep++)); do
+              if (( rep%2 )); then order="A B"; else order="B A"; fi
+              for label in $order; do
+                if ! run "$name" "$rep" "$label" "$@"; then
+                  echo "C2FIXTURE_STOP $name $rep $label" | tee -a "$out/stopped.txt"
+                  return 0
+                fi
+              done
+            done
+          }
+          # Primary positions selected before looking at B. Same load and
+          # actual offer validation; no buffers, pacing or limits tuned.
+          paired i200b4 5 inject burst 200 4 1060
+          paired w200b1 5 wire burst 200 1 1060
+          paired w200b4 5 wire burst 200 4 1060
+          paired s200b1 5 stock burst 200 1 1060
+          paired s200b4 5 stock burst 200 4 1060
+          # Short normal-direction controls and fragmented user datagrams.
+          for rate in 50 100 150 200; do paired "w${rate}s" 1 wire steady "$rate" 1 1060; done
+          paired w150frag 1 wire steady 150 1 4096
+          for label in A B; do
+            # Separate profiling; not included in paired quantitative results.
+            run profile 1 "$label" inject burst 200 4 1060 -test.cpuprofile="$out/cpu-$label.pprof" -test.mutexprofile="$out/mutex-$label.pprof" -test.mutexprofilefraction=1 -test.blockprofile="$out/block-$label.pprof" -test.blockprofilerate=1
+            sudo chown -R "$(id -u):$(id -g)" "$out"
+            for kind in cpu mutex block; do go tool pprof -top -cum -nodecount=30 "$RUNNER_TEMP/c2-bins/test-$label" "$out/$kind-$label.pprof" | tee "$out/$kind-$label-top.txt"; done
+          done
+      - name: Preserve paired raw evidence
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/c2-ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-matched-ab
+          path: ${{ runner.temp }}/c2-ab
+          retention-days: 30
