@@ -153,7 +153,12 @@ func (x *SOCKS) relay() (*net.UDPConn, func(), error) {
 	return nil, nil, errors.New("relay limit")
 }
 func (x *SOCKS) handle(c *net.TCPConn) {
-	defer c.Close()
+	ownsConn := true
+	defer func() {
+		if ownsConn {
+			c.Close()
+		}
+	}()
 	stop := context.AfterFunc(x.ctx, func() { c.Close() })
 	defer stop()
 	held := true
@@ -231,6 +236,12 @@ func (x *SOCKS) handle(c *net.TCPConn) {
 		s.release(o)
 		reply(c, wire.NotReady, wire.Addr{})
 		return
+	}
+	// After CONNECT the session worker (including its abort callback) is the
+	// sole owner. The listener must not race it with a normal close when the
+	// operation context is canceled. UDP control socket behavior is unchanged.
+	if cmd == 1 {
+		ownsConn = false
 	}
 	// Transfer ownership: the session worker now owns the socket. Wait until it
 	// closes, rather than closing it at handshake return. The handshake slot is free.
