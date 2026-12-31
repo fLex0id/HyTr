@@ -1,0 +1,81 @@
+name: HYTR-Link C2 baseline RX diagnosis
+on:
+  push:
+    branches: [development/hytr-link-stage2-c2]
+    paths: ['.github/workflows/hytr-link-c2-diagnosis.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pinned Go and unchanged C1 product
+        run: |
+          set -euo pipefail
+          git diff --exit-code 128dd459169f375abb7ecbb84500d377f809da7a HEAD -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum ':(exclude,glob)hytr-link/internal/**/*_test.go'
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/c2-diagnosis"
+      - name: Measure C1 Gateway RX, separately profile contention
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c2-diagnosis"
+          go version; go mod verify; go vet ./internal/link
+          go test -c -o "$RUNNER_TEMP/c2-test" ./internal/link
+          uname -a | tee "$out/host.txt"
+          nproc | tee "$out/cpus.txt"
+          run() {
+            local path="$1" rate="$2" pace="$3" flows="$4" size="$5" sec="$6" cpus="$7" name="$8"; shift 8
+            local profile
+            profile=$(printf '{"Path":"%s","Pacing":"%s","Rate":%s,"Flows":%s,"Size":%s,"Seconds":%s}' "$path" "$pace" "$rate" "$flows" "$size" "$sec")
+            echo "C2PROFILE $name $profile GOMAXPROCS=$cpus"
+            sudo unshare --net bash -c 'ip link set lo up; export GOMAXPROCS="$1" HYTR_C2_MEASURE="$2"; shift 2; exec /usr/bin/time -v "$@"' -- "$cpus" "$profile" "$RUNNER_TEMP/c2-test" -test.v -test.run '^TestC2RXMeasure$' -test.timeout=30s "$@" 2>&1 | tee "$out/$name.log"
+          }
+          run inject 150 steady 1 1060 3 2 i150
+          run inject 200 steady 1 1060 3 2 i200
+          run inject 200 burst 1 1060 3 2 i200b
+          run inject 200 burst 4 1060 3 2 i200b4
+          run wire 200 steady 1 1060 3 4 w200
+          run wire 200 burst 1 1060 3 4 w200b
+          run wire 200 burst 4 1060 3 4 w200b4
+          run inject 200 burst 4 1060 4 2 prof -test.cpuprofile="$out/cpu.pprof" -test.mutexprofile="$out/mutex.pprof" -test.mutexprofilefraction=1 -test.blockprofile="$out/block.pprof" -test.blockprofilerate=1
+          sudo chown -R "$(id -u):$(id -g)" "$out"
+          go tool pprof -top -cum -nodecount=30 "$RUNNER_TEMP/c2-test" "$out/cpu.pprof" 2>&1 | tee "$out/cpu-top.txt"
+          go tool pprof -top -cum -nodecount=30 "$RUNNER_TEMP/c2-test" "$out/mutex.pprof" 2>&1 | tee "$out/mutex-top.txt"
+          go tool pprof -top -cum -nodecount=30 "$RUNNER_TEMP/c2-test" "$out/block.pprof" 2>&1 | tee "$out/block-top.txt"
+      - name: Validate standalone upstream reproducer (only FIN-to-reply)
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c2-diagnosis"; mkdir -p "$RUNNER_TEMP/upstream-bin"
+          dir="$RUNNER_TEMP/upstream-bin"; pkg=sing-box-1.14.12-linux-amd64
+          curl -fsSL --max-time 180 "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/$pkg.tar.gz" -o "$dir/sb.tar.gz"
+          echo "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a  $dir/sb.tar.gz" | sha256sum -c -
+          tar -xOf "$dir/sb.tar.gz" "$pkg/sing-box" > "$dir/sing-box"
+          curl -fsSL --max-time 180 "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.1/hysteria-linux-amd64" -o "$dir/hysteria"
+          chmod 700 "$dir/sing-box" "$dir/hysteria"
+          echo "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c  $dir/sing-box" | sha256sum -c -
+          echo "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115  $dir/hysteria" | sha256sum -c -
+          sudo unshare --net bash -c 'ip link set lo up; python3 "$1" "$2" "$3"' -- "$GITHUB_WORKSPACE/hytr-link/lab/c1/upstream/repro-half-close.py" "$dir/sing-box" "$dir/hysteria" | tee "$out/upstream-repro.jsonl"
+      - name: Retain diagnostic evidence
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/c2-diagnosis"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-diagnosis
+          path: ${{ runner.temp }}/c2-diagnosis
+          retention-days: 30
