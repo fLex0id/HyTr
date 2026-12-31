@@ -1,0 +1,66 @@
+name: HYTR-Link C1 matched TCP resource observation
+on:
+  push:
+    branches: [development/hytr-link-stage2-c1]
+    paths: ['.github/workflows/hytr-link-c1-perf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  paired:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pinned Go and unchanged A/B source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o c1-go.tar.gz
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  c1-go.tar.gz" | sha256sum -c -
+          tar -xzf c1-go.tar.gz
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$RUNNER_TEMP/c1-A" a35e17b809f220ae08a16d05738ae2e9187f7ceb
+          git -C "$GITHUB_WORKSPACE" worktree add --detach "$RUNNER_TEMP/c1-B" 128dd459169f375abb7ecbb84500d377f809da7a
+      - name: Same runner paired observation, no race overhead
+        env:
+          GOTOOLCHAIN: local
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c1-perf"
+          mkdir -p "$out"
+          go version
+          for label in A B; do
+            (
+              cd "$RUNNER_TEMP/c1-$label/hytr-link"
+              git rev-parse HEAD | tee "$out/revision-$label"
+              go mod verify
+              go test -c -o "$out/test-$label" ./internal/link
+            )
+          done
+          # Identical fixture; two CPUs; alternating order; no sysctl changes.
+          cpus=$(python3 -c 'import os; print(",".join(map(str,sorted(os.sched_getaffinity(0))[:2])))')
+          printf "cpus=%s\n" "$cpus" | tee "$out/cpus.txt"
+          uname -a | tee "$out/host.txt"
+          printf "pair\tlabel\twall_s\tuser_s\tsystem_s\tmax_rss_kib\n" | tee "$out/pairs.tsv"
+          for pair in 1 2 3 4 5; do
+            if (( pair % 2 )); then order="A B"; else order="B A"; fi
+            for label in $order; do
+              taskset -c "$cpus" env GOMAXPROCS=2 /usr/bin/time -f "%e\t%U\t%S\t%M" -o "$out/time-$pair-$label" "$out/test-$label" -test.run '^TestC1TCP$/./^(full_duplex|reply_after_eof)$' -test.count=3 -test.timeout=120s > "$out/test-$pair-$label.log" 2>&1
+              printf "C1PERF %s\t%s\t%s\n" "$pair" "$label" "$(cat "$out/time-$pair-$label")" | tee -a "$out/pairs.tsv"
+              cat "$out/test-$pair-$label.log"
+            done
+          done
+          rm "$out/test-A" "$out/test-B"
+      - name: Preserve matched observation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-matched-resources
+          path: ${{ runner.temp }}/c1-perf
+          if-no-files-found: error
+          retention-days: 30
