@@ -69,23 +69,7 @@ jobs:
           out="$RUNNER_TEMP/c1/evidence"
           for p in 1 4; do
             set +e
-            GOMAXPROCS=$p "$RUNNER_TEMP/c1/bin/c1-tests" -test.v -test.count=40 -test.run '^TestC1TCP$/./^session_loss
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/c1/evidence"
-          sudo unshare --net bash -c 'ip link set lo up; python3 "$1" "$2" "$3" "$4"' bash "$GITHUB_WORKSPACE/hytr-link/lab/c1/repro.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/c1/bin" "$out/upstream" 2>&1 | tee "$out/upstream.log"
-          sudo rm -f "$out/upstream/ingress.key" "$out/upstream/"*.yaml "$out/upstream/"*sing_box*.json "$out/upstream/stable-render.json"
-          sudo chown -R "$(id -u):$(id -g)" "$out"
-      - name: Archive raw C1 evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: c1-evidence-${{ github.sha }}
-          path: ${{ runner.temp }}/c1/evidence
-          if-no-files-found: error
-          retention-days: 30
- -test.timeout=150s 2>&1 | tee "$out/session-stress-$p.log"
+            GOMAXPROCS=$p "$RUNNER_TEMP/c1/bin/c1-tests" -test.v -test.count=40 -test.run '^TestC1TCP$/./^session_loss$' -test.timeout=150s 2>&1 | tee "$out/session-stress-$p.log"
             status=${PIPESTATUS[0]}
             set -e
             echo "STRESS_GOMAXPROCS_${p}_EXIT=$status" | tee "$out/stress-status-$p.txt"
