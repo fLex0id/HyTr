@@ -1,0 +1,75 @@
+name: HYTR-Link C1 full component regression before C2
+on:
+  push:
+    branches: [development/hytr-link-stage2-c2]
+    paths: ['.github/workflows/hytr-link-c1-full-regression.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  c1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 128dd459169f375abb7ecbb84500d377f809da7a
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pinned inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 128dd459169f375abb7ecbb84500d377f809da7a
+          git rev-parse HEAD
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$RUNNER_TEMP/go.tar.gz"
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  $RUNNER_TEMP/go.tar.gz" | sha256sum -c -
+          tar -C "$RUNNER_TEMP" -xzf "$RUNNER_TEMP/go.tar.gz"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/c1-regression"
+      - name: All Go component tests with race and vet
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          set -euo pipefail
+          go version | tee "$RUNNER_TEMP/c1-regression/go-version.txt"
+          go mod verify
+          go vet ./...
+          go test -race -count=1 -v ./... 2>&1 | tee "$RUNNER_TEMP/c1-regression/race.log"
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-amd64" ./cmd/hytr-link
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/hytr-link-arm64" ./cmd/hytr-link
+          (cd "$RUNNER_TEMP"; sha256sum hytr-link-amd64 hytr-link-arm64) | tee "$RUNNER_TEMP/c1-regression/builds.sha256"
+          (cd "$RUNNER_TEMP"; printf '%s\n' 'ff9a8f401a369ea3bc3d6f8bde739b59ec9fabc063aa449ff4a91366218b4b6e  hytr-link-amd64' 'cb2e0ad30dfed20e9c7534521f714fe7cdc485d1bae21be404a7a6e07f14dbe9  hytr-link-arm64' | sha256sum -c -)
+      - name: Existing independent guard smoke and binary admission
+        run: |
+          set -euo pipefail
+          sudo bash hytr-link/lab/guard_smoke.sh | tee "$RUNNER_TEMP/c1-regression/guard.log"
+          sudo bash hytr-link/lab/guard_apply_smoke.sh "$RUNNER_TEMP/hytr-link-amd64" | tee "$RUNNER_TEMP/c1-regression/admission.log"
+      - name: Existing qualification instruments (not qualification)
+        run: |
+          set -euo pipefail
+          sha256sum -c hytr-link/lab/qualification/KIT-SHA256SUMS
+          bash hytr-link/lab/qualification/prepare.sh "$RUNNER_TEMP/hytr-qualification-bin"
+          (cd "$RUNNER_TEMP/hytr-qualification-bin"; sha256sum -c SHA256SUMS)
+          python3 -m unittest discover -s hytr-link/lab/qualification -p 'test_kit.py' -v 2>&1 | tee "$RUNNER_TEMP/c1-regression/instruments.log"
+          bash -n hytr-link/lab/qualification/node.sh
+          "$RUNNER_TEMP/hytr-qualification-bin/hytr-fault" blocked-control | tee "$RUNNER_TEMP/c1-regression/blocked-control.log"
+      - name: Existing IPv6 guard and control-only PHM fixtures
+        run: |
+          set -euo pipefail
+          sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/stand.py --bins "$RUNNER_TEMP/hytr-qualification-bin" --out "$RUNNER_TEMP/c1-regression/setup-probe" --probe
+          sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/ipv6_guard.py 2>&1 | tee "$RUNNER_TEMP/c1-regression/ipv6-guard.log"
+          for mtu in 1280 1500; do
+            sudo env HYTR_LINK_DISPOSABLE=YES python3 hytr-link/lab/qualification/stand.py --bins "$RUNNER_TEMP/hytr-qualification-bin" --out "$RUNNER_TEMP/c1-regression/smoke-$mtu" --mtu "$mtu" --smoke
+            sudo cat "$RUNNER_TEMP/c1-regression/smoke-$mtu/pair-result.json"
+            sudo cat "$RUNNER_TEMP/c1-regression/smoke-$mtu/result.json"
+          done
+      - name: Archive component evidence
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/c1-regression"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c1-full-regression
+          path: ${{ runner.temp }}/c1-regression
+          retention-days: 30
