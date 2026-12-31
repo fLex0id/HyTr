@@ -1,0 +1,13 @@
+log,direction,stream_id,unique_stream_bytes_including_protocol,max_offset,fin_offsets
+c-stock-tcp,->,4,4194678,4194678,4194678
+c-stock-tcp,->,8,4194834,4194834,4194834
+c-stock-tcp,<-,4,685595,685595,
+c-stock-tcp,<-,8,4194897,4194897,
+g-stock-tcp,->,4,685595,685595,
+g-stock-tcp,->,8,4194897,4194897,
+g-stock-tcp,<-,4,4194678,4194678,4194678
+g-stock-tcp,<-,8,4194834,4194834,4194834
+g-link-runtime,->,1,1148183,1148183,
+g-link-runtime,<-,1,1131800,1131800,
+e-link-runtime,->,1,1131800,1131800,
+e-link-runtime,<-,1,1148183,1148183,

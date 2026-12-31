@@ -1,0 +1,13 @@
+cohort,boundary,unique_ids,missing_from_previous
+marked_5s,scheduled,117925,
+marked_5s,origin_api,116644,1281
+marked_5s,exit_ingress,116644,0
+marked_5s,gateway_loopback,112081,4563
+marked_5s,client_loopback,97149,14932
+marked_5s,client_api,89457,7692
+warmup_and_marked,scheduled,235849,
+warmup_and_marked,origin_api,232778,3071
+warmup_and_marked,exit_ingress,232778,0
+warmup_and_marked,gateway_loopback,224146,8632
+warmup_and_marked,client_loopback,193173,30973
+warmup_and_marked,client_api,173729,19444
