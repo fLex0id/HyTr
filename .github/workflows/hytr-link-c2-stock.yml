@@ -1,0 +1,97 @@
+name: HYTR-Link C2 stock-only fixture correction
+on:
+  push:
+    branches: [development/hytr-link-stage2-c2]
+    paths: ['.github/workflows/hytr-link-c2-stock.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ecba41264cd946435b8de23758d23c4469d951e
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: fixture
+          persist-credentials: false
+      - name: Exact A and B, pinned official tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o go.tar.gz
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go.tar.gz" | sha256sum -c -
+          tar -xzf go.tar.gz
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/c2-ab" "$RUNNER_TEMP/c2-bins"
+          pkg=sing-box-1.14.12-linux-amd64
+          curl -fsSL --max-time 180 "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/$pkg.tar.gz" -o sb.tar.gz
+          echo "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a  sb.tar.gz" | sha256sum -c -
+          tar -xOf sb.tar.gz "$pkg/sing-box" > "$RUNNER_TEMP/c2-bins/sing-box"
+          chmod 700 "$RUNNER_TEMP/c2-bins/sing-box"
+          echo "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c  $RUNNER_TEMP/c2-bins/sing-box" | sha256sum -c -
+          cp "$GITHUB_WORKSPACE/fixture/hytr-link/internal/link/c2_rx_test.go" "$GITHUB_WORKSPACE/candidate/hytr-link/internal/link/"
+          git -C "$GITHUB_WORKSPACE/candidate" worktree add --detach "$RUNNER_TEMP/c2-A" 128dd459169f375abb7ecbb84500d377f809da7a
+          cp "$GITHUB_WORKSPACE/candidate/hytr-link/internal/link/c2_rx_test.go" "$RUNNER_TEMP/c2-A/hytr-link/internal/link/"
+          git -C "$RUNNER_TEMP/c2-A" diff --exit-code 128dd459169f375abb7ecbb84500d377f809da7a -- hytr-link/cmd hytr-link/internal hytr-link/go.mod hytr-link/go.sum ':(exclude,glob)hytr-link/internal/**/*_test.go'
+          sha256sum "$GITHUB_WORKSPACE/candidate/hytr-link/internal/link/c2_rx_test.go" "$RUNNER_TEMP/c2-A/hytr-link/internal/link/c2_rx_test.go"
+      - name: Targeted paired measurements (not full qualification)
+        env:
+          GOTOOLCHAIN: local
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c2-ab"
+          go version
+          for label in A B; do
+            if [[ "$label" == A ]]; then src="$RUNNER_TEMP/c2-A"; else src="$GITHUB_WORKSPACE/candidate"; fi
+            (
+              cd "$src/hytr-link"
+              git rev-parse HEAD | tee "$out/revision-$label.txt"
+              go mod verify
+              go test -c -o "$RUNNER_TEMP/c2-bins/test-$label" ./internal/link
+            )
+          done
+          uname -a | tee "$out/host.txt"
+          all=$(python3 -c 'import os; a=sorted(os.sched_getaffinity(0)); assert len(a)>=4; print(",".join(map(str,a[:4])))')
+          two=$(cut -d, -f1,2 <<< "$all")
+          echo "fixture CPUs $all; isolated RX CPUs $two" | tee "$out/cpus.txt"
+          run() {
+            local name="$1" rep="$2" label="$3" path="$4" pace="$5" rate="$6" flows="$7" size="$8"; shift 8
+            local profile cpus affinity
+            profile=$(printf '{"Path":"%s","Pacing":"%s","Rate":%s,"Flows":%s,"Size":%s,"Seconds":3}' "$path" "$pace" "$rate" "$flows" "$size")
+            cpus=4; affinity="$all"; if [[ "$path" == inject ]]; then cpus=2; affinity="$two"; fi
+            echo "C2PAIR $name $rep $label $profile GOMAXPROCS=$cpus"
+            sudo unshare --net bash -c 'ip link set lo up; export GOMAXPROCS="$1" HYTR_C2_MEASURE="$2" HYTR_C2_SINGBOX="$3"; cpus="$4"; shift 4; exec taskset -c "$cpus" /usr/bin/time -f "C2RESOURCE wall=%e user=%U sys=%S rss_kib=%M" "$@"' -- "$cpus" "$profile" "$RUNNER_TEMP/c2-bins/sing-box" "$affinity" "$RUNNER_TEMP/c2-bins/test-$label" -test.v -test.run '^TestC2RXMeasure$' -test.timeout=30s "$@" 2>&1 | tee "$out/$name-$rep-$label.log"
+          }
+          paired() {
+            local name="$1" repeats="$2"; shift 2
+            for ((rep=1; rep<=repeats; rep++)); do
+              if (( rep%2 )); then order="A B"; else order="B A"; fi
+              for label in $order; do
+                if ! run "$name" "$rep" "$label" "$@"; then
+                  echo "C2FIXTURE_STOP $name $rep $label" | tee -a "$out/stopped.txt"
+                  return 0
+                fi
+              done
+            done
+          }
+          # Only the two invalid stock paths, no repetition of completed tests.
+          paired s200b1 5 stock burst 200 1 1060
+          paired s200b4 5 stock burst 200 4 1060
+      - name: Preserve paired raw evidence
+        if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/c2-ab"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: c2-stock-ab
+          path: ${{ runner.temp }}/c2-ab
+          retention-days: 30

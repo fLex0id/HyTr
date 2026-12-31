@@ -257,7 +257,7 @@ func TestC2RXMeasure(t *testing.T){
   due:=start.Add(c2Offset(p,i,pps));c2Wait(due)
   if time.Since(due)>2*time.Millisecond||time.Now().After(until){r.Late++;continue}
   k:=int(i%uint64(p.Flows));f:=&flows[k];b:=payloads[k];binary.BigEndian.PutUint64(b,i+1);binary.BigEndian.PutUint64(b[16:],uint64(time.Now().UnixNano()))
-  if p.Path=="wire"{
+  if p.Path!="inject"{
    n,e:=f.origin.WriteToUDPAddrPort(b,f.targetAddr);if e!=nil||n!=len(b){r.SendErrors++;continue}
   }else{
    logical:=append(wire.AppendAddr(nil,wire.Addr{IP:f.originAddr.Addr(),Port:f.originAddr.Port()}),b...)
