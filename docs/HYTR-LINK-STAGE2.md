@@ -467,3 +467,27 @@ modified. Full stock-client end-to-end TCP remains FAIL; exact full stock
 A parity, complete qualification, and the ten 4.11 gaps remain open.
 C1 is submitted for architectural review; UDP C2+, block 2B and Stage 3
 are not initiated. No owner VPS was used and no release was published.
+
+## 10. C1 accepted; C2 Gateway RX experiment (31 December 2026)
+
+Architecturally accepted product C1: `128dd459169f375abb7ecbb84500d377f809da7a`;
+this supersedes the earlier pending-review wording in §9. The full existing
+component/race/guard/IPv6 regression on exact C1 passed before C2 development.
+The external official Hysteria2/sing-box TCP half-close defect is separately
+recorded as [EXT-TCP-01](HYTR-LINK-EXTERNAL-BLOCKERS.md), not addressed by Link;
+a minimal independent upstream reproducer and issue draft were verified.
+
+[HYTR-LINK-STAGE2-C2.md](HYTR-LINK-STAGE2-C2.md) and
+[raw evidence](../hytr-link/evidence/stage2/c2/INDEX.md) report the first
+single-change Gateway RX candidate B `0ecba41264cd946435b8de23758d23c4469d951e`.
+B suppresses redundant READY-RX sweep notifications, without changing queue
+limits or TTL. Component/race checks passed; however matched measurements
+showed no reproducible reduction in Gateway RX drops or end-to-end losses.
+The direct Gateway RX median drops were 196 (A) / 208 (B); four out of five
+pairs worsened. CPU/lock work was slightly reduced, which does not establish
+an RX fix. A test-fixture error in the stock SOCKS path was corrected;
+only the missing ten stock pairs were run again on exact A/B. They also
+failed to substantiate an end-to-end benefit. **C2 experiment NO-GO; C1 remains
+last accepted. Overall MVP FAIL, EXT-TCP-01 OPEN.** No stable release change,
+queue/buffer change, owner VPS work, full qualification rerun, 2B or Stage 3.
+All ten 4.11 gaps and unchanged acceptance criteria remain in force.

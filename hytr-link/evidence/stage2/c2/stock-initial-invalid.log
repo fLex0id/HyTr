@@ -1,0 +1,48 @@
+2026-12-31T09:21:17.8845893Z PASS
+2026-12-31T09:21:17.8860064Z C2RESOURCE wall=3.63 user=2.32 sys=1.56 rss_kib=19472
+2026-12-31T09:21:17.8880150Z C2PAIR s200b1 1 A {"Path":"stock","Pacing":"burst","Rate":200,"Flows":1,"Size":1060,"Seconds":3} GOMAXPROCS=4
+2026-12-31T09:21:17.8999810Z === RUN   TestC2RXMeasure
+2026-12-31T09:21:18.1065607Z --- FAIL: TestC2RXMeasure (0.21s)
+2026-12-31T09:21:18.1086271Z panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+2026-12-31T09:21:18.1086792Z [signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x7a4989]
+2026-12-31T09:21:18.1086961Z 
+2026-12-31T09:21:18.1087128Z goroutine 21 [running]:
+2026-12-31T09:21:18.1087349Z testing.tRunner.func1.2({0xc10538, 0xc9c430})
+2026-12-31T09:21:18.1087779Z 	/home/runner/work/_temp/go/src/testing/testing.go:2125 +0x232
+2026-12-31T09:21:18.1088268Z testing.tRunner.func1()
+2026-12-31T09:21:18.1088560Z 	/home/runner/work/_temp/go/src/testing/testing.go:2128 +0x329
+2026-12-31T09:21:18.1088810Z panic({0xc10538?, 0xc9c430?})
+2026-12-31T09:21:18.1088986Z 	/home/runner/work/_temp/go/src/runtime/panic.go:859 +0x125
+2026-12-31T09:21:18.1089259Z github.com/fLex0id/HyTr/hytr-link/internal/link.TestC2RXMeasure(0x1c4c359ec488)
+2026-12-31T09:21:18.1089557Z 	/home/runner/work/_temp/c2-A/hytr-link/internal/link/c2_rx_test.go:268 +0x15e9
+2026-12-31T09:21:18.1090075Z testing.tRunner(0x1c4c359ec488, 0xc69ec8)
+2026-12-31T09:21:18.1090263Z 	/home/runner/work/_temp/go/src/testing/testing.go:2195 +0xea
+2026-12-31T09:21:18.1090461Z created by testing.(*T).Run in goroutine 1
+2026-12-31T09:21:18.1090651Z 	/home/runner/work/_temp/go/src/testing/testing.go:2260 +0x4d4
+2026-12-31T09:21:18.1098683Z Command exited with non-zero status 2
+2026-12-31T09:21:18.1099226Z C2RESOURCE wall=0.21 user=0.04 sys=0.03 rss_kib=52528
+2026-12-31T09:21:18.1137211Z C2FIXTURE_STOP s200b1 1 A
+2026-12-31T09:21:18.1099226Z C2RESOURCE wall=0.21 user=0.04 sys=0.03 rss_kib=52528
+2026-12-31T09:21:18.1137211Z C2FIXTURE_STOP s200b1 1 A
+2026-12-31T09:21:18.1146782Z C2PAIR s200b4 1 A {"Path":"stock","Pacing":"burst","Rate":200,"Flows":4,"Size":1060,"Seconds":3} GOMAXPROCS=4
+2026-12-31T09:21:18.1262738Z === RUN   TestC2RXMeasure
+2026-12-31T09:21:18.3356214Z --- FAIL: TestC2RXMeasure (0.21s)
+2026-12-31T09:21:18.3377131Z panic: runtime error: invalid memory address or nil pointer dereference [recovered, repanicked]
+2026-12-31T09:21:18.3377621Z [signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x7a4989]
+2026-12-31T09:21:18.3377882Z 
+2026-12-31T09:21:18.3377962Z goroutine 21 [running]:
+2026-12-31T09:21:18.3378188Z testing.tRunner.func1.2({0xc10538, 0xc9c430})
+2026-12-31T09:21:18.3378601Z 	/home/runner/work/_temp/go/src/testing/testing.go:2125 +0x232
+2026-12-31T09:21:18.3378821Z testing.tRunner.func1()
+2026-12-31T09:21:18.3378984Z 	/home/runner/work/_temp/go/src/testing/testing.go:2128 +0x329
+2026-12-31T09:21:18.3379172Z panic({0xc10538?, 0xc9c430?})
+2026-12-31T09:21:18.3379346Z 	/home/runner/work/_temp/go/src/runtime/panic.go:859 +0x125
+2026-12-31T09:21:18.3379610Z github.com/fLex0id/HyTr/hytr-link/internal/link.TestC2RXMeasure(0x293cc9cec488)
+2026-12-31T09:21:18.3379914Z 	/home/runner/work/_temp/c2-A/hytr-link/internal/link/c2_rx_test.go:268 +0x15e9
+2026-12-31T09:21:18.3380135Z testing.tRunner(0x293cc9cec488, 0xc69ec8)
+2026-12-31T09:21:18.3380503Z 	/home/runner/work/_temp/go/src/testing/testing.go:2195 +0xea
+2026-12-31T09:21:18.3380705Z created by testing.(*T).Run in goroutine 1
+2026-12-31T09:21:18.3380894Z 	/home/runner/work/_temp/go/src/testing/testing.go:2260 +0x4d4
+2026-12-31T09:21:18.3388190Z Command exited with non-zero status 2
+2026-12-31T09:21:18.3388646Z C2RESOURCE wall=0.21 user=0.05 sys=0.02 rss_kib=51560
+2026-12-31T09:21:18.3426823Z C2FIXTURE_STOP s200b4 1 A

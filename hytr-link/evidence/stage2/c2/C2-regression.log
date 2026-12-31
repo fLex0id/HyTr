@@ -1,0 +1,44 @@
+2026-12-31T09:19:15.1459985Z go version go1.27.5 linux/amd64
+2026-12-31T09:19:15.2116118Z all modules verified
+2026-12-31T09:19:48.3390470Z --- PASS: TestStrictJSON (0.00s)
+2026-12-31T09:19:48.3391898Z PASS
+2026-12-31T09:19:48.3397749Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/config	1.025s
+2026-12-31T09:19:48.3633735Z --- PASS: TestIdentityPolicy (0.01s)
+2026-12-31T09:19:48.3640152Z PASS
+2026-12-31T09:19:48.3640769Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/identity	1.026s
+2026-12-31T09:19:52.5996066Z --- PASS: TestC1TCP (3.18s)
+2026-12-31T09:19:52.5996394Z     --- PASS: TestC1TCP/127.0.0.1:0 (1.47s)
+2026-12-31T09:19:52.6000278Z     --- PASS: TestC1TCP/[::1]:0 (1.71s)
+2026-12-31T09:19:52.6005297Z --- PASS: TestC2ReadyRXWakeOnlyWhenEarlier (0.00s)
+2026-12-31T09:19:52.6006431Z --- PASS: TestC2EarlierREADYDeadlineExpiresWithRunningSweeper (0.25s)
+2026-12-31T09:19:52.6010647Z --- PASS: TestApplicationNegotiationAndShutdown (0.05s)
+2026-12-31T09:19:52.6011171Z     --- PASS: TestApplicationNegotiationAndShutdown/127.0.0.1:0 (0.02s)
+2026-12-31T09:19:52.6013245Z     --- PASS: TestApplicationNegotiationAndShutdown/[::1]:0 (0.02s)
+2026-12-31T09:19:52.6016869Z --- PASS: TestSOCKSFailClosedWithoutSession (0.00s)
+2026-12-31T09:19:52.6017338Z     --- PASS: TestSOCKSFailClosedWithoutSession/noauth (0.00s)
+2026-12-31T09:19:52.6017881Z     --- PASS: TestSOCKSFailClosedWithoutSession/wrong (0.00s)
+2026-12-31T09:19:52.6018366Z     --- PASS: TestSOCKSFailClosedWithoutSession/no_session (0.00s)
+2026-12-31T09:19:52.6019546Z --- PASS: TestReassemblyReorderDuplicateAndExpiry (0.00s)
+2026-12-31T09:19:52.6020646Z --- PASS: TestSharedQueueNoPerAssociationCapAndParkedEviction (0.00s)
+2026-12-31T09:19:52.6021465Z --- PASS: TestTXSharedLimits (0.00s)
+2026-12-31T09:19:52.6021768Z PASS
+2026-12-31T09:19:52.6022087Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/link	4.511s
+2026-12-31T09:19:52.6024025Z --- PASS: TestOrdinaryLoopbackResolver (0.00s)
+2026-12-31T09:19:52.6024369Z PASS
+2026-12-31T09:19:52.6024701Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/policy	1.011s
+2026-12-31T09:19:52.6027853Z --- PASS: TestCloseReleasesBlockedIPv6Datagram (0.53s)
+2026-12-31T09:19:52.6031482Z --- PASS: TestOfficialQUICReverseAndPin (1.66s)
+2026-12-31T09:19:52.6031847Z     --- PASS: TestOfficialQUICReverseAndPin/127.0.0.1:0 (0.83s)
+2026-12-31T09:19:52.6033403Z     --- PASS: TestOfficialQUICReverseAndPin/[::1]:0 (0.83s)
+2026-12-31T09:19:52.6034754Z PASS
+2026-12-31T09:19:52.6035016Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/transport	3.206s
+2026-12-31T09:19:52.6036017Z --- PASS: TestNormativeVectors (0.00s)
+2026-12-31T09:19:52.6036652Z --- PASS: TestFragmentBoundaries (0.00s)
+2026-12-31T09:19:52.6037485Z --- PASS: TestMalformedAndWindow (0.00s)
+2026-12-31T09:19:52.6037834Z PASS
+2026-12-31T09:19:52.6038178Z ok  	github.com/fLex0id/HyTr/hytr-link/internal/wire	1.018s
+2026-12-31T09:20:15.2296121Z 450c6f0f8e2eab5ef18918213fcd6c39ed8e92b74365c75e3db76333271643c1  hytr-link-amd64
+2026-12-31T09:20:15.2367349Z 20d240c68202cb81f3e627b9f8a5c41ddde7b506663f902d618c99523c4c90b2  hytr-link-arm64
+2026-12-31T09:20:17.4736258Z --- PASS: TestC2RXMeasure (1.65s)
+2026-12-31T09:20:17.4736675Z PASS
+2026-12-31T09:20:53.1065150Z IPv6 raw guard smoke PASS; NOT full P1

@@ -1,0 +1,72 @@
+2026-12-31T09:13:56.5296248Z Build ID: 364596f862cda4a47566110053bfb04f54376be9
+2026-12-31T09:13:56.5296558Z Type: cpu
+2026-12-31T09:13:56.5296780Z Time: 2026-12-31 09:13:45 UTC
+2026-12-31T09:13:56.5297056Z Duration: 4.62s, Total samples = 3.14s (67.95%)
+2026-12-31T09:13:56.5297415Z Showing nodes accounting for 2.65s, 84.39% of 3.14s total
+2026-12-31T09:13:56.5298057Z Dropped 60 nodes (cum <= 0.02s)
+2026-12-31T09:13:56.5298594Z       flat  flat%   sum%        cum   cum%
+2026-12-31T09:13:56.5299046Z          0     0%     0%      2.01s 64.01%  github.com/fLex0id/HyTr/hytr-link/internal/link.TestC2RXMeasure
+2026-12-31T09:13:56.5299507Z          0     0%     0%      2.01s 64.01%  testing.tRunner
+2026-12-31T09:13:56.5299917Z          0     0%     0%      1.88s 59.87%  github.com/fLex0id/HyTr/hytr-link/internal/link.c2Wait
+2026-12-31T09:13:56.5300327Z      0.08s  2.55%  2.55%      1.88s 59.87%  time.Until
+2026-12-31T09:13:56.5300650Z      0.06s  1.91%  4.46%      1.75s 55.73%  time.runtimeNano
+2026-12-31T09:13:56.5301007Z      1.73s 55.10% 59.55%      1.73s 55.10%  runtime.nanotime (inline)
+2026-12-31T09:13:56.5301933Z      0.59s 18.79% 78.34%      0.59s 18.79%  internal/runtime/syscall/linux.Syscall6
+2026-12-31T09:13:56.5302399Z          0     0% 78.34%      0.56s 17.83%  syscall.RawSyscall6
+2026-12-31T09:13:56.5302901Z          0     0% 78.34%      0.55s 17.52%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*Session).Spawn.func1
+2026-12-31T09:13:56.5303727Z          0     0% 78.34%      0.47s 14.97%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).wakeWriter.func1
+2026-12-31T09:13:56.5304408Z      0.02s  0.64% 78.98%      0.47s 14.97%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).writeLoop
+2026-12-31T09:13:56.5304927Z          0     0% 78.98%      0.38s 12.10%  internal/poll.(*FD).WriteToInet4
+2026-12-31T09:13:56.5305330Z          0     0% 78.98%      0.38s 12.10%  net.(*UDPConn).WriteToUDPAddrPort
+2026-12-31T09:13:56.5305737Z          0     0% 78.98%      0.38s 12.10%  net.(*UDPConn).writeToAddrPort
+2026-12-31T09:13:56.5306115Z          0     0% 78.98%      0.38s 12.10%  net.(*netFD).writeToInet4
+2026-12-31T09:13:56.5306454Z          0     0% 78.98%      0.38s 12.10%  syscall.Syscall6
+2026-12-31T09:13:56.5306782Z          0     0% 78.98%      0.38s 12.10%  syscall.sendto
+2026-12-31T09:13:56.5307098Z          0     0% 78.98%      0.38s 12.10%  syscall.sendtoInet4
+2026-12-31T09:13:56.5307540Z      0.01s  0.32% 79.30%      0.25s  7.96%  github.com/fLex0id/HyTr/hytr-link/internal/link.c2ReadSink
+2026-12-31T09:13:56.5308508Z      0.01s  0.32% 79.62%      0.22s  7.01%  net.(*UDPConn).ReadMsgUDPAddrPort
+2026-12-31T09:13:56.5309068Z      0.01s  0.32% 79.94%      0.21s  6.69%  net.(*UDPConn).readMsg
+2026-12-31T09:13:56.5309714Z          0     0% 79.94%      0.20s  6.37%  internal/poll.(*FD).ReadMsgInet4
+2026-12-31T09:13:56.5310245Z          0     0% 79.94%      0.20s  6.37%  net.(*netFD).readMsgInet4
+2026-12-31T09:13:56.5310674Z      0.01s  0.32% 80.25%      0.20s  6.37%  syscall.Syscall
+2026-12-31T09:13:56.5311035Z          0     0% 80.25%      0.20s  6.37%  syscall.recvmsg
+2026-12-31T09:13:56.5311366Z          0     0% 80.25%      0.20s  6.37%  syscall.recvmsgInet4
+2026-12-31T09:13:56.5311692Z          0     0% 80.25%      0.20s  6.37%  syscall.recvmsgRaw
+2026-12-31T09:13:56.5312002Z          0     0% 80.25%      0.12s  3.82%  runtime.mcall
+2026-12-31T09:13:56.5312323Z      0.12s  3.82% 84.08%      0.12s  3.82%  runtime.nanotime1
+2026-12-31T09:13:56.5312676Z      0.01s  0.32% 84.39%      0.12s  3.82%  runtime.park_m
+2026-12-31T09:13:56.6437081Z Build ID: 364596f862cda4a47566110053bfb04f54376be9
+2026-12-31T09:13:56.6437649Z Type: delay
+2026-12-31T09:13:56.6438172Z Time: 2026-12-31 09:13:49 UTC
+2026-12-31T09:13:56.6438689Z Showing nodes accounting for 21.17ms, 100% of 21.18ms total
+2026-12-31T09:13:56.6439266Z Dropped 18 nodes (cum <= 0.11ms)
+2026-12-31T09:13:56.6439683Z       flat  flat%   sum%        cum   cum%
+2026-12-31T09:13:56.6440303Z    21.17ms   100%   100%    21.17ms   100%  sync.(*Mutex).Unlock (partial-inline)
+2026-12-31T09:13:56.6441295Z          0     0%   100%    16.54ms 78.08%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*Session).Spawn.func1
+2026-12-31T09:13:56.6442451Z          0     0%   100%    12.25ms 57.83%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).wakeWriter.func1
+2026-12-31T09:13:56.6443551Z          0     0%   100%    12.25ms 57.83%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).writeLoop
+2026-12-31T09:13:56.6444620Z          0     0%   100%     4.64ms 21.89%  github.com/fLex0id/HyTr/hytr-link/internal/link.TestC2RXMeasure
+2026-12-31T09:13:56.6445366Z          0     0%   100%     4.64ms 21.89%  testing.(*T).Run.gowrap1
+2026-12-31T09:13:56.6445888Z          0     0%   100%     4.64ms 21.89%  testing.tRunner
+2026-12-31T09:13:56.6446634Z          0     0%   100%     4.29ms 20.25%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).sweepLoop
+2026-12-31T09:13:56.6448085Z          0     0%   100%     4.29ms 20.25%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).sweepLoop-fm
+2026-12-31T09:13:56.7386658Z Build ID: 364596f862cda4a47566110053bfb04f54376be9
+2026-12-31T09:13:56.7386984Z Type: delay
+2026-12-31T09:13:56.7387186Z Time: 2026-12-31 09:13:49 UTC
+2026-12-31T09:13:56.7387484Z Showing nodes accounting for 20.79s, 99.88% of 20.81s total
+2026-12-31T09:13:56.7388413Z Dropped 20 nodes (cum <= 0.10s)
+2026-12-31T09:13:56.7388672Z       flat  flat%   sum%        cum   cum%
+2026-12-31T09:13:56.7389139Z          0     0%     0%     16.18s 77.76%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*Session).Spawn.func1
+2026-12-31T09:13:56.7389721Z     16.16s 77.67% 77.67%     16.16s 77.67%  runtime.selectgo
+2026-12-31T09:13:56.7390586Z          0     0% 77.67%     13.14s 63.13%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).wakeWriter.func1
+2026-12-31T09:13:56.7391494Z          0     0% 77.67%     13.14s 63.13%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).writeLoop
+2026-12-31T09:13:56.7391992Z          0     0% 77.67%      4.63s 22.24%  testing.tRunner
+2026-12-31T09:13:56.7392469Z      4.62s 22.21% 99.88%      4.62s 22.21%  runtime.chanrecv1
+2026-12-31T09:13:56.7392998Z          0     0% 99.88%      4.62s 22.21%  main.main
+2026-12-31T09:13:56.7393488Z          0     0% 99.88%      4.62s 22.21%  runtime.main
+2026-12-31T09:13:56.7394032Z          0     0% 99.88%      4.62s 22.21%  testing.(*M).Run
+2026-12-31T09:13:56.7394577Z          0     0% 99.88%      4.62s 22.21%  testing.(*T).Run
+2026-12-31T09:13:56.7395131Z          0     0% 99.88%      4.62s 22.21%  testing.runTests
+2026-12-31T09:13:56.7395700Z          0     0% 99.88%      4.62s 22.21%  testing.runTests.func1
+2026-12-31T09:13:56.7396553Z          0     0% 99.88%      3.04s 14.63%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).sweepLoop
+2026-12-31T09:13:56.7397651Z          0     0% 99.88%      3.04s 14.63%  github.com/fLex0id/HyTr/hytr-link/internal/link.(*udpEngine).sweepLoop-fm
