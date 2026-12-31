@@ -101,6 +101,9 @@ type udpEngine struct {
 	lastTX                             uint64
 	pending, pendingBytes, targetCount int
 	sendSince                          time.Time
+	// Earliest deadline published by the sweeper under mu. A READY Gateway
+	// RX admission only needs a new scan if it advances that deadline.
+	sweepDeadline time.Time
 }
 
 func newUDP(s *Session) *udpEngine {
@@ -553,7 +556,14 @@ func (u *udpEngine) completed(a *association, seq uint64, buf []byte, now time.T
 	}
 	u.rx.add(p)
 	u.gauge()
-	signal(u.sweepWake)
+	if a.relay != nil && t.ready {
+		// READY relay admissions have monotonically later expiry. Do not
+		// wake the sweeper merely to rescan deadlines it already covers.
+		// No queue capacity, TTL or writer behavior changes.
+		u.notifyReadyRX(p.end)
+	} else {
+		signal(u.sweepWake)
+	}
 	if newTarget {
 		if !u.s.Spawn(func() { u.openTarget(t) }) {
 			u.s.eg.Release()
@@ -866,6 +876,15 @@ func (u *udpEngine) nextDeadline() time.Time {
 	}
 	return d
 }
+// Caller holds mu. If no timer is armed, or the new READY deadline is
+// earlier, the existing one-slot wake channel reliably requests a rescan.
+// A stale earlier timer can fire harmlessly; never postpone expiry.
+func (u *udpEngine) notifyReadyRX(deadline time.Time) {
+	if u.sweepDeadline.IsZero() || deadline.Before(u.sweepDeadline) {
+		signal(u.sweepWake)
+	}
+}
+
 func (u *udpEngine) sweepLoop() {
 	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
@@ -874,6 +893,7 @@ func (u *udpEngine) sweepLoop() {
 		u.mu.Lock()
 		u.expireLocked(time.Now())
 		d := u.nextDeadline()
+		u.sweepDeadline = d
 		u.mu.Unlock()
 		var tick <-chan time.Time
 		if !d.IsZero() {
