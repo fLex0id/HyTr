@@ -1,0 +1,84 @@
+2026-12-31T08:40:54.7064636Z === RUN   TestC1TCP
+2026-12-31T08:40:54.7065105Z === RUN   TestC1TCP/127.0.0.1:0
+2026-12-31T08:40:54.7089175Z 2026/12/31 08:40:54 failed to sufficiently increase receive buffer size (was: 1024 kiB, wanted: 7168 kiB, got: 2048 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.
+2026-12-31T08:40:54.7253856Z === RUN   TestC1TCP/127.0.0.1:0/full_duplex
+2026-12-31T08:40:54.9722204Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:54.9760246Z     c1_tcp_test.go:127: request bytes=4194304 expected=4194304 sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c expected_sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c error=<nil>
+2026-12-31T08:40:54.9761552Z === RUN   TestC1TCP/127.0.0.1:0/reply_after_eof
+2026-12-31T08:40:55.2486854Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:55.2526333Z     c1_tcp_test.go:127: request bytes=4194304 expected=4194304 sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c expected_sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c error=<nil>
+2026-12-31T08:40:55.2527340Z === RUN   TestC1TCP/127.0.0.1:0/early_fin_slow_reader
+2026-12-31T08:40:55.9173093Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:55.9174590Z     c1_tcp_test.go:127: request bytes=4096 expected=4096 sha256=3b24f863895abb3b32e575244bc835627c82aab191daa6128f64cf0291232877 expected_sha256=3b24f863895abb3b32e575244bc835627c82aab191daa6128f64cf0291232877 error=<nil>
+2026-12-31T08:40:55.9175385Z === RUN   TestC1TCP/127.0.0.1:0/origin_rst
+2026-12-31T08:40:55.9190662Z     c1_tcp_test.go:131: client sees origin RST bytes=0 terminal=read tcp4 127.0.0.1:55644->127.0.0.1:36963: read: connection reset by peer reset=true
+2026-12-31T08:40:55.9191459Z === RUN   TestC1TCP/127.0.0.1:0/client_rst
+2026-12-31T08:40:55.9203690Z     c1_tcp_test.go:132: origin sees client RST bytes=0 terminal=read tcp4 127.0.0.1:46195->127.0.0.1:36326: read: connection reset by peer reset=true
+2026-12-31T08:40:55.9206445Z === RUN   TestC1TCP/127.0.0.1:0/unrelated_flow_after_reset
+2026-12-31T08:40:55.9220028Z     c1_tcp_test.go:138: unrelated bytes=33 expected=33 sha256=42c4d03c632b3034078f876b7a67da24ab419511864e98f13671f4d8156bf614 expected_sha256=42c4d03c632b3034078f876b7a67da24ab419511864e98f13671f4d8156bf614 error=<nil>
+2026-12-31T08:40:55.9220964Z === RUN   TestC1TCP/127.0.0.1:0/session_loss
+2026-12-31T08:40:55.9234566Z     c1_tcp_test.go:142: client on session loss bytes=0 terminal=read tcp4 127.0.0.1:55680->127.0.0.1:36963: read: connection reset by peer reset=true
+2026-12-31T08:40:55.9235685Z     c1_tcp_test.go:142: origin on session loss bytes=0 terminal=read tcp4 127.0.0.1:46195->127.0.0.1:36352: read: connection reset by peer reset=true
+2026-12-31T08:40:55.9236585Z     c1_tcp_test.go:144: session_loss release=323.684µs
+2026-12-31T08:40:55.9242836Z === RUN   TestC1TCP/[::1]:0
+2026-12-31T08:40:55.9327714Z === RUN   TestC1TCP/[::1]:0/full_duplex
+2026-12-31T08:40:56.1770557Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:56.1815428Z     c1_tcp_test.go:127: request bytes=4194304 expected=4194304 sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c expected_sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c error=<nil>
+2026-12-31T08:40:56.1818408Z === RUN   TestC1TCP/[::1]:0/reply_after_eof
+2026-12-31T08:40:56.4600083Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:56.4638599Z     c1_tcp_test.go:127: request bytes=4194304 expected=4194304 sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c expected_sha256=48fe6204cc3fe630afa4481eca7f885c5ee760e1be2ec1ca1a09f37f767e6f0c error=<nil>
+2026-12-31T08:40:56.4639470Z === RUN   TestC1TCP/[::1]:0/early_fin_slow_reader
+2026-12-31T08:40:57.1156194Z     c1_tcp_test.go:126: response bytes=4194304 expected=4194304 sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 expected_sha256=b244749bd23b598752743abc4c91d96751b747b1ffe3ae2d33aca68c569f3af2 error=<nil>
+2026-12-31T08:40:57.1157476Z     c1_tcp_test.go:127: request bytes=4096 expected=4096 sha256=3b24f863895abb3b32e575244bc835627c82aab191daa6128f64cf0291232877 expected_sha256=3b24f863895abb3b32e575244bc835627c82aab191daa6128f64cf0291232877 error=<nil>
+2026-12-31T08:40:57.1158195Z === RUN   TestC1TCP/[::1]:0/origin_rst
+2026-12-31T08:40:57.1172915Z     c1_tcp_test.go:131: client sees origin RST bytes=0 terminal=read tcp4 127.0.0.1:49154->127.0.0.1:33887: read: connection reset by peer reset=true
+2026-12-31T08:40:57.1173458Z === RUN   TestC1TCP/[::1]:0/client_rst
+2026-12-31T08:40:57.1184437Z     c1_tcp_test.go:132: origin sees client RST bytes=0 terminal=read tcp4 127.0.0.1:46433->127.0.0.1:35326: read: connection reset by peer reset=true
+2026-12-31T08:40:57.1185099Z === RUN   TestC1TCP/[::1]:0/unrelated_flow_after_reset
+2026-12-31T08:40:57.1200070Z     c1_tcp_test.go:138: unrelated bytes=33 expected=33 sha256=42c4d03c632b3034078f876b7a67da24ab419511864e98f13671f4d8156bf614 expected_sha256=42c4d03c632b3034078f876b7a67da24ab419511864e98f13671f4d8156bf614 error=<nil>
+2026-12-31T08:40:57.1200864Z === RUN   TestC1TCP/[::1]:0/session_loss
+2026-12-31T08:40:57.1211573Z     c1_tcp_test.go:142: client on session loss bytes=0 terminal=read tcp4 127.0.0.1:49182->127.0.0.1:33887: read: connection reset by peer reset=true
+2026-12-31T08:40:57.1212324Z     c1_tcp_test.go:142: origin on session loss bytes=0 terminal=read tcp4 127.0.0.1:46433->127.0.0.1:35338: read: connection reset by peer reset=true
+2026-12-31T08:40:57.1212959Z     c1_tcp_test.go:144: session_loss release=360.288µs
+2026-12-31T08:40:57.1214268Z --- PASS: TestC1TCP (2.42s)
+2026-12-31T08:40:57.1214532Z     --- PASS: TestC1TCP/127.0.0.1:0 (1.22s)
+2026-12-31T08:40:57.1214827Z         --- PASS: TestC1TCP/127.0.0.1:0/full_duplex (0.25s)
+2026-12-31T08:40:57.1215149Z         --- PASS: TestC1TCP/127.0.0.1:0/reply_after_eof (0.28s)
+2026-12-31T08:40:57.1215474Z         --- PASS: TestC1TCP/127.0.0.1:0/early_fin_slow_reader (0.66s)
+2026-12-31T08:40:57.1215685Z         --- PASS: TestC1TCP/127.0.0.1:0/origin_rst (0.00s)
+2026-12-31T08:40:57.1215880Z         --- PASS: TestC1TCP/127.0.0.1:0/client_rst (0.00s)
+2026-12-31T08:40:57.1216091Z         --- PASS: TestC1TCP/127.0.0.1:0/unrelated_flow_after_reset (0.00s)
+2026-12-31T08:40:57.1216321Z         --- PASS: TestC1TCP/127.0.0.1:0/session_loss (0.00s)
+2026-12-31T08:40:57.1216523Z     --- PASS: TestC1TCP/[::1]:0 (1.20s)
+2026-12-31T08:40:57.1216700Z         --- PASS: TestC1TCP/[::1]:0/full_duplex (0.25s)
+2026-12-31T08:40:57.1216892Z         --- PASS: TestC1TCP/[::1]:0/reply_after_eof (0.28s)
+2026-12-31T08:40:57.1217094Z         --- PASS: TestC1TCP/[::1]:0/early_fin_slow_reader (0.65s)
+2026-12-31T08:40:57.1217297Z         --- PASS: TestC1TCP/[::1]:0/origin_rst (0.00s)
+2026-12-31T08:40:57.1217480Z         --- PASS: TestC1TCP/[::1]:0/client_rst (0.00s)
+2026-12-31T08:40:57.1217679Z         --- PASS: TestC1TCP/[::1]:0/unrelated_flow_after_reset (0.00s)
+2026-12-31T08:40:57.1217886Z         --- PASS: TestC1TCP/[::1]:0/session_loss (0.00s)
+2026-12-31T08:40:57.1218198Z PASS
+2026-12-31T08:40:58.1378973Z 	Command being timed: "/home/runner/work/_temp/c1/bin/c1-tests -test.v -test.count=1 -test.run ^TestC1TCP$ -test.timeout=150s"
+2026-12-31T08:40:58.1379306Z 	User time (seconds): 2.36
+2026-12-31T08:40:58.1379591Z 	System time (seconds): 0.94
+2026-12-31T08:40:58.1379829Z 	Percent of CPU this job got: 96%
+2026-12-31T08:40:58.1380062Z 	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:03.43
+2026-12-31T08:40:58.1380329Z 	Average shared text size (kbytes): 0
+2026-12-31T08:40:58.1380574Z 	Average unshared data size (kbytes): 0
+2026-12-31T08:40:58.1380740Z 	Average stack size (kbytes): 0
+2026-12-31T08:40:58.1380893Z 	Average total size (kbytes): 0
+2026-12-31T08:40:58.1381155Z 	Maximum resident set size (kbytes): 204460
+2026-12-31T08:40:58.1381463Z 	Average resident set size (kbytes): 0
+2026-12-31T08:40:58.1381787Z 	Major (requiring I/O) page faults: 0
+2026-12-31T08:40:58.1382051Z 	Minor (reclaiming a frame) page faults: 312519
+2026-12-31T08:40:58.1382320Z 	Voluntary context switches: 16680
+2026-12-31T08:40:58.1382603Z 	Involuntary context switches: 635
+2026-12-31T08:40:58.1384770Z 	Swaps: 0
+2026-12-31T08:40:58.1385161Z 	File system inputs: 0
+2026-12-31T08:40:58.1385394Z 	File system outputs: 0
+2026-12-31T08:40:58.1385602Z 	Socket messages sent: 0
+2026-12-31T08:40:58.1385817Z 	Socket messages received: 0
+2026-12-31T08:40:58.1386026Z 	Signals delivered: 0
+2026-12-31T08:40:58.1386228Z 	Page size (bytes): 4096
+2026-12-31T08:40:58.1386426Z 	Exit status: 0
+2026-12-31T08:40:58.1414233Z LINK_TCP_EXIT=0

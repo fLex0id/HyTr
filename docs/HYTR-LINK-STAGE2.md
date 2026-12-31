@@ -448,3 +448,22 @@ even if aggregate losses look unchanged, and refuses to credit the
 mixed cancellation fault without observed send stall and transport
 cancellation counters. No verified cause is inferred from those
 counters alone. Full VM execution remains due.
+
+## 9. Sequential correction C1 (31 December 2026)
+
+The accepted [block 2A diagnostic](../hytr-link/evidence/stage2/block-2a/HYTR-LINK-2A-DIAGNOSTIC.md)
+remains FAIL; the whole Stage 2 has not passed. The standalone
+[HYTR-LINK-STAGE2-C1.md](HYTR-LINK-STAGE2-C1.md) report and
+[evidence](../hytr-link/evidence/stage2/c1/INDEX.md) distinguish an inherited
+Hysteria2 half-close defect (reproduced without Link in all four official
+sing-box 1.14.12 / Hysteria2 2.14.1 client/server cross-pairs) from the Link
+TCP error-to-EOF defect. The final product candidate
+`128dd459169f375abb7ecbb84500d377f809da7a` passes 14/14 targeted IPv4/IPv6
+transport TCP cases and 160/160 session-cancellation scheduler repetitions
+(320/320 RST terminal outcomes). Earlier candidates and their failures are
+retained. A matched component-only resource observation is recorded, not
+a qualified production performance result. No stable dependency was
+modified. Full stock-client end-to-end TCP remains FAIL; exact full stock
+A parity, complete qualification, and the ten 4.11 gaps remain open.
+C1 is submitted for architectural review; UDP C2+, block 2B and Stage 3
+are not initiated. No owner VPS was used and no release was published.
