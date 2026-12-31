@@ -1,0 +1,81 @@
+name: HYTR-Link C1 isolated TCP evidence
+on:
+  push:
+    branches: [development/hytr-link-stage2-c1]
+    paths:
+      - 'hytr-link/internal/link/**'
+      - 'hytr-link/lab/c1/**'
+      - '.github/workflows/hytr-link-c1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify exact official inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c1/bin" "$RUNNER_TEMP/c1/evidence"
+          cd "$RUNNER_TEMP/c1"
+          curl -fsSL --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o go.tar.gz
+          echo "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91  go.tar.gz" | sha256sum -c -
+          tar -xzf go.tar.gz
+          echo "$RUNNER_TEMP/c1/go/bin" >> "$GITHUB_PATH"
+          pkg=sing-box-1.14.12-linux-amd64
+          curl -fsSL --max-time 180 "https://github.com/SagerNet/sing-box/releases/download/v1.14.12/$pkg.tar.gz" -o sb.tar.gz
+          echo "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a  sb.tar.gz" | sha256sum -c -
+          tar -xOf sb.tar.gz "$pkg/sing-box" > bin/sing-box
+          curl -fsSL --max-time 180 "https://github.com/HyNetworks/hysteria/releases/download/app%2Fv2.14.1/hysteria-linux-amd64" -o bin/hysteria
+          chmod 755 bin/*
+          echo "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c  bin/sing-box" | sha256sum -c -
+          echo "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115  bin/hysteria" | sha256sum -c -
+          bin/sing-box version | tee evidence/sing-box-version.txt
+          bin/hysteria version | tee evidence/hysteria-version.txt
+          go/bin/go version -m bin/sing-box | tee evidence/sing-box-build.txt
+          go/bin/go version -m bin/hysteria | tee evidence/hysteria-build.txt
+          git -C "$GITHUB_WORKSPACE" rev-parse HEAD | tee evidence/revision.txt
+          uname -a | tee evidence/host.txt
+      - name: Exact candidate targeted TCP regression and binaries
+        working-directory: hytr-link
+        env:
+          GOTOOLCHAIN: local
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c1/evidence"
+          go version
+          go mod verify
+          go vet ./internal/link
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o "$RUNNER_TEMP/c1/bin/hytr-link-amd64" ./cmd/hytr-link
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -o "$RUNNER_TEMP/c1/bin/hytr-link-arm64" ./cmd/hytr-link
+          (cd "$RUNNER_TEMP/c1/bin"; sha256sum *) | tee "$out/SHA256SUMS"
+          go test -c -race -o "$RUNNER_TEMP/c1/bin/c1-tests" ./internal/link
+          set +e
+          /usr/bin/time -v "$RUNNER_TEMP/c1/bin/c1-tests" -test.v -test.count=1 -test.run '^TestC1TCP$' -test.timeout=150s 2>&1 | tee "$out/link-tcp.log"
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "LINK_TCP_EXIT=$status" | tee "$out/link-status.txt"
+          # Baseline regression FAIL is evidence; not a PASS of Link.
+      - name: Independent official HY2 cross-pair reproduction
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/c1/evidence"
+          sudo unshare --net bash -c 'ip link set lo up; python3 "$1" "$2" "$3" "$4"' bash "$GITHUB_WORKSPACE/hytr-link/lab/c1/repro.py" "$GITHUB_WORKSPACE" "$RUNNER_TEMP/c1/bin" "$out/upstream" 2>&1 | tee "$out/upstream.log"
+          sudo rm -f "$out/upstream/ingress.key" "$out/upstream/"*.yaml "$out/upstream/"*sing_box*.json "$out/upstream/stable-render.json"
+          sudo chown -R "$(id -u):$(id -g)" "$out"
+      - name: Archive raw C1 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: c1-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/c1/evidence
+          if-no-files-found: error
+          retention-days: 30
