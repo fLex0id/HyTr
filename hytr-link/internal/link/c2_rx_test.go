@@ -18,6 +18,8 @@ import (
  "net"
  "net/netip"
  "os"
+ "os/exec"
+ "path/filepath"
  "strconv"
  "strings"
  "syscall"
@@ -31,7 +33,7 @@ import (
 )
 
 type c2Profile struct { Path, Pacing string; Rate, Flows, Size, Seconds int }
-type c2SinkResult struct { Unique, Duplicate, Invalid, Reordered uint64; MaxID uint64 }
+type c2SinkResult struct { Unique, Duplicate, Invalid, Reordered uint64; MaxID, MaxLatencyUS uint64; LatencyBuckets [11]uint64 }
 type c2Flow struct {
  sink, origin, relay *net.UDPConn
  control *net.TCPConn
@@ -42,7 +44,8 @@ type c2Result struct {
  Profile c2Profile
  Planned, Offered, Late, SendErrors uint64
  Sink c2SinkResult
- SinkDrops, ExitSocketDrops uint64
+ SinkDrops, ExitSocketDrops, MiddleDrops uint64
+ MiddleSocketCount, MiddleRSSKiB int
  SinkRcvbuf, ExitRcvbuf int
  Gateway, Exit map[string]uint64
  OfferedMbps, DeliveredMbps float64
@@ -64,7 +67,10 @@ func c2Buffer(c *net.UDPConn)(n int,e error){
 func c2Drops(c *net.UDPConn)(uint64,error){
  // Linux per-socket cumulative drops. Every fixture IPv4 port is unique
  // in the isolated namespace. Do not equate aggregate UDP6 stats with this.
- p:=c2Addr(c).Port();b,e:=os.ReadFile("/proc/net/udp");if e!=nil{return 0,e}
+ return c2DropsPort(c2Addr(c).Port())
+}
+func c2DropsPort(p uint16)(uint64,error){
+ b,e:=os.ReadFile("/proc/net/udp");if e!=nil{return 0,e}
  key:=fmt.Sprintf(":%04X",p)
  for _,l:=range strings.Split(string(b),"\n"){
   f:=strings.Fields(l)
@@ -111,19 +117,22 @@ func c2Pair(t *testing.T,ctx context.Context,eg Egress)(*Session,*Session,*SOCKS
  t.Cleanup(func(){gateway.Stop();exit.Stop();for _,s:=range []*Session{gateway,exit}{select{case <-s.Done():case <-time.After(5*time.Second):t.Error("generation not released")}}})
  return gateway,exit,socks
 }
-func c2Associate(t *testing.T,s *SOCKS,f *c2Flow){
+func c2Associate(t *testing.T,endpoint string,auth bool,f *c2Flow){
  t.Helper()
- c,e:=net.DialTimeout("tcp4",s.Addr().String(),3*time.Second);if e!=nil{t.Fatal(e)}
+ c,e:=net.DialTimeout("tcp4",endpoint,3*time.Second);if e!=nil{t.Fatal(e)}
  f.control=c.(*net.TCPConn);t.Cleanup(func(){c.Close()})
  c.SetDeadline(time.Now().Add(5*time.Second))
  send:=func(b []byte){t.Helper();if e:=wire.WriteFull(c,b);e!=nil{t.Fatal(e)}}
  read:=func(b []byte){t.Helper();v:=make([]byte,len(b));_,e:=io.ReadFull(c,v);if e!=nil||!bytes.Equal(b,v){t.Fatalf("SOCKS expected %x got %x %v",b,v,e)}}
- send([]byte{5,1,2});read([]byte{5,2})
- u,pw:=[]byte("hytr-link"),[]byte("c2-fixture")
- req:=append([]byte{1,byte(len(u))},u...);req=append(req,byte(len(pw)));send(append(req,pw...));read([]byte{1,0})
+ if auth{
+  send([]byte{5,1,2});read([]byte{5,2})
+  u,pw:=[]byte("hytr-link"),[]byte("c2-fixture")
+  req:=append([]byte{1,byte(len(u))},u...);req=append(req,byte(len(pw)));send(append(req,pw...));read([]byte{1,0})
+ }else{send([]byte{5,1,0});read([]byte{5,0})}
  send(wire.AppendAddr([]byte{5,3,0},wire.Addr{IP:netip.IPv4Unspecified()}))
  read([]byte{5,0,0})
  bound,e:=wire.ReadAddr(c,false);if e!=nil{t.Fatal(e)}
+ if !auth&&bound.IP.IsUnspecified(){bound.IP=netip.MustParseAddr("127.0.0.1")}
  f.relayAddr=netip.AddrPortFrom(bound.IP,bound.Port)
  if f.relayAddr.Addr()!=netip.MustParseAddr("127.0.0.1"){t.Fatal("non-loopback relay")}
  c.SetDeadline(time.Time{})
@@ -136,17 +145,51 @@ func c2Associate(t *testing.T,s *SOCKS,f *c2Flow){
  f.targetAddr=peer
  f.origin.SetDeadline(time.Time{})
 }
+// Stock SOCKS integration uses only the official pinned binary in the same
+// disposable loopback network. Mixed local inbound -> standard SOCKS outbound
+// to the actual Gateway relay. No Hysteria client/production route qualification.
+func c2StartStock(t *testing.T,ctx context.Context,s *SOCKS)(string,int){
+ t.Helper()
+ bin:=os.Getenv("HYTR_C2_SINGBOX");if bin==""{t.Fatal("stock path requires pinned sing-box")}
+ l,e:=net.ListenTCP("tcp4",&net.TCPAddr{IP:net.IPv4(127,0,0,1)});if e!=nil{t.Fatal(e)}
+ port:=l.Addr().(*net.TCPAddr).Port;l.Close()
+ ep:=fmt.Sprintf("127.0.0.1:%d",port)
+ cfg:=map[string]any{
+  "log":map[string]any{"level":"warn"},
+  "inbounds":[]map[string]any{{"type":"mixed","tag":"local","listen":"127.0.0.1","listen_port":port}},
+  "outbounds":[]map[string]any{{"type":"socks","tag":"link","server":"127.0.0.1","server_port":s.Addr().(*net.TCPAddr).Port,"version":"5","username":"hytr-link","password":"c2-fixture"}},
+  "route":map[string]any{"final":"link"},
+ }
+ b,e:=json.Marshal(cfg);if e!=nil{t.Fatal(e)};dir:=t.TempDir();fp:=filepath.Join(dir,"stock.json")
+ if e=os.WriteFile(fp,b,0600);e!=nil{t.Fatal(e)}
+ if b,e:=exec.Command(bin,"check","-c",fp).CombinedOutput();e!=nil{t.Fatalf("stock config: %v %s",e,b)}
+ log,e:=os.Create(filepath.Join(dir,"stock.log"));if e!=nil{t.Fatal(e)}
+ sc,stop:=context.WithCancel(ctx);cmd:=exec.CommandContext(sc,bin,"run","-c",fp);cmd.Stdout=log;cmd.Stderr=log
+ if e=cmd.Start();e!=nil{stop();log.Close();t.Fatal(e)}
+ done:=make(chan error,1);go func(){done<-cmd.Wait()}()
+ t.Cleanup(func(){stop();select{case <-done:case <-time.After(5*time.Second):cmd.Process.Kill();t.Error("stock process did not join")};log.Close()})
+ deadline:=time.Now().Add(8*time.Second)
+ for time.Now().Before(deadline){
+  c,e:=net.DialTimeout("tcp4",ep,200*time.Millisecond);if e==nil{c.Close();return ep,cmd.Process.Pid}
+  time.Sleep(50*time.Millisecond)
+ }
+ b,_=os.ReadFile(filepath.Join(dir,"stock.log"));t.Fatalf("stock SOCKS not ready: %s",b);return "",0
+}
 func c2ReadSink(f *c2Flow,p c2Profile,flow int,count uint64,out chan<- c2SinkResult){
  var r c2SinkResult;seen:=make([]bool,count+1)
- scratch:=make([]byte,65535);tail:=bytes.Repeat([]byte{byte(flow+0x50)},p.Size-16)
+ scratch:=make([]byte,65535);tail:=bytes.Repeat([]byte{byte(flow+0x50)},p.Size-24)
  for{
-  n,_,flags,src,e:=f.sink.ReadMsgUDPAddrPort(scratch,nil);if e!=nil{break}
+  n,_,flags,src,e:=f.sink.ReadMsgUDPAddrPort(scratch,nil);if e!=nil{if ne,ok:=e.(net.Error);!ok||!ne.Timeout(){r.Invalid++};break}
   if flags&syscall.MSG_TRUNC!=0||n<3||src!=f.relayAddr||scratch[0]!=0||scratch[1]!=0||scratch[2]!=0{r.Invalid++;continue}
   addr,off,e:=wire.ParseAddr(scratch[3:n],false)
   if e!=nil||addr.IP!=f.originAddr.Addr()||addr.Port!=f.originAddr.Port()||n-3-off!=p.Size{r.Invalid++;continue}
   b:=scratch[3+off:n];seq:=binary.BigEndian.Uint64(b)
-  if seq==0||seq>count||int((seq-1)%uint64(p.Flows))!=flow||binary.BigEndian.Uint64(b[8:])!=uint64(flow)||!bytes.Equal(b[16:],tail){r.Invalid++;continue}
+  if seq==0||seq>count||int((seq-1)%uint64(p.Flows))!=flow||binary.BigEndian.Uint64(b[8:])!=uint64(flow)||!bytes.Equal(b[24:],tail){r.Invalid++;continue}
   if seen[seq]{r.Duplicate++;continue};seen[seq]=true;r.Unique++
+  age:=time.Now().UnixNano()-int64(binary.BigEndian.Uint64(b[16:]))
+  if age<0{r.Invalid++;continue};us:=uint64(age/1000);r.MaxLatencyUS=max(r.MaxLatencyUS,us)
+  limits:=[10]uint64{250,500,1000,2000,4000,8000,16000,32000,64000,250000}
+  k:=0;for k<len(limits)&&us>limits[k]{k++};r.LatencyBuckets[k]++
   if seq<r.MaxID{r.Reordered++}else{r.MaxID=seq}
  }
  out<-r
@@ -173,12 +216,12 @@ func c2Offset(p c2Profile,idx uint64,pps float64)time.Duration{
 func TestC2RXMeasure(t *testing.T){
  raw:=os.Getenv("HYTR_C2_MEASURE");if raw==""{t.Skip("opt-in C2 measurement")}
  var p c2Profile;if e:=json.Unmarshal([]byte(raw),&p);e!=nil{t.Fatal(e)}
- if p.Flows<1||p.Flows>4||p.Size<24||p.Size>4096||p.Rate<50||p.Rate>200||p.Seconds<1||p.Seconds>10||(p.Path!="inject"&&p.Path!="wire")||(p.Pacing!="steady"&&p.Pacing!="burst"){t.Fatal("invalid fixture profile")}
+ if p.Flows<1||p.Flows>4||p.Size<24||p.Size>4096||p.Rate<50||p.Rate>200||p.Seconds<1||p.Seconds>10||(p.Path!="inject"&&p.Path!="wire"&&p.Path!="stock")||(p.Pacing!="steady"&&p.Pacing!="burst"){t.Fatal("invalid fixture profile")}
  ifs,e:=net.Interfaces();if e!=nil||len(ifs)!=1||ifs[0].Name!="lo"{t.Fatal("measurement requires isolated net namespace")}
  ctx,cancel:=context.WithCancel(context.Background());t.Cleanup(cancel)
  flows:=make([]c2Flow,p.Flows);dest:=map[netip.AddrPort]bool{}
  for i:=range flows{f:=&flows[i];f.sink=c2Listen(t,false);f.origin=c2Listen(t,false);f.originAddr=c2Addr(f.origin);dest[f.originAddr]=true}
- var g,x *Session
+ var g,x *Session;stockPID:=0
  if p.Path=="inject"{
   g=&Session{ctx:ctx,cancel:cancel,m:&metrics.M{},role:"gateway"}
   g.udp=newUDP(g)
@@ -192,7 +235,9 @@ func TestC2RXMeasure(t *testing.T){
   }
  }else{
   var socks *SOCKS;g,x,socks=c2Pair(t,ctx,c2Egress{dest})
-  for i:=range flows{c2Associate(t,socks,&flows[i])}
+  ep:=socks.Addr().String();auth:=true
+  if p.Path=="stock"{ep,stockPID=c2StartStock(t,ctx,socks);auth=false}
+  for i:=range flows{c2Associate(t,ep,auth,&flows[i])}
  }
  // No unbounded channel or receiver-side application queue. One reader
  // per client UDP socket with one preallocated datagram buffer and bitmap.
@@ -211,7 +256,7 @@ func TestC2RXMeasure(t *testing.T){
  for i:=uint64(0);i<count;i++{
   due:=start.Add(c2Offset(p,i,pps));c2Wait(due)
   if time.Since(due)>2*time.Millisecond||time.Now().After(until){r.Late++;continue}
-  k:=int(i%uint64(p.Flows));f:=&flows[k];b:=payloads[k];binary.BigEndian.PutUint64(b,i+1)
+  k:=int(i%uint64(p.Flows));f:=&flows[k];b:=payloads[k];binary.BigEndian.PutUint64(b,i+1);binary.BigEndian.PutUint64(b[16:],uint64(time.Now().UnixNano()))
   if p.Path=="wire"{
    n,e:=f.origin.WriteToUDPAddrPort(b,f.targetAddr);if e!=nil||n!=len(b){r.SendErrors++;continue}
   }else{
@@ -231,10 +276,19 @@ func TestC2RXMeasure(t *testing.T){
  // Drain longer than READY TTL and allow actual wire delivery; do not retry.
  time.Sleep(500*time.Millisecond)
  for i:=range flows{flows[i].sink.SetReadDeadline(time.Now())}
- for i:=0;i<p.Flows;i++{v:=<-results;r.Sink.Unique+=v.Unique;r.Sink.Duplicate+=v.Duplicate;r.Sink.Invalid+=v.Invalid;r.Sink.Reordered+=v.Reordered}
+ for i:=0;i<p.Flows;i++{v:=<-results;r.Sink.Unique+=v.Unique;r.Sink.Duplicate+=v.Duplicate;r.Sink.Invalid+=v.Invalid;r.Sink.Reordered+=v.Reordered;r.Sink.MaxLatencyUS=max(r.Sink.MaxLatencyUS,v.MaxLatencyUS);for j,n:=range v.LatencyBuckets{r.Sink.LatencyBuckets[j]+=n}}
  for i:=range flows{
   d,e:=c2Drops(flows[i].sink);if e!=nil{t.Fatal(e)};r.SinkDrops+=d
   b,e:=c2Buffer(flows[i].sink);if e!=nil{t.Fatal(e)};if i==0{r.SinkRcvbuf=b}else if b!=r.SinkRcvbuf{t.Fatal("inconsistent sink buffer")}
+ }
+ if stockPID!=0{
+  g.udp.mu.Lock();var ports []uint16
+  for _,a:=range g.udp.assocs{if a.client.IsValid(){ports=append(ports,a.client.Port())}}
+  g.udp.mu.Unlock()
+  if len(ports)==0{t.Fatal("no middle UDP socket")}
+  r.MiddleSocketCount=len(ports)
+  for _,port:=range ports{d,e:=c2DropsPort(port);if e!=nil{t.Fatal(e)};r.MiddleDrops+=d}
+  if b,e:=os.ReadFile(fmt.Sprintf("/proc/%d/status",stockPID));e==nil{for _,l:=range strings.Split(string(b),"\n"){if strings.HasPrefix(l,"VmHWM:"){f:=strings.Fields(l);if len(f)>1{r.MiddleRSSKiB,_=strconv.Atoi(f[1])}}}}
  }
  r.Gateway=c2Delta(beforeG,g.m.Snapshot())
  if x!=nil{
