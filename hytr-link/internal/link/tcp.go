@@ -56,13 +56,21 @@ func pump(dst streamWriter, src streamReader, add func(uint64)) error {
 		}
 	}
 }
+// Abort a local TCP half-pair on a non-EOF operation failure. Close alone
+// can send a clean FIN on Linux (even when the peer lost data). SO_LINGER=0
+// delivers a TCP reset instead. Normal half-close never calls this helper.
+func abortTCP(c *net.TCPConn) {
+	_ = c.SetLinger(0)
+	_ = c.Close()
+}
+
 func (s *Session) pipe(o *operation, c *net.TCPConn, st transport.Stream) {
 	// Both halves have independent completion. A stream send-side context is
 	// deliberately NOT used as the operation lifetime.
 	st.SetReadDeadline(time.Time{})
 	st.SetWriteDeadline(time.Time{})
 	c.SetDeadline(time.Time{})
-	stop := context.AfterFunc(o.ctx, func() { c.Close(); st.Reset(wire.Canceled) })
+	stop := context.AfterFunc(o.ctx, func() { abortTCP(c); st.Reset(wire.Canceled) })
 	defer stop()
 	defer c.Close()
 	type result struct{ err error }
@@ -83,13 +91,13 @@ func (s *Session) pipe(o *operation, c *net.TCPConn, st transport.Stream) {
 	}()
 	a := <-done
 	if a.err != nil {
-		c.Close()
+		abortTCP(c)
 		st.Reset(wire.IO)
 		s.m.Inc("tcp_reset")
 	}
 	b := <-done
 	if b.err != nil && a.err == nil {
-		c.Close()
+		abortTCP(c)
 		st.Reset(wire.IO)
 		s.m.Inc("tcp_reset")
 	}

@@ -167,6 +167,14 @@ func (x *SOCKS) handle(c *net.TCPConn) {
 	if e != nil {
 		return
 	}
+	// Handshake cancellation may close normally; after a valid TCP CONNECT,
+	// listener cancellation must not race pipe cancellation with a clean FIN.
+	// Keep UDP association-control socket behavior unchanged.
+	if cmd == 1 {
+		stop()
+		stopTCP := context.AfterFunc(x.ctx, func() { abortTCP(c) })
+		defer stopTCP()
+	}
 	s := x.current()
 	if s == nil || !s.Ready() {
 		reply(c, wire.NotReady, wire.Addr{})
@@ -181,7 +189,13 @@ func (x *SOCKS) handle(c *net.TCPConn) {
 	transfer := s.Spawn(func() {
 		defer s.release(o)
 		defer c.Close()
-		cancel := context.AfterFunc(o.ctx, func() { c.Close() })
+		cancel := context.AfterFunc(o.ctx, func() {
+			if cmd == 1 {
+				abortTCP(c)
+			} else {
+				c.Close()
+			}
+		})
 		defer cancel()
 		c.SetDeadline(time.Now().Add(12 * time.Second))
 		if cmd == 1 {
