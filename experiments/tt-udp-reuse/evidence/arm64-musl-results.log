@@ -1,0 +1,43 @@
+2027-01-01T21:52:20.9333391Z rustc 1.95.0 (59807616e 2026-04-14)
+2027-01-01T21:52:20.9412640Z cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+2027-01-01T21:52:21.2064583Z 1722c4a6806777498881002c3ed5cc34f5daa54811ba8b3ea19192ea71a66402  Cargo.lock
+2027-01-01T21:52:24.3145743Z edc0aa60ec964a4cf462d40f68d7de242ddf37fd9a80f2afaee6397059463230  /home/runner/work/_temp/zig-tool/ziglang-0.15.2-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.musllinux_1_1_aarch64.whl
+2027-01-01T21:55:55.4647221Z /home/runner/work/HyTr/HyTr/out/trusttunnel_endpoint-aarch64-musl: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), statically linked, stripped
+2027-01-01T21:55:55.4664168Z   Machine:                           AArch64
+2027-01-01T21:55:55.4850905Z cda55d494afd75cefdcb39dab8fa5318f2a8bb6698e18254a95f27b8c8a715f8  /home/runner/work/HyTr/HyTr/out/trusttunnel_endpoint-aarch64-musl
+2027-01-01T21:58:19.2439147Z TT_REPRODUCIBLE arch=aarch64 sha256=cda55d494afd75cefdcb39dab8fa5318f2a8bb6698e18254a95f27b8c8a715f8
+2027-01-01T21:59:19.1736743Z test udp_forwarder::udp_receive_regression::idle_multiplexer_memory ... ignored, explicit bounded memory measurement; run in its own test process
+2027-01-01T21:59:19.1855835Z test udp_forwarder::udp_receive_regression::interleaved_associations_and_source_cancel ... ok
+2027-01-01T21:59:19.2091837Z test udp_forwarder::udp_receive_regression::ipv4_boundaries_and_retained_payloads ... ok
+2027-01-01T21:59:19.2328941Z test udp_forwarder::udp_receive_regression::ipv6_boundaries_and_retained_payloads ... ok
+2027-01-01T21:59:19.2333750Z test udp_forwarder::udp_receive_regression::ipv6_existing_receive_ceiling ... TT_EDGE ipv6 physical=65527 existing_receive_capacity=65508 behavior=truncated_unchanged
+2027-01-01T21:59:19.2335085Z test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 138 filtered out; finished in 0.06s
+2027-01-01T21:59:19.3957620Z test udp_forwarder::udp_receive_regression::idle_multiplexer_memory ... TT_MEMORY stage=initial mux=0 rss_kib=2644 pss_kib=2632 vmsize_kib=8936 fd=10
+2027-01-01T21:59:19.3964185Z TT_MEMORY stage=cold_no_assoc mux=1024 rss_kib=3676 pss_kib=3664 vmsize_kib=10004 fd=10
+2027-01-01T21:59:19.4279635Z TT_MEMORY stage=cold_assoc mux=1024 rss_kib=4672 pss_kib=4660 vmsize_kib=10988 fd=1034
+2027-01-01T21:59:22.4414174Z TT_MEMORY stage=idle_after_1b mux=1024 rss_kib=9508 pss_kib=9496 vmsize_kib=76528 fd=1034
+2027-01-01T21:59:25.5117218Z TT_MEMORY stage=idle_after_max mux=1024 rss_kib=70468 pss_kib=70456 vmsize_kib=77552 fd=1034
+2027-01-01T21:59:25.5170036Z TT_MEMORY stage=assoc_closed_mux_alive mux=1024 rss_kib=70432 pss_kib=70420 vmsize_kib=77516 fd=10
+2027-01-01T21:59:26.5256295Z TT_MEMORY stage=all_dropped mux=0 rss_kib=2928 pss_kib=2916 vmsize_kib=9988 fd=10
+2027-01-01T21:59:26.5259151Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 142 filtered out; finished in 7.13s
+2027-01-01T21:59:26.6838299Z test udp_forwarder::udp_receive_ownership::lazy_storage_wouldblock_and_cleanup ... ok
+2027-01-01T21:59:26.6838916Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 142 filtered out; finished in 0.00s
+2027-01-01T21:59:34.1259323Z test udp_forwarder::udp_receive_regression::idle_multiplexer_memory ... ignored, explicit bounded memory measurement; run in its own test process
+2027-01-01T21:59:34.1391472Z test udp_forwarder::udp_receive_regression::interleaved_associations_and_source_cancel ... ok
+2027-01-01T21:59:34.1627970Z test udp_forwarder::udp_receive_regression::ipv4_boundaries_and_retained_payloads ... ok
+2027-01-01T21:59:34.1864450Z test udp_forwarder::udp_receive_regression::ipv6_boundaries_and_retained_payloads ... ok
+2027-01-01T21:59:34.1869001Z test udp_forwarder::udp_receive_regression::ipv6_existing_receive_ceiling ... TT_EDGE ipv6 physical=65527 existing_receive_capacity=65508 behavior=truncated_unchanged
+2027-01-01T21:59:34.1870295Z test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 137 filtered out; finished in 0.06s
+2027-01-01T21:59:34.3430670Z test udp_forwarder::udp_receive_regression::idle_multiplexer_memory ... TT_MEMORY stage=initial mux=0 rss_kib=3052 pss_kib=3040 vmsize_kib=8904 fd=10
+2027-01-01T21:59:34.3437853Z TT_MEMORY stage=cold_no_assoc mux=1024 rss_kib=4068 pss_kib=4056 vmsize_kib=9944 fd=10
+2027-01-01T21:59:34.3839571Z TT_MEMORY stage=cold_assoc mux=1024 rss_kib=5064 pss_kib=5052 vmsize_kib=10960 fd=1034
+2027-01-01T21:59:37.4034455Z TT_MEMORY stage=idle_after_1b mux=1024 rss_kib=5128 pss_kib=5116 vmsize_kib=10960 fd=1034
+2027-01-01T21:59:40.4726590Z TT_MEMORY stage=idle_after_max mux=1024 rss_kib=5192 pss_kib=5180 vmsize_kib=11024 fd=1034
+2027-01-01T21:59:40.4760147Z TT_MEMORY stage=assoc_closed_mux_alive mux=1024 rss_kib=5144 pss_kib=5132 vmsize_kib=10952 fd=10
+2027-01-01T21:59:41.4782704Z TT_MEMORY stage=all_dropped mux=0 rss_kib=3232 pss_kib=3220 vmsize_kib=9020 fd=10
+2027-01-01T21:59:41.4783891Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 141 filtered out; finished in 7.14s
+2027-01-01T21:59:41.4951850Z 1722c4a6806777498881002c3ed5cc34f5daa54811ba8b3ea19192ea71a66402  ./Cargo.lock
+2027-01-01T21:59:41.5045078Z cda55d494afd75cefdcb39dab8fa5318f2a8bb6698e18254a95f27b8c8a715f8  ./trusttunnel_endpoint-aarch64-musl
+2027-01-01T21:59:42.7510197Z SHA256 digest of uploaded artifact zip is 94f6fae0ddcba072553a5a3ac7120ad6509f0022c8ed9904f460d3209c9bc1d5
+2027-01-01T21:59:43.0708617Z Artifact tt-1.3.1-udp-reuse-arm64-musl-14fb7a52ca32e639609fe1063ad3b30ca2a17e5f.zip successfully finalized. Artifact ID 18428625013
+2027-01-01T21:59:43.0709682Z Artifact tt-1.3.1-udp-reuse-arm64-musl-14fb7a52ca32e639609fe1063ad3b30ca2a17e5f has been successfully uploaded! Final size is 7722274 bytes. Artifact ID is 18428625013

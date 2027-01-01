@@ -1,0 +1,12 @@
+2027-01-01T21:50:25.2904263Z error: linking with `/home/runner/work/_temp/zig-tool/bin/cc` failed: exit status: 1
+2027-01-01T21:50:25.2981272Z           ld.lld: error: duplicate symbol: _start
+2027-01-01T21:50:25.2981543Z           >>> defined at crt1.c
+2027-01-01T21:50:25.2981950Z           >>>            /home/runner/work/_temp/tt-zig-global/o/595211aa6d745149857328e71e052381/crt1.o:(.text+0x0)
+2027-01-01T21:50:25.2982507Z           >>> defined at crt1.c
+2027-01-01T21:50:25.2983396Z           >>>            /home/runner/.rustup/toolchains/1.95.0-aarch64-unknown-linux-gnu/lib/rustlib/aarch64-unknown-linux-musl/lib/self-contained/crt1.o:(.text+0x0)
+2027-01-01T21:50:25.2984209Z           ld.lld: error: duplicate symbol: _start_c
+2027-01-01T21:50:25.2984480Z           >>> defined at crt1.c
+2027-01-01T21:50:25.2985130Z           >>>            /home/runner/work/_temp/tt-zig-global/o/595211aa6d745149857328e71e052381/crt1.o:(_start_c)
+2027-01-01T21:50:25.2985624Z           >>> defined at crt1.c:17 (../src_musl/crt/crt1.c:17)
+2027-01-01T21:50:25.2986320Z           >>>            /home/runner/.rustup/toolchains/1.95.0-aarch64-unknown-linux-gnu/lib/rustlib/aarch64-unknown-linux-musl/lib/self-contained/crt1.o:(.text._start_c+0x0)
+2027-01-01T21:50:25.3138349Z error: could not compile `trusttunnel_endpoint` (bin "trusttunnel_endpoint") due to 1 previous error

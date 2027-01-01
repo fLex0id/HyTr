@@ -1,0 +1,39 @@
+diff --git a/lib/src/udp_forwarder.rs b/lib/src/udp_forwarder.rs
+index 4bfe82f..016c957 100644
+--- a/lib/src/udp_forwarder.rs
++++ b/lib/src/udp_forwarder.rs
+@@ -32,6 +32,7 @@ struct MultiplexerSource {
+     shared: Arc<MultiplexerShared>,
+     wake_rx: sync::mpsc::Receiver<()>,
+     pending_closures: LinkedList<(forwarder::UdpDatagramMeta, io::Error)>,
++    receive_buffer: Vec<u8>,
+     parent_id_chain: log_utils::IdChain<u64>,
+     poll_cursor: usize,
+     reads_since_yield: usize,
+@@ -68,6 +69,7 @@ pub(crate) fn make_multiplexer(
+             shared: shared.clone(),
+             wake_rx,
+             pending_closures: Default::default(),
++            receive_buffer: Vec::new(),
+             parent_id_chain: id,
+             poll_cursor: 0,
+             reads_since_yield: 0,
+@@ -113,12 +115,15 @@ impl MultiplexerSource {
+             .get(meta)
+             .map(|conn| conn.socket.clone())?;
+ 
+-        let mut buffer = Vec::with_capacity(net_utils::MAX_UDP_PAYLOAD_SIZE);
+-        match socket.try_recv_buf(&mut buffer) {
++        // Keep the full-size receive storage across reads. Retain only the
++        // actual payload when ownership passes to the next stage.
++        self.receive_buffer.clear();
++        self.receive_buffer.reserve(net_utils::MAX_UDP_PAYLOAD_SIZE);
++        match socket.try_recv_buf(&mut self.receive_buffer) {
+             Ok(_) => Some(forwarder::UdpDatagramReadStatus::Read(
+                 forwarder::UdpDatagram {
+                     meta: meta.reversed(),
+-                    payload: Bytes::from(buffer),
++                    payload: Bytes::copy_from_slice(&self.receive_buffer),
+                 },
+             )),
+             Err(e) if e.kind() == ErrorKind::WouldBlock => None,

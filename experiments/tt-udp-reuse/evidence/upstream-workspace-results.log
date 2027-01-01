@@ -1,0 +1,36 @@
+2027-01-01T21:46:44.0805101Z Cargo.lock: OK
+2027-01-01T21:46:44.0968047Z rustc 1.95.0 (59807616e 2026-04-14)
+2027-01-01T21:46:44.1048756Z cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+2027-01-01T21:46:44.1113912Z 1722c4a6806777498881002c3ed5cc34f5daa54811ba8b3ea19192ea71a66402  Cargo.lock
+2027-01-01T21:48:13.9778458Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:48:13.9790673Z test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:48:13.9806715Z test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:48:13.9820325Z test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:48:18.3399313Z test udp_forwarder::udp_receive_ownership::lazy_storage_wouldblock_and_cleanup ... ok
+2027-01-01T21:48:18.3400178Z test udp_forwarder::udp_receive_regression::idle_multiplexer_memory ... ignored, explicit bounded memory measurement; run in its own test process
+2027-01-01T21:48:18.3534433Z test udp_forwarder::udp_receive_regression::interleaved_associations_and_source_cancel ... ok
+2027-01-01T21:48:18.3779238Z test udp_forwarder::udp_receive_regression::ipv4_boundaries_and_retained_payloads ... ok
+2027-01-01T21:48:18.4023461Z test udp_forwarder::udp_receive_regression::ipv6_boundaries_and_retained_payloads ... ok
+2027-01-01T21:48:18.4034792Z test udp_forwarder::udp_receive_regression::ipv6_existing_receive_ceiling ... ok
+2027-01-01T21:48:18.4038153Z test result: ok. 142 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.42s
+2027-01-01T21:48:25.2466391Z test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.84s
+2027-01-01T21:48:31.5727503Z test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.32s
+2027-01-01T21:48:40.1230947Z test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.55s
+2027-01-01T21:48:55.9592225Z test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.83s
+2027-01-01T21:49:08.2253904Z test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.26s
+2027-01-01T21:49:12.3535940Z test h2_udp_download ... 21:49:12.353444 [ThreadId(10)] [INFO] [trusttunnel::core] Listening to TCP 127.0.0.1:9132
+2027-01-01T21:49:13.3667745Z test h2_udp_upload ... 21:49:13.366611 [ThreadId(12)] [INFO] [trusttunnel::core] Listening to TCP 127.0.0.1:9133
+2027-01-01T21:49:16.7476003Z test h3_udp_download ... 21:49:16.747444 [ThreadId(18)] [INFO] [trusttunnel::core] Listening to TCP 127.0.0.1:9136
+2027-01-01T21:49:17.8744469Z test h3_udp_upload ... 21:49:17.874299 [ThreadId(20)] [INFO] [trusttunnel::core] Listening to TCP 127.0.0.1:9137
+2027-01-01T21:49:18.9927832Z test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 10.76s
+2027-01-01T21:49:19.0021348Z test result: ok. 83 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+2027-01-01T21:49:20.0265288Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.02s
+2027-01-01T21:49:20.7467906Z test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.72s
+2027-01-01T21:49:20.7502086Z test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:49:20.7569696Z test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+2027-01-01T21:49:20.7734953Z test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+2027-01-01T21:49:20.7780594Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:49:20.9080165Z test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+2027-01-01T21:49:20.9455980Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:49:21.0016939Z test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+2027-01-01T21:49:21.0318960Z ./Cargo.lock: OK
