@@ -290,7 +290,7 @@ CMD ["/sbin/init"]
             script(G,'gateway',data=key,timeout=180)
             # Observe packets, not configuration text. Both Reverse/Direct
             # fixtures must exchange outer IPv6 packets between the actual nodes.
-            node(G,'nft','-f','-',data=b'table inet hytr048_observe { chain incoming { type filter hook input priority -195; policy accept; iifname "hyrwg0" ip6 saddr 2606:4700:abcd::2 ip6 daddr 2606:4700:abcd::1 meta l4proto udp counter; } }\n')
+            node(G,'nft','-f','-',data=b'table inet hytr048_observe { chain incoming { type filter hook input priority -195; policy accept; iifname "hyrwg0" ip6 saddr 2606:4700:abcd::2 ip6 daddr 2606:4700:abcd::1 meta l4proto udp counter; }\n}\n')
             for n in (G,E):
                 script(n,'monitor')
                 assert version(n)=='hytr ' + initial

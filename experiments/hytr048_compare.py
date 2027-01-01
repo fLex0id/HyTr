@@ -194,7 +194,21 @@ def a1(baseline, root):
                 lab.run("ip","link","set",iface,"netns",name)
                 run(name,"ip","addr","add",addr,"dev",iface)
                 run(name,"ip","link","set",iface,"up")
-        assert lab.run(*ns(g),"ip","route","get",ORIGIN,check=False).returncode != 0
+        # Official Client monitors the presence of a default interface.
+        # Supply a local default but deny every non-loopback packet except
+        # the authenticated endpoint; the namespace has no Internet uplink.
+        run(g,"ip","route","add","default","via","198.18.47.2")
+        run(e,"sysctl","-w","net.ipv4.ip_forward=0")
+        lab.run(*ns(g),"nft","-f","-",data=b"""table inet a1_guard {
+ chain output {
+  type filter hook output priority -190; policy drop;
+  oifname "lo" accept
+  oifname "hy048g" ip daddr 198.18.47.2 tcp dport 18443 accept
+  counter drop
+ }
+}
+""")
+        assert lab.run(*ns(g),"curl","-q","--noproxy","*","-fsS","--max-time","2",f"http://{ORIGIN}:18081/marker",check=False).returncode != 0
         # Exact renderer; lab public fixture addresses allow keeping deny policy.
         embed=root/"renderer.py"
         embed.write_text((ROOT/"dist/hytr.sh").read_text().split("cat <<'HYTR_PY_EOF'\n",1)[1].split("\nHYTR_PY_EOF\n",1)[0]+"\n")
@@ -251,6 +265,8 @@ loop(18084)
                     cli=running.enter_context(process(ns(g)+list(map(str,[client,"--config",sec/"trusttunnel_client.toml"])),root/"client.log"))
                     adapter=running.enter_context(process(ns(g)+list(map(str,[sb,"run","-c",conf])),root/"adapter.log"))
                     lab.wait_for(lambda:lab.run(*ns(g),"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:1080","-fsS","--max-time","2",f"http://{ORIGIN}:18081/marker",check=False).stdout==lab.MARK,30)
+                    time.sleep(3)
+                    lab.wait_for(lambda:lab.run(*ns(g),"curl","-q","--noproxy","","--proxy","socks5h://127.0.0.1:1080","-fsS","--max-time","2",f"http://{ORIGIN}:18081/marker",check=False).stdout==lab.MARK,30)
                     ps={k:Path("/proc")/str(p.pid) for k,p in (("server",server),("client",cli),("adapter",adapter))}
                     for k,b in (("server",binary[label]),("client",client),("adapter",sb)):
                         assert digests(ps)[k]==reg.digest(b)
@@ -260,7 +276,7 @@ loop(18084)
                             measure("A1",label,pair,rate,proto,ns(g),ps,nets,lambda:load_probes(ns(g),"A1"),lambda:tt_metrics(ns(e)))
                     record(dict(stage="A1-addresses",variant=label,pair=pair,udp_audit=(root/"udp.log").read_text()))
                     # Same unchanged client; require no usable direct route.
-                    assert lab.run(*ns(g),"ip","route","get",ORIGIN,check=False).returncode != 0
+                    assert lab.run(*ns(g),"curl","-q","--noproxy","*","-fsS","--max-time","2",f"http://{ORIGIN}:18081/marker",check=False).returncode != 0
 
 def main():
     global OUT
