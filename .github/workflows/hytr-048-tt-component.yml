@@ -1,0 +1,84 @@
+name: HYTR 0.4.8 approved TrustTunnel component staging
+on:
+  push:
+    branches: [feature/hytr-0.4.8]
+    paths: ['.github/workflows/hytr-048-tt-component.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: hytr-server-1.3.1-r1-component
+  cancel-in-progress: false
+jobs:
+  permanent-component:
+    if: github.ref == 'refs/heads/feature/hytr-0.4.8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ACCEPTED: c8ec511fbdee83d265d8cfd298d9613c33d86c1f
+      TAG: hytr-server-v1.3.1-r1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: c8ec511fbdee83d265d8cfd298d9613c33d86c1f
+          persist-credentials: false
+      - name: Promote only the accepted, reproducible ELF bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$ACCEPTED"
+          mkdir -p staging release
+          for spec in             'x86_64 18427902152 53204442072 3e7f19c147053b2678effd30c013ac42e2fd157a46ab6320c9898fa0af9a4eac cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd'             'aarch64 18428625013 53205092413 94f6fae0ddcba072553a5a3ac7120ad6509f0022c8ed9904f460d3209c9bc1d5 cda55d494afd75cefdcb39dab8fa5318f2a8bb6698e18254a95f27b8c8a715f8'; do
+            read -r arch id run zip_sha elf_sha <<< "$spec"
+            test "$(gh api "repos/$GH_REPO/actions/runs/$run" --jq .conclusion)" = success || {
+              # The original combined run failed only ARM64; verify the exact
+              # successful AMD64 job and the separately accepted ARM retry.
+              test "$arch" = x86_64
+              test "$(gh api "repos/$GH_REPO/actions/jobs/164758774549" --jq .conclusion)" = success
+            }
+            test "$(gh api "repos/$GH_REPO/actions/artifacts/$id" --jq .digest)" = "sha256:$zip_sha"
+            gh api "repos/$GH_REPO/actions/artifacts/$id/zip" > "staging/$arch.zip"
+            echo "$zip_sha  staging/$arch.zip" | sha256sum -c
+            unzip -q "staging/$arch.zip" -d "staging/$arch"
+            (cd "staging/$arch"; sha256sum --strict -c SHA256SUMS)
+            exe="staging/$arch/trusttunnel_endpoint-$arch-musl"
+            echo "$elf_sha  $exe" | sha256sum -c
+            readelf -h "$exe"
+            test "$arch" != x86_64 || readelf -h "$exe" | grep -q 'Advanced Micro Devices X86-64'
+            test "$arch" != aarch64 || readelf -h "$exe" | grep -q 'AArch64'
+            ! readelf -l "$exe" | grep -q INTERP
+            ! readelf -d "$exe" | grep -q NEEDED
+            install -m 755 "$exe" "release/trusttunnel_endpoint-hytr-1.3.1-r1-$arch"
+            cmp "staging/$arch/udp-reuse-receive-buffer.patch" experiments/tt-udp-reuse/udp-reuse-receive-buffer.patch
+            echo "cd994f29faba128fa963ccab364cdee0b51cdb399f98432c4bb6c7a6d017d3df  staging/$arch/LICENSE" | sha256sum -c
+          done
+          release/trusttunnel_endpoint-hytr-1.3.1-r1-x86_64 --version
+          cp staging/x86_64/LICENSE release/LICENSE
+          cp staging/x86_64/Cargo.lock release/Cargo.lock
+          cp experiments/tt-udp-reuse/udp-reuse-receive-buffer.patch release/
+          cp experiments/tt-udp-reuse/build-and-test.sh release/
+          cp experiments/tt-udp-reuse/udp_receive_{ownership,regression}.rs release/
+          cp experiments/tt-udp-reuse/UPSTREAM.md release/MODIFICATIONS.md
+          (cd release; sha256sum * > SHA256SUMS; sha256sum -c SHA256SUMS)
+      - name: Publish only a separately identified component prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # Existing publication is immutable for this task, never clobber.
+            test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
+            mkdir -p existing
+            gh release download "$TAG" --pattern '*' --dir existing
+            diff -r release existing
+            exit 0
+          fi
+          if gh api "repos/$GH_REPO/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo 'Unexpected existing tag; stop' >&2
+            exit 1
+          fi
+          gh release create "$TAG" --target "$ACCEPTED" --prerelease --latest=false             --title "TrustTunnel Server 1.3.1 HYTR r1 (UDP buffer; candidate component only)"             --notes "Modified TrustTunnel v1.3.1 (Apache-2.0), upstream 113cdc89559b9d2698e1477b3d0af89e95c0b7cf; accepted HYTR patch c8ec511fbdee83d265d8cfd298d9613c33d86c1f. Exact native musl test ELF bytes, no HTTP/2 wait patch. Source patch, build recipe, lock and license included. NOT a HYTR stable release; no deployment approval."             release/*
+          gh release view "$TAG" --json tagName,isPrerelease,publishedAt,url,assets
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.4.7
