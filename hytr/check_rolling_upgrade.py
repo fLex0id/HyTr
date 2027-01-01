@@ -88,6 +88,15 @@ def traffic(label,origin):
     udp_probe()
     dns_probe(origin)
     bulk_probe()
+    # HTTP server and UDP echo report observed source, independently of config.
+    assert "93.184.216.36" in (origin/"http.log").read_text()
+    assert "93.184.216.36" in (origin/"udp.log").read_text().splitlines()
+    rules=json.loads(node(G,"nft","-j","list","table","inet","hytr048_observe").stdout)["nftables"]
+    counts=[expr["counter"]["packets"] for item in rules if "rule" in item
+            for expr in item["rule"]["expr"] if "counter" in expr]
+    assert len(counts)==1 and counts[0]>0,counts
+    assert b"ipv6_available = false" in node(E,"cat","/opt/trusttunnel/vpn.toml").stdout
+    print("PASS observed IPv6 transport packets",counts,"and TCP/UDP/DNS dedicated IPv4 egress",flush=True)
     print('PASS rolling upgrade TCP/UDP, DNS fixture and SHA256 bulk', label, flush=True)
 
 
@@ -279,18 +288,22 @@ CMD ["/sbin/init"]
             key=node(E,'hytr','key','ci').stdout
             assert key.startswith(b'ttgw:')
             script(G,'gateway',data=key,timeout=180)
+            # Observe packets, not configuration text. Both Reverse/Direct
+            # fixtures must exchange outer IPv6 packets between the actual nodes.
+            node(G,'nft','-f','-',data=b'table inet hytr048_observe { chain incoming { type filter hook input priority -195; policy accept; iifname "hyrwg0" ip6 saddr 2606:4700:abcd::2 ip6 daddr 2606:4700:abcd::1 meta l4proto udp counter; } }\n')
             for n in (G,E):
                 script(n,'monitor')
                 assert version(n)=='hytr ' + initial
                 assets.verify(node, n, G, initial, kits[initial])
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-m','http.server','18081','--bind',ORIGIN,'--directory',str(origin)],stdout=(origin/'http.log').open('ab'),stderr=sp.STDOUT))
             echo=f'''import socket
 s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM); s.bind(('{ORIGIN}',18083))
 while True:
  d,a=s.recvfrom(65535)
- if d==b'udp-ci': s.sendto(d,a)
+ if d==b'udp-ci':
+  print(a[0],flush=True); s.sendto(d,a)
 '''
-            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
+            origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=(origin/'udp.log').open('ab'),stderr=sp.STDOUT))
             users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
             cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'8.8.8.10','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
             if benchmark:

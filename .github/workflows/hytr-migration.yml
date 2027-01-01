@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/hytr-0.4.8]
-    paths: [".github/workflows/hytr-migration.yml"]
+    paths: [".github/workflows/hytr-migration.yml", 'hytr/check_rolling_upgrade.py', 'hytr/check_rolling_upgrade_node.sh', 'hytr/ci_rolling_assets.py']
 permissions:
   contents: read
 jobs:

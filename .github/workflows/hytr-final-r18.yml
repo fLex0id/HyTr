@@ -1,40 +1,47 @@
-name: HYTR 0.4.7 final R18
+name: HYTR 0.4.8 final exact-ELF comparison
 on:
   push:
-    branches: [feature/hytr-0.4.7]
-    paths: ['.github/workflows/hytr-final-r18.yml']
+    branches: [feature/hytr-0.4.8]
+    paths: ['.github/workflows/hytr-final-r18.yml', 'experiments/hytr048_compare.py']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  full-path:
+  compare:
     strategy:
       fail-fast: false
       matrix:
-        profile: [endurance, compare]
+        stage: [A1, A5]
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Verify both installers and run isolated native path
-        env:
-          R18_JOB: ${{ matrix.profile }}
+      - name: Pin both installers and test inventory
         run: |
           set -euo pipefail
           python3 hytr/build.py
-          echo '83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  dist/hytr.sh' | sha256sum -c
-          baseline="$RUNNER_TEMP/0.4.6.sh"
-          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
-          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
+          test "$(cat hytr/VERSION)" = 0.4.8
+          python3 build/component_registry.py check
+          sha256sum dist/hytr.sh components.lock.json
+          baseline="$RUNNER_TEMP/0.4.7.sh"
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.7/hytr.sh -o "$baseline"
+          echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  $baseline" | sha256sum -c
           sudo apt-get -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update -q
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends iperf3
           uname -rm
-          lscpu | head -24
-          sudo env GITHUB_ACTIONS=true R18_JOB="$R18_JOB" R18_OUTPUT="$RUNNER_TEMP/final-$R18_JOB.jsonl" python3 -u experiments/r18_final.py "$baseline"
+          lscpu
+          iperf3 --version
+      - name: A/B and B/A, 50/100/200 Mbit/s, TCP/UDP and loaded probes
+        env:
+          HYTR048_STAGE: ${{ matrix.stage }}
+        run: |
+          set -euo pipefail
+          sudo env GITHUB_ACTIONS=true HYTR048_STAGE="$HYTR048_STAGE" HYTR048_OUTPUT="$RUNNER_TEMP/$HYTR048_STAGE.jsonl" python3 -u experiments/hytr048_compare.py "$RUNNER_TEMP/0.4.7.sh"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: r18-final-${{ matrix.profile }}
-          path: ${{ runner.temp }}/final-*.jsonl
+          name: hytr048-exact-${{ matrix.stage }}
+          path: ${{ runner.temp }}/${{ matrix.stage }}.jsonl
           if-no-files-found: warn
