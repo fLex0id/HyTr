@@ -2,7 +2,7 @@ name: HYTR 0.4.7 Rocky 10 native acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [feature/hytr-0.4.7]
+    branches: [feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-rocky10.yml', 'experiments/rocky10*']
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
           sha256sum dist/hytr.sh components.lock.json tools/hytr-uninstall.sh
           uname -rm
           docker build --progress=plain -t hytr-rocky10-ci:local -f experiments/rocky10.Dockerfile dist
-      - name: Clean install with no repository route, unmodified signed server, then remove
+      - name: Clean install with no repository route, pinned server, then remove
         run: |
           set -euo pipefail
           python3 build/component_registry.py prepare trusttunnel-server "$(uname -m)" dist/official --native
@@ -44,11 +44,11 @@ jobs:
           PYLAB
           docker exec hytr-clean bash /ci/rocky10_install.sh
       - name: Native rolling migration, HTTP/2 recovery, rollback and reapply
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.image.outcome == 'success' }}
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/hytr-0.4.8') && steps.image.outcome == 'success' }}
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/0.4.6.sh"
-          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
-          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
+          baseline="$RUNNER_TEMP/0.4.7.sh"
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.7/hytr.sh -o "$baseline"
+          echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  $baseline" | sha256sum -c
           go build -o "$RUNNER_TEMP/h2-origin" experiments/rolling_h2.go
           sudo env GITHUB_ACTIONS=true HYTR_CI_ROCKY=10 HYTR_H2_ORIGIN="$RUNNER_TEMP/h2-origin" python3 -u hytr/check_rolling_upgrade.py "$baseline" --rollback

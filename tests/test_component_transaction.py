@@ -373,6 +373,35 @@ class DurableTests(unittest.TestCase):
         self.assertEqual(self.b.read_bytes(), b"old-b")
         self.assertIsNone(self.index()["pending"])
 
+    def test_signature_sidecar_removal_and_rollback(self):
+        self.b.write_bytes(b"old-signature")
+        self.b.chmod(0o755)
+        manager = self.transaction()
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "unauthorized sidecar removal"):
+            manager.execute({"b": (None, None)})
+        manager.removable_sidecars = frozenset({"b"})
+        self.assertTrue(manager.execute({"a": self.prepared("candidate", b"patched"), "b": (None, None)}))
+        self.assertFalse(self.b.exists())
+        self.assertTrue(manager.rollback(lambda record, files: True))
+        self.assertEqual(self.b.read_bytes(), b"old-signature")
+        self.assertTrue(manager.rollback(lambda record, files: True))
+        self.assertFalse(self.b.exists())
+        self.assertEqual(self.a.read_bytes(), b"patched")
+        self.assertIsNone(self.index()["pending"])
+
+    def test_signature_sidecar_recovery_on_failure(self):
+        self.b.write_bytes(b"old-signature")
+        self.b.chmod(0o755)
+        def fail(phase, key=None):
+            if phase == "after-replace" and key == "b":
+                raise RuntimeError("failed activation")
+        manager = self.transaction(fail)
+        manager.removable_sidecars = frozenset({"b"})
+        with self.assertRaisesRegex(self.m.ComponentTransactionError, "previous state restored"):
+            manager.execute({"a": self.prepared("candidate", b"patched"), "b": (None, None)})
+        self.assertEqual(self.b.read_bytes(), b"old-signature")
+        self.assertEqual(self.a.read_bytes(), b"old-a")
+
     def test_explicit_rollback_does_not_remove_initially_absent_dependency(self):
         self.assertTrue(self.transaction().execute(self.replacements()))
         with self.assertRaisesRegex(self.m.ComponentTransactionError, "absent component"):

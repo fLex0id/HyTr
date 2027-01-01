@@ -1,7 +1,7 @@
 name: HYTR candidate with verified client reuse
 on:
   push:
-    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor, feature/central-health-monitor, feature/hytr-0.4.7]
+    branches: [main, next-0.2.4, next-0.2.6-gecko, next-0.2.7-ipv6, next-0.2.8-dns, feature/hytr-0.3.0-traefik, feature/hytr-dual-stack-0.3.1, feature/hytr-egress-ip-0.3.2, feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor, feature/central-health-monitor, feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['hytr/**', 'tools/hytr-uninstall.sh', 'hyt/**', 'src/**', 'tests/**', '.github/workflows/hytr-alpha.yml', '.github/workflows/hytr-menu-characterization.yml', '.github/scripts/hytr-menu-transitions.py', 'components.toml', 'components.lock.json', 'build/**', 'config/**']
   workflow_dispatch:
 permissions:
@@ -59,11 +59,11 @@ jobs:
           sed 's/hyt/hytr/g;s/HYT/HYTR/g' tests/check_hyt_ui.py > tests/check_hytr_ui.py
           python3 tests/check_hytr_ui.py
           bash dist/hytr.sh help
-      - name: Checkout TP 2.3.4 integration baseline
+      - name: Checkout TP 2.3.5 integration baseline
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: fLex0id/teleport
-          ref: c29b2b928022ab8568accfa0070846d3ec86525d
+          ref: 97fa5dc92067b2e69d6ecdec12f05bfc839869b5
           path: tp-ci
       - name: TP certificate consumer and TCP gateway compatibility
         run: |
@@ -213,7 +213,7 @@ jobs:
           sha256sum dist/hytr.sh > "$RUNNER_TEMP/tested-hytr.sha256"
           sha256sum components.lock.json > "$RUNNER_TEMP/tested-lock.sha256"
       - name: Compare release CLI and PTY transcripts at gate A
-        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/feature/hytr-0.4.2' || github.ref == 'refs/heads/feature/hytr-0.4.4' || github.ref == 'refs/heads/feature/passive-health-monitor' || github.ref == 'refs/heads/feature/central-health-monitor' || github.ref == 'refs/heads/feature/hytr-0.4.7' || github.ref == 'refs/heads/main')
+        if: matrix.mode == 'direct' && (github.ref == 'refs/heads/feature/hytr-0.4.0' || github.ref == 'refs/heads/feature/hytr-0.4.1' || github.ref == 'refs/heads/feature/hytr-0.4.2' || github.ref == 'refs/heads/feature/hytr-0.4.4' || github.ref == 'refs/heads/feature/passive-health-monitor' || github.ref == 'refs/heads/feature/central-health-monitor' || github.ref == 'refs/heads/feature/hytr-0.4.7' || github.ref == 'refs/heads/feature/hytr-0.4.8' || github.ref == 'refs/heads/main')
         run: |
           set -euo pipefail
           curl -q -fsSL --retry 3 --max-time 120 --proto '=https' --proto-redir '=https' \
@@ -249,7 +249,7 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: fLex0id/teleport
-          ref: c29b2b928022ab8568accfa0070846d3ec86525d
+          ref: 97fa5dc92067b2e69d6ecdec12f05bfc839869b5
           path: tp-removal-ci
           persist-credentials: false
       - name: Prepare inherited Direct application fixtures
@@ -311,9 +311,9 @@ jobs:
         timeout-minutes: 30
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/hytr-rolling-046.sh"
-          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
-          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
+          baseline="$RUNNER_TEMP/hytr-rolling-047.sh"
+          curl -q -fsSL --retry 3 --retry-all-errors --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.7/hytr.sh -o "$baseline"
+          echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  $baseline" | sha256sum -c
           sudo env GITHUB_ACTIONS=true python3 hytr/check_rolling_upgrade.py "$baseline"
       - name: D2b real systemd transaction with paired network and both update sides
         if: matrix.mode == 'link'

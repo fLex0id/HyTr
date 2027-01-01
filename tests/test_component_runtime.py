@@ -71,7 +71,7 @@ class InspectionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d, patch.object(m, "prepare") as prep, \
                 patch.object(m, "disk_identity", return_value={"state":"present", "sha256":"a"*64}), \
                 patch.object(m, "running_identity", return_value={"state":"stopped", "sha256":None}):
-            record, good = m.inspect_component(self.lock, "trusttunnel-server", "amd64", "status", Path(d))
+            record, good = m.inspect_component(self.lock, "trusttunnel-client", "amd64", "status", Path(d))
             prep.assert_not_called()
             self.assertIsNone(record["approved_executable_sha256"])
             self.assertEqual(record["installed"]["approval"], "unknown")

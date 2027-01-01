@@ -1,6 +1,9 @@
 name: HYTR 0.4.7 targeted migration
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/hytr-0.4.8]
+    paths: [".github/workflows/hytr-migration.yml"]
 permissions:
   contents: read
 jobs:
@@ -24,10 +27,10 @@ jobs:
           bash -n tools/hytr-uninstall.sh
           sha256sum dist/hytr.sh components.lock.json tools/hytr-uninstall.sh
           sudo python3 -m unittest discover -s tests -p 'test_component*.py' -v
-      - name: Roll the actual v0.4.6 transactions forward on both systemd nodes
+      - name: Roll the actual v0.4.7 transactions forward on both systemd nodes
         run: |
           set -euo pipefail
-          baseline="$RUNNER_TEMP/0.4.6.sh"
-          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$baseline"
-          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $baseline" | sha256sum -c
+          baseline="$RUNNER_TEMP/0.4.7.sh"
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.7/hytr.sh -o "$baseline"
+          echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  $baseline" | sha256sum -c
           sudo env GITHUB_ACTIONS=true python3 -u hytr/check_rolling_upgrade.py "$baseline" --rollback

@@ -126,6 +126,8 @@ class DurableComponentTransaction:
         self.lock_sha = lock_sha
         # Only the role adapter can authorize a previous *accepted* generation.
         self.prior_lock = None
+        self.other_prior_locks = ()
+        self.removable_sidecars = frozenset()
         self.fault = fault or (lambda phase, key=None: None)
         self.state_validator = state_validator
         self.new_attrs = new_attrs or (lambda path: None)
@@ -364,8 +366,7 @@ class DurableComponentTransaction:
                    and type(record["schema"]) is int and record["schema"] == 1
                    and record["generation"] == generation and record["scope"] == self.scope
                    and (record["lock_sha256"] == self.lock_sha or
-                        (accepted and self.prior_lock is not None
-                         and record["lock_sha256"] == self.prior_lock)),
+                        (accepted and record["lock_sha256"] in (self.prior_lock, *self.other_prior_locks))),
                    "incompatible transaction journal/lock")
         self._validate_units(record["units"])
         entries = record["entries"]
@@ -378,10 +379,13 @@ class DurableComponentTransaction:
                        and entry["key"] not in seen, "untrusted journal destination")
             key = entry["key"]
             seen.add(key)
-            self._validate_metadata(entry["new"], new=True)
-            _, mode, uid, gid, _ = self.manifest[key]
-            tx_require((entry["new"]["mode"], entry["new"]["uid"], entry["new"]["gid"])
-                       == (mode, uid, gid), "journal conflicts with trusted manifest")
+            if entry["new"] is None:
+                tx_require(key in self.removable_sidecars, "unauthorized absent replacement")
+            else:
+                self._validate_metadata(entry["new"], new=True)
+                _, mode, uid, gid, _ = self.manifest[key]
+                tx_require((entry["new"]["mode"], entry["new"]["uid"], entry["new"]["gid"])
+                           == (mode, uid, gid), "journal conflicts with trusted manifest")
             old = entry["old"]
             if old is not None:
                 self._validate_metadata(old)
@@ -403,7 +407,7 @@ class DurableComponentTransaction:
         for entry in entries:
             old_size = entry["old"]["size"] if entry["old"] else 0
             add(self.journal.parent, old_size)
-            add(self.manifest[entry["key"]][0].parent, max(old_size, entry["new"]["size"]))
+            add(self.manifest[entry["key"]][0].parent, max(old_size, entry["new"]["size"] if entry["new"] else 0))
         for path, required in demands.values():
             tx_require(shutil.disk_usage(path).free >= required, "insufficient transaction disk space")
 
@@ -520,12 +524,12 @@ class DurableComponentTransaction:
         replacements = {}
         for entry in record["entries"]:
             key, old = entry["key"], entry["old"]
-            tx_require(old is not None, "historical generation contains absent component file")
+            tx_require(old is not None or key in self.removable_sidecars, "historical generation contains absent component file")
             path = self.manifest[key][0]
             self._dir(path.parent)
             tx_require(self._matches(self._metadata(path, missing=True), entry["new"]),
                        "live component no longer matches accepted generation")
-            replacements[key] = (directory / ("old-" + key), old["sha256"])
+            replacements[key] = (directory / ("old-" + key), old["sha256"]) if old else (None, None)
         tx_require(authorize(record, replacements), "historical generation is not authorized")
         return self.execute(replacements)
 
@@ -541,15 +545,19 @@ class DurableComponentTransaction:
         entries, sources = [], {}
         for key in sorted(replacements):
             source, expected = replacements[key]
-            tx_require(tx_sha(expected), "missing authenticated replacement digest")
-            source = Path(source)
-            prepared = self._metadata(source)
-            tx_require(prepared["sha256"] == expected, "prepared component checksum mismatch")
             path, mode, uid, gid, _ = self.manifest[key]
             self._dir(path.parent)
             old = self._metadata(path, missing=True)
-            new = {**prepared, "mode": mode, "uid": uid, "gid": gid,
-                   "xattrs": tx_mode_attrs(old, mode) if old is not None else self.new_attrs(path)}
+            if source is None:
+                tx_require(key in self.removable_sidecars and expected is None, "unauthorized sidecar removal")
+                new = None
+            else:
+                tx_require(tx_sha(expected), "missing authenticated replacement digest")
+                source = Path(source)
+                prepared = self._metadata(source)
+                tx_require(prepared["sha256"] == expected, "prepared component checksum mismatch")
+                new = {**prepared, "mode": mode, "uid": uid, "gid": gid,
+                       "xattrs": tx_mode_attrs(old, mode) if old is not None else self.new_attrs(path)}
             if self._matches(old, new, timestamp=False):
                 continue
             entries.append({"key": key, "old": old, "new": new})

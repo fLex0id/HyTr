@@ -522,7 +522,7 @@ srv_questions() {
   fi
   kv "Пользователи" "${USERS:-$existing}"
   kv "DNS приложений" "$(dns_name "$APP_DNS")"
-  kv "TrustTunnel" "${TT_VERSION:-последняя стабильная версия}"
+  kv "TrustTunnel (утверждённая сборка)" "$HYTR_TT_BUILD"
   card_end
   echo
   yesno "Начать установку?" y || die "Отменено — ничего не изменено"
@@ -567,7 +567,7 @@ srv_install() {
     hytr_components_bootstrap || die "Не удалось установить TrustTunnel"
   fi
   conf_set TT_VERSION "$TT_PINNED" || die "Не удалось сохранить версию"
-  ok "TrustTunnel: $TT_PINNED"
+  ok "TrustTunnel: $HYTR_TT_BUILD"
 
   step "Сайт-заглушка"
   install -d -m 755 "$STATE" "$ACME_ROOT"

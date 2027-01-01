@@ -30,6 +30,10 @@ def legacy_bindings(lock):
         ("trusttunnel-client", "TrustTunnel/TrustTunnelClient", "trusttunnel_client"),
     ):
         item = c[name]
+        if name == "trusttunnel-server" and item["kind"] == "patched":
+            require(item["binary"] == binary and item["format"] == "binary"
+                    and item["tag"] == "hytr-server-v" + item["version"], "patched server layout")
+            continue
         require(all(sha(a.get("executable_sha256")) for a in item["assets"].values())
                 and item["release_repo"] == repo and item["binary"] == binary
                 and item["tag"] == "v" + item["version"] and item["format"] == "tar.gz",
@@ -40,6 +44,9 @@ def legacy_bindings(lock):
                 "sing-box archive name does not match inherited installer")
         for name, prefix in (("trusttunnel-server", "trusttunnel"), ("trusttunnel-client", "trusttunnel_client")):
             item = c[name]
+            if name == "trusttunnel-server" and item["kind"] == "patched":
+                require(item["assets"][arch]["name"] == f"trusttunnel_endpoint-hytr-{item['version']}-{ttarch}", "patched server asset layout")
+                continue
             require(item["assets"][arch]["name"] == f"{prefix}-{item['tag']}-linux-{ttarch}.tar.gz",
                     f"{name}: incompatible archive name")
         client = c["hytr-client"]

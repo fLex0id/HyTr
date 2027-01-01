@@ -141,7 +141,9 @@ class RegistryTests(unittest.TestCase):
             data[field] = value
             variants.append(data)
         for name, field, value in (
-            ("trusttunnel-server", "verification", "sha256"),
+            ("trusttunnel-server", "verification", "sha256+gpg"),
+            ("trusttunnel-client", "verification", "sha256"),
+            ("trusttunnel-server", "source_repo", "unknown/foo"),
             ("hytr-client", "kind", "official"),
             ("hysteria2", "source_commit", "latest"),
             ("sing-box", "role_modes", {"server": reg.MODES}),

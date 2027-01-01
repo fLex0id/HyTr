@@ -90,8 +90,9 @@ class LinkTransactionFixture:
         if unit == "trusttunnel.service" and not prepared_existing:
             _, _ = self.m.resolve(self.lock, "trusttunnel-server", self.arch)
             signature = self.bins.parent / "tt-server" / "trusttunnel_endpoint.sig"
-            shutil.copyfile(signature, target.with_name(target.name + ".sig"))
-            target.with_name(target.name + ".sig").chmod(0o644)
+            if self.lock["components"]["trusttunnel-server"]["verification"] == "sha256+gpg":
+                shutil.copyfile(signature, target.with_name(target.name + ".sig"))
+                target.with_name(target.name + ".sig").chmod(0o644)
             version = target.parent / "VERSION"
             version.write_text(self.lock["components"]["trusttunnel-server"]["tag"] + "\n")
             version.chmod(0o644)

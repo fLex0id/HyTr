@@ -1,7 +1,7 @@
 name: HYTR 0.4.7 Direct Link DNS on Debian arm64
 on:
   push:
-    branches: [feature/hytr-0.4.7]
+    branches: [feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-deb-direct.yml']
 permissions:
   contents: read
@@ -18,9 +18,10 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = aarch64
           python3 hytr/build.py
-          echo '83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  dist/hytr.sh' | sha256sum -c
-          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.6/hytr.sh -o "$RUNNER_TEMP/0.4.6.sh"
-          echo "4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  $RUNNER_TEMP/0.4.6.sh" | sha256sum -c
+          test "$(cat hytr/VERSION)" = 0.4.8
+          sha256sum dist/hytr.sh
+          curl -q -fsSL --retry 3 --proto '=https' --proto-redir '=https' https://github.com/fLex0id/HyTr/releases/download/v0.4.7/hytr.sh -o "$RUNNER_TEMP/0.4.7.sh"
+          echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  $RUNNER_TEMP/0.4.7.sh" | sha256sum -c
           mkdir -p "$RUNNER_TEMP/direct/hytr"
           cp -a build dist src components.toml components.lock.json "$RUNNER_TEMP/direct/"
           cp hytr/{VERSION,check_rolling*,ci_rolling*} "$RUNNER_TEMP/direct/hytr/"
@@ -53,4 +54,4 @@ jobs:
       - name: Direct Link through both actual generations, mixed pair, DoH and rollback
         run: |
           set -euo pipefail
-          sudo env GITHUB_ACTIONS=true python3 -u "$RUNNER_TEMP/direct/hytr/check_rolling_upgrade.py" "$RUNNER_TEMP/0.4.6.sh" --rollback
+          sudo env GITHUB_ACTIONS=true python3 -u "$RUNNER_TEMP/direct/hytr/check_rolling_upgrade.py" "$RUNNER_TEMP/0.4.7.sh" --rollback

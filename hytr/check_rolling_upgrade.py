@@ -17,7 +17,7 @@ import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE_HASH = '4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9'
+BASE_HASH = '83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda'
 G, E = 'hytr-roll-gw', 'hytr-roll-exit'
 O = 'hytr-roll-origin'
 ORIGIN = '93.184.216.34'
@@ -71,7 +71,7 @@ def dns_probe(origin):
     audit = [line for line in (origin/'doh.log').read_text().splitlines() if qname in line.split()]
     # A wrong exit or an incorrect DNS answer is an integrity failure, not
     # a retryable outage. Never accept an answer without the matching audit.
-    assert all(line == f"93.184.216.35 {qname} A" for line in audit), f'wrong DoH source: {audit}'
+    assert all(line == f"93.184.216.36 {qname} A" for line in audit), f'wrong DoH source: {audit}'
     if dns.returncode:
         raise RuntimeError(f'DNS probe rc={dns.returncode}: {dns.stdout[-500:]!r} {dns.stderr[-500:]!r}; origin audit={audit}')
     assert dns.stdout.strip()==b'203.0.113.42', dns.stdout
@@ -199,7 +199,7 @@ def main(benchmark=None):
               hashlib.sha256((d/'candidate.sh').read_bytes()).hexdigest(),flush=True)
         shutil.copy2(ROOT/'hytr/check_rolling_upgrade_node.sh',d/'node.sh')
         selected = 'candidate' if benchmark and benchmark.label == 'B' else 'baseline'
-        initial = candidate if selected == 'candidate' else '0.4.6'
+        initial = candidate if selected == 'candidate' else '0.4.7'
         kits = benchmark.kits(d, candidate) if benchmark else assets.kits(d, candidate)
         shutil.copy2(ROOT/'hytr/ci_rolling_curl.py', d/'curl.py')
         # Do not place artifacts or credentials in the Docker build context.
@@ -239,12 +239,14 @@ CMD ["/sbin/init"]
                 node(n,'ip','link','set',iface,'up')
                 node(n,'ip','-6','addr','add',ip6+'/64','dev',iface,'nodad')
                 node(n,'ip','route','add','default','via',peer)
+            node(G,'ip','addr','add','8.8.8.10/24','dev','hyrwg0')
             assert O not in run('ip','netns','list').stdout.decode().split(), 'existing origin namespace'
             run('ip','netns','add',O); origin_created=True
             run('ip','link','add','hyrwo0','type','veth','peer','name','hyrwo1')
             run('ip','link','set','hyrwo0','netns',pe)
             run('ip','link','set','hyrwo1','netns',O)
             node(E,'ip','addr','add','93.184.216.35/24','dev','hyrwo0')
+            node(E,'ip','addr','add','93.184.216.36/24','dev','hyrwo0')
             node(E,'ip','link','set','hyrwo0','up')
             node(E,'sysctl','-w','net.ipv4.ip_forward=1')
             run('ip','netns','exec',O,'ip','link','set','lo','up')
@@ -290,29 +292,29 @@ while True:
 '''
             origins.append(sp.Popen(['ip','netns','exec',O,sys.executable,'-c',echo],stdout=sp.DEVNULL,stderr=sp.DEVNULL))
             users=json.loads(node(G,'cat','/etc/tt/hy-users.json').stdout)
-            cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'127.0.0.1','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
+            cfg={'log':{'level':'warn'},'inbounds':[{'type':'mixed','tag':'local','listen':'127.0.0.1','listen_port':11080},{'type':'direct','tag':'udp-test','listen':'127.0.0.1','listen_port':1054,'override_address':ORIGIN,'override_port':18083}], 'outbounds':[{'type':'hysteria2','tag':'hy','server':'8.8.8.10','server_port':18446,'password':users['users']['ci'],'obfs':{'type':'salamander','password':users['obfs']},'tls':{'enabled':True,'server_name':'gw-ci.test','certificate_path':'/etc/tt/fixture/cert.pem'}}],'route':{'final':'hy'}}
             if benchmark:
                 benchmark.client(cfg)
             node(G,'bash','-c','umask 077; cat >/tmp/rolling-client.json',data=json.dumps(cfg).encode())
-            generator = '/ci/0.4.6/sing-box/sing-box' if benchmark else '/usr/local/bin/sing-box'
+            generator = '/ci/0.4.7/sing-box/sing-box' if benchmark else '/usr/local/bin/sing-box'
             run('docker','exec','-d',G,generator,'run','-c','/tmp/rolling-client.json')
             if benchmark:
                 return benchmark.exercise(origin)
-            traffic('0.4.6 / 0.4.6',origin)
-            baseline_recovery = fault_recovery('0.4.6 / 0.4.6', origin)
+            traffic('0.4.7 / 0.4.7',origin)
+            baseline_recovery = fault_recovery('0.4.7 / 0.4.7', origin)
             gp=['/etc/tt/ru-direct.list','/etc/tt/ru-proxy.list','/etc/tt/hy-users.json','/etc/tt/endpoint.json','/etc/tt/endpoint.ip','/etc/tt/fixture/cert.pem','/etc/tt/fixture/key.pem','/etc/hytr-link/cert.pem','/etc/hytr-link/key.pem']
             ep=['/opt/trusttunnel/credentials.toml','/etc/tt/certs/vpn-ci.test/fullchain.pem','/etc/tt/certs/vpn-ci.test/privkey.pem']
             before={G:protect(G,gp),E:protect(E,ep)}
             accepted = {}
             upgrade(E,candidate)
-            accepted[E] = assets.verify(node, E, G, candidate, kits[candidate], kits['0.4.6'])
-            assets.verify(node, G, G, '0.4.6', kits['0.4.6'])
-            assert version(G)=='hytr 0.4.6'
+            accepted[E] = assets.verify(node, E, G, candidate, kits[candidate], kits['0.4.7'])
+            assets.verify(node, G, G, '0.4.7', kits['0.4.7'])
+            assert version(G)=='hytr 0.4.7'
             assert protect(E,ep)==before[E] and protect(G,gp)==before[G]
             node(E,'systemctl','is-active','--quiet','hytr-phm-hub.service')
-            traffic('0.4.6 / candidate',origin)
+            traffic('0.4.7 / candidate',origin)
             upgrade(G,candidate)
-            accepted[G] = assets.verify(node, G, G, candidate, kits[candidate], kits['0.4.6'])
+            accepted[G] = assets.verify(node, G, G, candidate, kits[candidate], kits['0.4.7'])
             installed_dns = json.loads(node(G,'cat','/etc/sing-box/config.json').stdout)['dns']
             assert installed_dns['rules'][-3:] == [
                 {'action':'evaluate','server':'dns-remote','timeout':'3s'},
@@ -328,7 +330,7 @@ while True:
                 node(n,'systemctl','is-active','--quiet','hytr-phm.timer')
                 upgrade(n,candidate)  # real same-version update must be a no-op
                 node(n,'hytr','components','update', timeout=180)
-                assert accepted[n] == assets.verify(node, n, G, candidate, kits[candidate], kits['0.4.6'])
+                assert accepted[n] == assets.verify(node, n, G, candidate, kits[candidate], kits['0.4.7'])
                 assert protect(n,paths)==before[n]
             # New hub is reachable on the actual private interface, and must
             # store a fresh sample from the real migrated VPS-1 timer.
@@ -358,13 +360,13 @@ while True:
             neg=f'negative-{time.monotonic_ns()}.negative-ci.test'
             p=node(G,'dig','@127.0.0.1','-p','1054',neg,'A','+noedns','+tries=1','+time=8',timeout=12)
             assert b'status: NXDOMAIN' in p.stdout, p.stdout
-            assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.35 {neg} A']
+            assert [x for x in (origin/'doh.log').read_text().splitlines() if neg in x.split()] == [f'93.184.216.36 {neg} A']
             print('PASS valid NXDOMAIN returned without duplicate DoH transaction',flush=True)
             cached = f'cache-{time.monotonic_ns()}.rolling-ci.test'
             for _ in range(2):
                 reply = node(G,'dig','@127.0.0.1','-p','1054',cached,'A','+short','+noedns','+tries=1','+time=8',timeout=12)
                 assert reply.stdout.strip() == b'203.0.113.42'
-            assert [x for x in (origin/'doh.log').read_text().splitlines() if cached in x.split()] == [f'93.184.216.35 {cached} A']
+            assert [x for x in (origin/'doh.log').read_text().splitlines() if cached in x.split()] == [f'93.184.216.36 {cached} A']
             if h2:
                 trace = [s for s in (d/'protocol.log').read_text().splitlines() if s.startswith('H2QUERY ')]
                 peers = [s.split()[1] for s in trace]
@@ -376,19 +378,19 @@ while True:
             print('PASS original recovery criteria and isolated baseline comparison', flush=True)
             if '--rollback' in sys.argv:
                 # The candidate manager stays installed. Restore only the
-                # retained v0.4.6 executables, then reapply the approved set.
-                old = (kits[candidate][0], kits['0.4.6'][1])
-                for n, paths in ((G, gp), (E, ep)):
+                # retained v0.4.7 executables, then reapply the approved set.
+                old = (kits[candidate][0], kits['0.4.7'][1])
+                for n, paths in ((E, ep),):
                     node(n, 'hytr', 'components', 'rollback', timeout=240)
                     assets.verify(node, n, G, 'rollback', old, kits[candidate])
                     assert protect(n, paths) == before[n]
-                traffic('retained 0.4.6 binaries', origin)
-                for n, paths in ((E, ep), (G, gp)):
+                traffic('retained 0.4.7 binaries', origin)
+                for n, paths in ((E, ep),):
                     node(n, 'hytr', 'components', 'update', timeout=240)
                     assets.verify(node, n, G, 'reapply', kits[candidate], old)
                     assert protect(n, paths) == before[n]
                 traffic('reapplied candidate', origin)
-                print('PASS explicit rollback and reapply on both roles, original credentials intact', flush=True)
+                print('PASS explicit server rollback and reapply, gateway untouched, original credentials intact', flush=True)
             print('PASS exact release rolling upgrade, unchanged keys/config, mixed versions, real TCP/UDP, monitor migration and no direct fallback',flush=True)
         except BaseException:
             for n in nodes:

@@ -11,10 +11,10 @@ dnf() { echo "unexpected DNF call $*" >&2; return 1; }
 hytr_dependencies server reverse-hy2
 hytr_dependencies gateway reverse-hy2
 echo 'PASS Rocky prepared RPM inventory, both Link roles, no DNF calls'
-for name in trusttunnel_endpoint trusttunnel_endpoint.sig; do
+for name in trusttunnel_endpoint; do
     install -m 755 "/ci/official/$name" /usr/local/bin/
 done
-sha256sum /usr/local/bin/trusttunnel_endpoint{,.sig} >/tmp/foreign.sha256
+sha256sum /usr/local/bin/trusttunnel_endpoint >/tmp/foreign.sha256
 env ASSUME_YES=1 PORT=8443 DOMAIN=hy-server.test CERT_SELF_SIGNED=1 USERS='gw phone' APP_DNS=cloudflare TT_VERSION=v1.3.1 \
     bash /ci/hytr.sh install server </dev/null || { tail -n 40 /var/log/hytr/install/*.log; exit 1; }
 systemctl is-active --quiet trusttunnel nginx
@@ -31,4 +31,4 @@ test ! -e /opt/trusttunnel
 test ! -e /usr/local/sbin/hytr
 sha256sum -c /tmp/foreign.sha256
 rpm -q wireguard-tools nginx
-echo 'PASS Rocky native Direct TT clean install, signed reuse, HTTPS, UDP listener, no-op and removal'
+echo 'PASS Rocky native Direct TT clean install, approved hash-pinned reuse, HTTPS, UDP listener, no-op and removal'

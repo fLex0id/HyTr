@@ -8,7 +8,7 @@ def assemble_core(root: Path, components: dict) -> str:
     ui = (directory / "ui.sh").read_text(encoding="utf-8")
     core = (directory / "core.sh.in").read_text(encoding="utf-8")
     tokens = {
-        "@TT_TAG@": components["trusttunnel-server"]["tag"],
+        "@TT_TAG@": "v" + components["trusttunnel-server"]["runtime_version"],
         "@TTC_TAG@": components["trusttunnel-client"]["tag"],
         "@SB_TAG@": components["sing-box"]["tag"],
     }

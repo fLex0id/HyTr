@@ -41,6 +41,13 @@ CLIENT_CONFIG_PATH = "/opt/trusttunnel_client/trusttunnel_client.toml"
 
 # Prior state only, from v0.4.6 and the verified 52348928368 native kits.
 PRIOR_LOCK = "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53"
+PRIOR_LOCK_047 = "eee801942a8440135ac05f20d46988b68d55726dda0153b79ef2aeb9bd142a2a"
+# Original signed server: exact v0.4.7 asset, for migration/rollback only.
+ORIGINAL_TT_SERVER = {'assets': {'linux-aarch64': {'executable_sha256': 'f089cbc3a16600a5d04431b0baaae8d603b41ccd13952da9a52366e4bd603ae9', 'name': 'trusttunnel-v1.3.1-linux-aarch64.tar.gz', 'sha256': 'b82795893d50ea1ffe92fe5712d14282a024e87ee968cca25afdc4cb0aae6238', 'url': 'https://github.com/TrustTunnel/TrustTunnel/releases/download/v1.3.1/trusttunnel-v1.3.1-linux-aarch64.tar.gz'}, 'linux-x86_64': {'executable_sha256': '70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767', 'name': 'trusttunnel-v1.3.1-linux-x86_64.tar.gz', 'sha256': '29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97', 'url': 'https://github.com/TrustTunnel/TrustTunnel/releases/download/v1.3.1/trusttunnel-v1.3.1-linux-x86_64.tar.gz'}}, 'binary': 'trusttunnel_endpoint', 'evidence': 'https://github.com/fLex0id/HyTr/actions/runs/48844387525', 'format': 'tar.gz', 'gpg_fingerprint': '28645AC9776EC4C00BCE2AFC0FE641E7235E2EC6', 'gpg_key': 'src/keys/adguard-trusttunnel.asc', 'kind': 'official', 'release_repo': 'TrustTunnel/TrustTunnel', 'role_modes': {'server': ['direct-tt', 'direct-hy2', 'reverse-hy2']}, 'runtime_version': '1.3.1', 'source_commit': '113cdc89559b9d2698e1477b3d0af89e95c0b7cf', 'source_repo': 'TrustTunnel/TrustTunnel', 'tag': 'v1.3.1', 'verification': 'sha256+gpg', 'version': '1.3.1', 'version_arg': '--version'}
+
+def original_server_digest(arch):
+    return ORIGINAL_TT_SERVER["assets"][platform_of(arch)]["executable_sha256"]
+
 PRIOR_ELF = {
     "linux-x86_64": {
         "hysteria2": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
@@ -61,11 +68,13 @@ def component_accepted(manager, lock, role, mode, arch, *, preapply=False):
     if generation is None:
         return None
     _, record = manager._record(generation, accepted=True)
-    historical = record["lock_sha256"] == PRIOR_LOCK
+    historical = record["lock_sha256"] in (PRIOR_LOCK, PRIOR_LOCK_047)
     if historical or preapply:
         expected = {n: executable_digest(*resolve(lock, n, arch))
                     for n in selected_components(lock, role, mode, arch)}
-        prior = PRIOR_ELF[platform_of(arch)]
+        prior = dict(PRIOR_ELF[platform_of(arch)] if record["lock_sha256"] != PRIOR_LOCK_047 else {})
+        if "trusttunnel-server" in expected:
+            prior["trusttunnel-server"] = original_server_digest(arch)
         # A transaction may describe only a delta. Authenticate the other
         # executable dependencies too, before role_apply can execute them.
         live = {}
@@ -77,7 +86,7 @@ def component_accepted(manager, lock, role, mode, arch, *, preapply=False):
             if historical or key in expected:
                 path = manager.manifest[key][0]
                 manager._dir(path.parent)
-                live[key] = manager._metadata(path)
+                live[key] = manager._metadata(path, missing=True) if entry["new"] is None else manager._metadata(path)
                 tx_require(manager._matches(live[key], entry["new"], timestamp=False),
                            "accepted generation drift: " + key)
         for key in expected:
@@ -103,7 +112,7 @@ def component_role_manifest(lock, role, mode, arch):
         path, unit = component_path(name, component), service_for(name)
         files[name] = (path, 0o755, 0, 0, unit)
         executables[unit] = path
-        if component["verification"] == "sha256+gpg":
+        if component["verification"] == "sha256+gpg" or name == "trusttunnel-server":
             files[name + "-sig"] = (path.with_name(path.name + ".sig"), 0o644, 0, 0, None)
             files[name + "-version"] = (path.parent / "VERSION", 0o644, 0, 0, None)
     # The versioned r1 -> r2 ExecStart transition is a managed journal
@@ -514,7 +523,7 @@ def component_sources(lock, names, arch, manager, consent):
         component, asset = resolve(lock, item, arch)
         target = manager.manifest[item][0]
         paths = [target]
-        if component["kind"] == "official":
+        if component["kind"] == "official" or item == "trusttunnel-server":
             executable = "hysteria" if item == "hysteria2" else component["binary"]
             paths.extend(Path(d) / executable for d in ("/usr/bin", "/usr/local/bin"))
         for path in dict.fromkeys(paths):
@@ -582,7 +591,11 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
                        "missing installed component; use installation/migration: " + item)
         elif old["sha256"] != expected:
             tx_require(item in requested, "unapproved dependency; update complete compatible set: " + item)
-            authorized = (old["sha256"] == PRIOR_ELF[platform_of(arch)].get(item)
+            original_server = item == "trusttunnel-server" and old["sha256"] == original_server_digest(arch)
+            if original_server:
+                manager._metadata(path.with_name(path.name + ".sig"))
+                verify_signature(path, key, ADGUARD_FPR)
+            authorized = (original_server or old["sha256"] == PRIOR_ELF[platform_of(arch)].get(item)
                           or (item == "hysteria2" and component_legacy_hysteria(arch, work, old["sha256"]))
                           or (item == "sing-box" and component_legacy_singbox(arch, work, old["sha256"])))
             tx_require(authorized, "unknown installed identity; authorized migration required: " + item)
@@ -608,17 +621,23 @@ def component_prepare_update(lock, role, mode, arch, name, work, manager, bootst
                 os.fchmod(sigfd, 0o600)
             finally:
                 os.close(sigfd)
+            staged[item + "-sig"] = (signature, digest(signature))
+        elif item == "trusttunnel-server":
+            staged[item + "-sig"] = (None, None)
+        if component["verification"] == "sha256+gpg" or item == "trusttunnel-server":
             version = binary.parent / "VERSION"
             vfd = os.open(version, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
             with os.fdopen(vfd, "w", encoding="utf-8") as stream:
                 os.fchmod(stream.fileno(), 0o600)
                 stream.write(component["tag"] + "\n")
-            staged[item + "-sig"] = (signature, digest(signature))
             staged[item + "-version"] = (version, digest(version))
         if item not in requested:
             for field, (_, checksum) in staged.items():
                 target, filemode, uid, gid, _ = manager.manifest[field]
                 current = manager._metadata(target, missing=True)
+                if checksum is None:
+                    tx_require(current is None, "unexpected unselected signature sidecar: " + field)
+                    continue
                 tx_require(current is not None and current["sha256"] == checksum
                            and (current["mode"], current["uid"], current["gid"]) == (filemode, uid, gid),
                            "unapproved unselected dependency metadata: " + field)
@@ -636,6 +655,9 @@ def component_manager(lock, role, mode, arch, *, services=None, health=None, fau
         role + ":" + mode + ":" + platform_of(arch), EMBEDDED_LOCK_SHA256,
         state_validator=component_lifecycle, new_attrs=component_new_attrs, fault=fault)
     manager.prior_lock = PRIOR_LOCK
+    manager.other_prior_locks = (PRIOR_LOCK_047,)
+    if role == "server" and lock["components"]["trusttunnel-server"]["kind"] == "patched":
+        manager.removable_sidecars = frozenset({"trusttunnel-server-sig"})
     if "hytr-client-unit" in files and isinstance(services, SystemdComponentServices):
         services.legacy_client = component_legacy_client(manager, arch)
     return manager
@@ -772,7 +794,10 @@ def component_reuse_link_bootstrap(lock, role, mode, arch, manager):
     if record["lock_sha256"] != EMBEDDED_LOCK_SHA256:
         return False
     entries = {entry["key"]: entry["new"] for entry in record["entries"]}
-    required = set(manager.manifest) - {"hytr-client-unit"}
+    required = set(manager.manifest) - {"hytr-client-unit"} - manager.removable_sidecars
+    for key in manager.removable_sidecars:
+        if manager._metadata(manager.manifest[key][0], missing=True) is not None:
+            return False
     if not required <= entries.keys():
         return False
     for key in sorted(required):
@@ -842,14 +867,34 @@ def component_explicit_rollback(lock, role, mode, arch, *, services=None, health
     tx_require(manager._index()["accepted"] is not None, "no retained accepted generation")
     with component_work(manager) as work:
         approved = component_prepare_update(lock, role, mode, arch, None, work, manager, consent=True)
+        original = {}
+        if role == "server" and lock["components"]["trusttunnel-server"]["kind"] == "patched":
+            old_lock = {"components": {"trusttunnel-server": ORIGINAL_TT_SERVER}}
+            # Use the pinned official archive + independent upstream signature.
+            key = work / ADGUARD_KEY
+            binary = prepare(old_lock, "trusttunnel-server", arch, work / "original-server",
+                             native=False, root=work)
+            original = {"trusttunnel-server": digest(binary),
+                        "trusttunnel-server-sig": digest(binary.with_name(binary.name + ".sig")),
+                        "trusttunnel-server-version": hashlib.sha256(b"v1.3.1\n").hexdigest()}
         def authorize(record, replacements):
             prior = PRIOR_ELF[platform_of(arch)]
             for entry in record["entries"]:
                 key, old = entry["key"], entry["old"]
                 _, mode_bits, uid, gid, _ = manager.manifest[key]
-                if (key not in approved or old["sha256"] not in (approved[key][1], prior.get(key))
+                if key not in approved:
+                    return False
+                if old is None:
+                    if key not in manager.removable_sidecars or approved[key] != (None, None):
+                        return False
+                    continue
+                if (old["sha256"] not in (approved[key][1], prior.get(key), original.get(key))
                         or (old["mode"], old["uid"], old["gid"]) != (mode_bits, uid, gid)):
                     return False
+            # A historical signed server rollback cannot restore mixed metadata.
+            if original and any(e["key"] == "trusttunnel-server" and e["old"]["sha256"] == original["trusttunnel-server"]
+                                for e in record["entries"]):
+                return all(key in replacements and replacements[key][1] == checksum for key, checksum in original.items())
             return True
         return manager.rollback(authorize)
 

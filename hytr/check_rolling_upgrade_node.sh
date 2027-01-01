@@ -40,7 +40,7 @@ if [[ $mode == initialize ]]; then
     py_install
     getent group hytr-link >/dev/null || groupadd -r hytr-link
     id hytr-link >/dev/null 2>&1 || useradd -r -M -g hytr-link -s /usr/sbin/nologin hytr-link
-    test -d /ci/0.4.6
+    test -d /ci/0.4.7
     install -m 755 /ci/curl.py /usr/local/bin/curl
     exec 9>/run/hytr.lock
     flock -n 9
@@ -65,7 +65,7 @@ conf_load
 os_detect
 case "$mode" in
     server)
-        conf_set DOMAIN vpn-ci.test DECOY_DOMAIN '' PORT 18443 APP_DNS cloudflare THEME studio AUTH_CODE 404 IPV6_EGRESS 0 EGRESS_IP '' TT_VERSION "$TT_PINNED" CERT_CLIENT self
+        conf_set DOMAIN vpn-ci.test DECOY_DOMAIN '' PORT 18443 APP_DNS cloudflare THEME studio AUTH_CODE 404 IPV6_EGRESS 0 EGRESS_IP 93.184.216.36 TT_VERSION "$TT_PINNED" CERT_CLIENT self
         cert_self
         creds add ci >/dev/null
         srv_apply
@@ -87,7 +87,7 @@ case "$mode" in
         install -m 644 /etc/tt/fixture/cert.pem "$anchors/hytr-ci.crt"
         install -m 644 /ci/doh-ca.crt "$anchors/hytr-ci-doh.crt"
         "${trust[@]}" >/dev/null
-        conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN :: HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
+        conf_set HY_HOST gw-ci.test HY_PORT 18446 HY_MODE salamander HY_LISTEN 8.8.8.10 HY_CERT /etc/tt/fixture/cert.pem HY_KEY /etc/tt/fixture/key.pem HY_CERT_MODE external PIN_MODE pin DOH custom DOH_URL https://93.184.216.34:18444/dns-query RU_DIRECT 0 UDP_MODE tunnel
         py hy init ci
         printf '# retained direct\nlocal-only.example\n' >/etc/tt/ru-direct.list
         printf '// retained tunnel\nremote-only.example\n' >/etc/tt/ru-proxy.list

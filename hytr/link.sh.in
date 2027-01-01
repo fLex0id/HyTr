@@ -182,6 +182,16 @@ hytr_link_upgrade_apply() {
     hytr_hysteria_matches || update=1
   fi
   if [[ $(role) == gateway ]] && ! hytr_singbox_matches; then update=1; fi
+  if [[ $(role) == server ]]; then
+    local expected actual
+    case $(arch) in
+      x86_64) expected=$HYTR_TT_HASH_X86_64 ;;
+      aarch64) expected=$HYTR_TT_HASH_AARCH64 ;;
+      *) return 1 ;;
+    esac
+    actual=$(sha256sum /opt/trusttunnel/trusttunnel_endpoint) || return 1
+    [[ ${actual%% *} == "$expected" && ! -L /opt/trusttunnel/trusttunnel_endpoint ]] || update=1
+  fi
   if (( ! update )); then role_apply; return; fi
   if hytr_is_link; then hytr_link_check || { err "Для обновления требуется работающий межсерверный транспорт"; return 1; }; fi
   # Pre-journal installations must authenticate legacy files before use.

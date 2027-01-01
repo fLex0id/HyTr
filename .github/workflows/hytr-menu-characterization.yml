@@ -1,7 +1,7 @@
 name: HYTR menu characterization
 on:
   push:
-    branches: [feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor, feature/central-health-monitor, feature/hytr-0.4.7]
+    branches: [feature/hytr-0.4.0, feature/hytr-0.4.1, feature/hytr-0.4.2, feature/hytr-0.4.4, feature/passive-health-monitor, feature/central-health-monitor, feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths:
       - '.github/scripts/hytr-menu-transitions.py'
       - '.github/workflows/hytr-menu-characterization.yml'
@@ -44,7 +44,7 @@ jobs:
       - name: Compare frozen CLI, renderer contracts and approved component lock
         run: |
           set -euo pipefail
-          echo "eee801942a8440135ac05f20d46988b68d55726dda0153b79ef2aeb9bd142a2a  components.lock.json" | sha256sum -c
+          echo "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d  components.lock.json" | sha256sum -c
           python3 build/component_registry.py check
           python3 tests/baseline/compare_cli.py "$RUNNER_TEMP/reference.sh" dist/hytr.sh --version "$(cat hytr/VERSION)" --save-baseline "$RUNNER_TEMP/reference.json"
           cmp tests/baseline/0.3.6/cli.json "$RUNNER_TEMP/reference.json"

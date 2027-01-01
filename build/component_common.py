@@ -86,9 +86,11 @@ def validate(data):
         require(kind in ("official", "patched"), f"{name}: unknown kind")
         if name == "hytr-client":
             require(kind == "patched", "HYTR client must not silently become official")
-        elif name != "hysteria2":
+        elif name not in ("hysteria2", "trusttunnel-server"):
             require(kind == "official", f"{name}: expected official")
-        signed = name in ("trusttunnel-server", "trusttunnel-client")
+        signed = name in ("trusttunnel-server", "trusttunnel-client") and kind == "official"
+        if name == "trusttunnel-server" and kind == "patched":
+            require(c.get("format") == "binary" and c.get("source_repo") == "TrustTunnel/TrustTunnel", "patched server source or format")
         expected = FIELDS | (PATCH_FIELDS if kind == "patched" else set()) | (GPG_FIELDS if signed else set())
         fields(c, expected, name)
         require(c["verification"] == ("sha256+gpg" if signed else "sha256"), f"{name}: verification policy")

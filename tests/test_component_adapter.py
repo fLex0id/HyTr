@@ -27,6 +27,7 @@ class AdapterTests(unittest.TestCase):
         manager = Mock()
         manager.manifest, units = m.component_role_manifest(self.lock, role, mode, arch)
         manager.units = tuple(units)
+        manager.removable_sidecars = frozenset()
         manager._index.return_value = {"accepted": "g-" + "0"*32, "pending": None}
         entries = []
         for name in m.selected_components(self.lock, role, mode, arch):
@@ -238,7 +239,10 @@ class AdapterTests(unittest.TestCase):
         m = self.m
         from unittest.mock import Mock
         manager = Mock()
-        manager.manifest, _ = m.component_role_manifest(self.lock, "server", "direct-tt", "amd64")
+        import copy
+        lock = copy.deepcopy(self.lock)
+        lock["components"]["trusttunnel-server"] = m.ORIGINAL_TT_SERVER
+        manager.manifest, _ = m.component_role_manifest(lock, "server", "direct-tt", "amd64")
         data = b"fixture-approved"
         manager._metadata.return_value = {"sha256": hashlib.sha256(data).hexdigest(),
                                           "mode": 0o755, "uid": 0, "gid": 0}
@@ -252,7 +256,7 @@ class AdapterTests(unittest.TestCase):
                 sig.chmod(0o666)
                 return p
             with patch.object(m, "prepare", side_effect=prepared):
-                result = m.component_prepare_update(self.lock, "server", "direct-tt", "amd64",
+                result = m.component_prepare_update(lock, "server", "direct-tt", "amd64",
                                                     None, Path(d), manager)
             for name in ("trusttunnel-server-sig", "trusttunnel-server-version"):
                 path, expected = result[name]

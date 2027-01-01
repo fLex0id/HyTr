@@ -125,6 +125,7 @@ def inspect_component(lock, name, arch, action, work):
               "approved_asset_sha256": asset["sha256"],
               "verification": component["verification"], "path": str(path)}
     expected = asset["sha256"] if component["format"] == "binary" else None
+    result["kind"] = component["kind"]
     if action in ("check", "verify") and (action == "check" or expected is None):
         # Official archive SHA is NOT an installed binary SHA. Derive the
         # expected executable from a fresh authenticated approved archive.

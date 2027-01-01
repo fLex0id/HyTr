@@ -32,13 +32,13 @@ if [[ ! -e /var/lib/tt/component-transactions/index.json ]]; then
   old_inode=$(stat -c %i /opt/trusttunnel/VERSION)
   hytr_components_update trusttunnel-server
   [[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
-  [[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
+  [[ $(cat /opt/trusttunnel/VERSION) == hytr-server-v1.3.1-r1 ]]
   [[ $(stat -c %i /opt/trusttunnel/VERSION) != "$old_inode" ]]
   [[ $(systemctl show -p MainPID --value trusttunnel.service) == "$pid" ]]
   echo "PASS D3 actual historical VERSION regeneration; trusted executable unchanged, no restart"
 else
   [[ $(stat -c %a /opt/trusttunnel/VERSION) == 644 ]]
-  [[ $(cat /opt/trusttunnel/VERSION) == v1.3.1 ]]
+  [[ $(cat /opt/trusttunnel/VERSION) == hytr-server-v1.3.1-r1 ]]
   python3 - <<'PY'
 import json
 from pathlib import Path
