@@ -73,7 +73,7 @@ args=()
 while (( \$# )); do
     case "\$1" in
         -target|--target) shift 2 ;;
-        --target=*|*/self-contained/rcrt1.o|*/self-contained/crti.o|*/self-contained/crtbeginS.o|*/self-contained/crtendS.o|*/self-contained/crtn.o) shift ;;
+        --target=*|*/self-contained/crt1.o|*/self-contained/Scrt1.o|*/self-contained/crtbegin.o|*/self-contained/crtend.o|*/self-contained/rcrt1.o|*/self-contained/crti.o|*/self-contained/crtbeginS.o|*/self-contained/crtendS.o|*/self-contained/crtn.o) shift ;;
         *) args+=("\$1"); shift ;;
     esac
 done
