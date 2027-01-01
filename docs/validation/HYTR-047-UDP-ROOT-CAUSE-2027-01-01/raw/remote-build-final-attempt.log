@@ -1,0 +1,6 @@
+   Compiling trusttunnel_endpoint v0.0.0 (/var/tmp/hytr-final-26047/build-work/assets/server-src/endpoint)
+    Finished `release` profile [optimized] target(s) in 17.92s
+   Compiling trusttunnel v0.1.0 (/var/tmp/hytr-final-26047/build-work/assets/server-src/lib)
+   Compiling trusttunnel_endpoint v0.0.0 (/var/tmp/hytr-final-26047/build-work/assets/server-src/endpoint)
+   Compiling trusttunnel_endpoint_tools v0.1.0 (/var/tmp/hytr-final-26047/build-work/assets/server-src/tools)
+    Finished `release` profile [optimized] target(s) in 49.78s

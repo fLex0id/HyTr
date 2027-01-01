@@ -1,0 +1,37 @@
+--- a/lib/src/udp_forwarder.rs
++++ b/lib/src/udp_forwarder.rs
+@@ -31,6 +31,7 @@
+     shared: Arc<MultiplexerShared>,
+     wake_rx: sync::mpsc::Receiver<()>,
+     pending_closures: LinkedList<(forwarder::UdpDatagramMeta, io::Error)>,
++    receive_buffer: Vec<u8>,
+     parent_id_chain: log_utils::IdChain<u64>,
+ }
+ 
+@@ -65,6 +66,7 @@
+             shared: shared.clone(),
+             wake_rx,
+             pending_closures: Default::default(),
++            receive_buffer: Vec::new(),
+             parent_id_chain: id,
+         }),
+         Box::new(MultiplexerSink { shared, wake_tx }),
+@@ -108,12 +110,15 @@
+             .get(meta)
+             .map(|conn| conn.socket.clone())?;
+ 
+-        let mut buffer = Vec::with_capacity(net_utils::MAX_UDP_PAYLOAD_SIZE);
+-        match socket.try_recv_buf(&mut buffer) {
++        // Keep the full-size receive storage across reads. Retain only the
++        // actual payload when ownership passes to the next stage.
++        self.receive_buffer.clear();
++        self.receive_buffer.reserve(net_utils::MAX_UDP_PAYLOAD_SIZE);
++        match socket.try_recv_buf(&mut self.receive_buffer) {
+             Ok(_) => Some(forwarder::UdpDatagramReadStatus::Read(
+                 forwarder::UdpDatagram {
+                     meta: meta.reversed(),
+-                    payload: Bytes::from(buffer),
++                    payload: Bytes::copy_from_slice(&self.receive_buffer),
+                 },
+             )),
+             Err(e) if e.kind() == ErrorKind::WouldBlock => None,

@@ -1,0 +1,16 @@
+{
+  "valid": true,
+  "error": null,
+  "stage": "A1",
+  "rate": 200,
+  "tx_mbps": 200.0011035645467,
+  "rx_mbps": 48.19184321278954,
+  "loss_pct": 75.53333164401573,
+  "rx_packets": 353519,
+  "lost_packets": 268274,
+  "receiver_drops": 0,
+  "protocol_deltas": {
+    "HTTP2": 102967694
+  },
+  "stable_services": true
+}

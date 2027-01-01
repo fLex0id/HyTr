@@ -1,0 +1,21 @@
+{
+  "installer_version": "0.4.7",
+  "revision": "f9996628492350725ebc59610e59a61b5bcf5e0e",
+  "artifact_run": 52622734249,
+  "artifact_id": 18188415518,
+  "zip_sha256": "bf5d9018a0f25204df6111855320a29c6e4f631d9256dc730d2e51dc876d64fd",
+  "common_sha256": {
+    "hytr-transport": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+    "sing-box": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+    "trusttunnel-client": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826"
+  },
+  "generator_sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+  "server_sha256": {
+    "A": "ea9289ce525fd4154aea776d15cc37fec0167580887bf08b7f33fdfc113c8fb6",
+    "B": "eb25ab3ded3b7dae08d03913c59f2e1cfe5a6379a3a3622b50f6648688d98a78"
+  },
+  "installer_sha256": "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda",
+  "installer_revision": "b0e599b5ac2b6116653f0c1d2ababf48c56a4b97",
+  "upstream_trusttunnel_revision": "113cdc89559b9d2698e1477b3d0af89e95c0b7cf",
+  "h2_version": "0.3.27"
+}

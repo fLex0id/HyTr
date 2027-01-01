@@ -1,0 +1,8 @@
+/home/runner/work/HyTr/HyTr/out/A/trusttunnel_endpoint: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, for GNU/Linux 3.2.0, BuildID[sha1]=fe3a872f6d73fa46d8cdf159ec0b4d0bc3ba77e3, stripped
+	linux-vdso.so.1 (0x00007fb5e4ced000)
+	libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1 (0x00007fb5e39c8000)
+	libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6 (0x00007fb5e38df000)
+	libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6 (0x00007fb5e3600000)
+	/lib64/ld-linux-x86-64.so.2 (0x00007fb5e4cef000)
+1.3.1
+GLIBC_2.38

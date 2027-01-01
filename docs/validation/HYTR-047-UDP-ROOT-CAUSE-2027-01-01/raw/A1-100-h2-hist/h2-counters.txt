@@ -1,0 +1,91 @@
+
+drop
+# event histogram
+#
+# trigger info: hist:keys=wanted,granted:vals=hitcount:sort=hitcount:size=2048 [active]
+#
+
+{ wanted:       1100, granted:        172 } hitcount:     100298
+
+Totals:
+    Hits: 100298
+    Entries: 1
+    Dropped: 0
+
+sent
+# event histogram
+#
+# trigger info: hist:keys=wanted:vals=hitcount:sort=hitcount:size=2048 [active]
+#
+
+{ wanted:         44 } hitcount:          1
+{ wanted:       1100 } hitcount:     100274
+
+Totals:
+    Hits: 100275
+    Entries: 2
+    Dropped: 0
+
+send_err
+# event histogram
+#
+# trigger info: hist:keys=wanted:vals=hitcount:sort=hitcount:size=2048 [active]
+#
+
+
+Totals:
+    Hits: 0
+    Entries: 0
+    Dropped: 0
+
+capacity
+# event histogram
+#
+# trigger info: hist:keys=cap.log2,stream_win.log2,conn_avail.log2:vals=hitcount:sort=hitcount:size=4096 if caller2==2447 [active]
+#
+
+{ cap: ~ 2^6 , stream_win: ~ 2^17, conn_avail: ~ 2^1  } hitcount:          1
+{ cap: ~ 2^11, stream_win: ~ 2^12, conn_avail: ~ 2^1  } hitcount:          7
+{ cap: ~ 2^11, stream_win: ~ 2^13, conn_avail: ~ 2^1  } hitcount:         56
+{ cap: ~ 2^8 , stream_win: ~ 2^12, conn_avail: ~ 2^1  } hitcount:        135
+{ cap: ~ 2^8 , stream_win: ~ 2^13, conn_avail: ~ 2^1  } hitcount:        145
+{ cap: ~ 2^11, stream_win: ~ 2^14, conn_avail: ~ 2^1  } hitcount:        224
+{ cap: ~ 2^8 , stream_win: ~ 2^14, conn_avail: ~ 2^1  } hitcount:        603
+{ cap: ~ 2^11, stream_win: ~ 2^15, conn_avail: ~ 2^1  } hitcount:        901
+{ cap: ~ 2^8 , stream_win: ~ 2^15, conn_avail: ~ 2^1  } hitcount:       2265
+{ cap: ~ 2^8 , stream_win: ~ 2^8 , conn_avail: ~ 2^1  } hitcount:       3025
+{ cap: ~ 2^8 , stream_win: ~ 2^16, conn_avail: ~ 2^1  } hitcount:       9987
+{ cap: ~ 2^11, stream_win: ~ 2^16, conn_avail: ~ 2^1  } hitcount:      14275
+{ cap: ~ 2^8 , stream_win: ~ 2^17, conn_avail: ~ 2^1  } hitcount:      84138
+{ cap: ~ 2^11, stream_win: ~ 2^17, conn_avail: ~ 2^1  } hitcount:      84811
+
+Totals:
+    Hits: 200573
+    Entries: 14
+    Dropped: 0
+
+stream_update
+# event histogram
+#
+# trigger info: hist:keys=increment.log2:vals=hitcount,increment:sort=hitcount:size=2048 [active]
+#
+
+{ increment: ~ 2^17 } hitcount:       1671  increment:  110286044
+
+Totals:
+    Hits: 1671
+    Entries: 1
+    Dropped: 0
+
+conn_update
+# event histogram
+#
+# trigger info: hist:keys=increment.log2:vals=hitcount,increment:sort=hitcount:size=2048 [active]
+#
+
+{ increment: ~ 2^23 } hitcount:         27  increment:  117402421
+
+Totals:
+    Hits: 27
+    Entries: 1
+    Dropped: 0

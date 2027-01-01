@@ -1,0 +1,23 @@
+TrustTunnel/TrustTunnel@113cdc89559b9d2698e1477b3d0af89e95c0b7cf
+fLex0id/HyTr@f9996628492350725ebc59610e59a61b5bcf5e0e  run=52622734249  attempt=1
+TRUSTTUNNEL_VERSION=1.3.1
+CARGO_PROFILE_RELEASE_DEBUG=0
+CARGO_PROFILE_RELEASE_STRIP=symbols
+rustc 1.95.0 (59807616e 2026-04-14)
+binary: rustc
+commit-hash: 59807616e1fa2540724bfbac14d7976d7e4a3860
+commit-date: 2026-04-14
+host: x86_64-unknown-linux-gnu
+release: 1.95.0
+LLVM version: 22.1.2
+cargo 1.95.0 (f2d3ce0bd 2026-03-21)
+cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Copyright (C) 2023 Free Software Foundation, Inc.
+This is free software; see the source for copying conditions.  There is NO
+warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+glibc 2.39
+1722c4a6806777498881002c3ed5cc34f5daa54811ba8b3ea19192ea71a66402  Cargo.lock
+├── h2 v0.3.27
+A: cargo build --frozen --release --bin trusttunnel_endpoint
+B: cargo build --frozen --release --bin trusttunnel_endpoint

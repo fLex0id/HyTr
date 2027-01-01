@@ -1,0 +1,28 @@
+
+stage/exit/A/tt-server:     file format elf64-x86-64
+
+
+Disassembly of section .text:
+
+0000000000702ae3 <.text+0x60b163>:
+  702ae3:	ff 15 0f 1b ba 00    	call   *0xba1b0f(%rip)        # 0x12a45f8
+  702ae9:	bf e4 ff 00 00       	mov    $0xffe4,%edi
+  702aee:	be 01 00 00 00       	mov    $0x1,%esi
+  702af3:	ff 15 3f 3d ba 00    	call   *0xba3d3f(%rip)        # 0x12a6838
+  702af9:	48 85 c0             	test   %rax,%rax
+  702afc:	0f 84 77 04 00 00    	je     0x702f79
+  702b02:	48 c7 84 24 30 01 00 	movq   $0xffe4,0x130(%rsp)
+  702b09:	00 e4 ff 00 00 
+  702b0e:	48 89 84 24 38 01 00 	mov    %rax,0x138(%rsp)
+  702b15:	00 
+  702b16:	48 c7 84 24 40 01 00 	movq   $0x0,0x140(%rsp)
+  702b1d:	00 00 00 00 00 
+  702b22:	48 8b 8c 24 10 01 00 	mov    0x110(%rsp),%rcx
+  702b29:	00 
+  702b2a:	48 83 c1 10          	add    $0x10,%rcx
+  702b2e:	48 8d 94 24 30 01 00 	lea    0x130(%rsp),%rdx
+  702b35:	00 
+  702b36:	be 01 00 00 00       	mov    $0x1,%esi
+  702b3b:	48 89 cf             	mov    %rcx,%rdi
+  702b3e:	e8                   	.byte 0xe8
+  702b3f:	ad                   	lods   %ds:(%rsi),%eax

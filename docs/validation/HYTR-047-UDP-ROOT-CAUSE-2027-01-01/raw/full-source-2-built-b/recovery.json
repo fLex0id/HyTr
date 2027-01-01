@@ -1,0 +1,7 @@
+{
+  "tcp_fail_closed": true,
+  "udp_fail_closed": true,
+  "dns_fail_closed": true,
+  "restored": true,
+  "seconds_until_successful_probe_batch": 0.329
+}

@@ -1,0 +1,70 @@
+c42d9eca90fe3daedb28b7020fee766ca7abb8cb6267808c7400c13f3bbacf60
+
+sys_enter_mmap
+# event histogram
+#
+# trigger configured
+#
+
+{ len:      65536, flags:         34 } hitcount:          1
+{ len:      40960, flags:         34 } hitcount:          1
+{ len:      20480, flags:         34 } hitcount:          2
+{ len:      28672, flags:         34 } hitcount:          2
+{ len:      69632, flags:         34 } hitcount:          6
+{ len:       4096, flags:         34 } hitcount:         26
+{ len:      32768, flags:         34 } hitcount:         66
+{ len:      16384, flags:         34 } hitcount:       2844
+{ len:      12288, flags:         34 } hitcount:      23645
+{ len:       8192, flags:         34 } hitcount:      97869
+
+Totals:
+    Hits: 124462
+    Entries: 10
+    Dropped: 0
+
+sys_enter_munmap
+# event histogram
+#
+# trigger configured
+#
+
+{ len:      20480 } hitcount:          1
+{ len:      28672 } hitcount:          1
+{ len:      69632 } hitcount:          6
+{ len:       4096 } hitcount:         21
+{ len:      32768 } hitcount:         65
+{ len:      16384 } hitcount:       2842
+{ len:      12288 } hitcount:      23645
+{ len:       8192 } hitcount:      97864
+
+Totals:
+    Hits: 124445
+    Entries: 8
+    Dropped: 0
+
+sys_enter_madvise
+# event histogram
+#
+# trigger configured
+#
+
+
+Totals:
+    Hits: 0
+    Entries: 0
+    Dropped: 0
+
+sys_enter_futex
+# event histogram
+#
+# trigger configured
+#
+
+{ op:        128 } hitcount:       1153
+{ op:        137 } hitcount:      13570
+{ op:        129 } hitcount:      27285
+
+Totals:
+    Hits: 42008
+    Entries: 3
+    Dropped: 0

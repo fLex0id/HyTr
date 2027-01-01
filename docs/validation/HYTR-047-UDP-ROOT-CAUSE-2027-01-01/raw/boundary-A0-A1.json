@@ -1,0 +1,108 @@
+{
+  "earlier": "A0",
+  "later": "A1",
+  "candidate_rates": [
+    200
+  ],
+  "confirmed_rates": [
+    200
+  ],
+  "initial_left": [
+    {
+      "valid": true,
+      "error": null,
+      "stage": "A0",
+      "rate": 100,
+      "tx_mbps": 100.000185318792,
+      "rx_mbps": 99.9999253330546,
+      "loss_pct": 0,
+      "rx_packets": 176886,
+      "lost_packets": 0,
+      "receiver_drops": 0,
+      "protocol_deltas": {},
+      "stable_services": true
+    },
+    {
+      "valid": true,
+      "error": null,
+      "stage": "A0",
+      "rate": 200,
+      "tx_mbps": 199.9996720120481,
+      "rx_mbps": 200.00010933357387,
+      "loss_pct": 0,
+      "rx_packets": 353773,
+      "lost_packets": 0,
+      "receiver_drops": 0,
+      "protocol_deltas": {},
+      "stable_services": true
+    }
+  ],
+  "initial_right": [
+    {
+      "valid": true,
+      "error": null,
+      "stage": "A1",
+      "rate": 100,
+      "tx_mbps": 99.99800283309723,
+      "rx_mbps": 99.02052742328424,
+      "loss_pct": 0.973392799606573,
+      "rx_packets": 176884,
+      "lost_packets": 1722,
+      "receiver_drops": 0,
+      "protocol_deltas": {
+        "HTTP2": 210369009
+      },
+      "stable_services": true
+    },
+    {
+      "valid": true,
+      "error": null,
+      "stage": "A1",
+      "rate": 200,
+      "tx_mbps": 200.0011035645467,
+      "rx_mbps": 48.19184321278954,
+      "loss_pct": 75.53333164401573,
+      "rx_packets": 353519,
+      "lost_packets": 268274,
+      "receiver_drops": 0,
+      "protocol_deltas": {
+        "HTTP2": 102967694
+      },
+      "stable_services": true
+    }
+  ],
+  "repeat_left": {
+    "200": {
+      "valid": true,
+      "error": null,
+      "stage": "A0",
+      "rate": 200,
+      "tx_mbps": 199.9992320190459,
+      "rx_mbps": 199.99903199761226,
+      "loss_pct": 0,
+      "rx_packets": 353771,
+      "lost_packets": 0,
+      "receiver_drops": 0,
+      "protocol_deltas": {},
+      "stable_services": true
+    }
+  },
+  "repeat_right": {
+    "200": {
+      "valid": true,
+      "error": null,
+      "stage": "A1",
+      "rate": 200,
+      "tx_mbps": 199.99969348232136,
+      "rx_mbps": 53.96659407794715,
+      "loss_pct": 72.12774911104897,
+      "rx_packets": 350842,
+      "lost_packets": 255382,
+      "receiver_drops": 0,
+      "protocol_deltas": {
+        "HTTP2": 113776513
+      },
+      "stable_services": true
+    }
+  }
+}

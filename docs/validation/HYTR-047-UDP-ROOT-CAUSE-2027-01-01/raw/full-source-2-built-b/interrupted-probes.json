@@ -1,0 +1,19 @@
+{
+  "protocol": "http2",
+  "tcp_ok": false,
+  "tcp_status": 52,
+  "samples": [
+    {
+      "index": 0,
+      "time_ns": 1798824906868175825,
+      "end_ns": 1798824908871081310,
+      "dns": {
+        "error": "timeout"
+      },
+      "rtt": {
+        "error": "timeout"
+      }
+    }
+  ],
+  "dns_at_origin": 0
+}

@@ -1,0 +1,46 @@
+# HELP client_sessions Number of active client sessions
+# TYPE client_sessions gauge
+client_sessions{protocol_type="HTTP2"} 1
+# HELP client_sessions_per_user Number of active client sessions per user
+# TYPE client_sessions_per_user gauge
+client_sessions_per_user{protocol_type="HTTP2",username=""} 0
+client_sessions_per_user{protocol_type="HTTP2",username="ci"} 1
+# HELP inbound_traffic_bytes Total number of bytes uploaded by clients
+# TYPE inbound_traffic_bytes counter
+inbound_traffic_bytes{protocol_type="HTTP2"} 313336703
+# HELP inbound_traffic_bytes_per_user Total number of bytes uploaded per user
+# TYPE inbound_traffic_bytes_per_user counter
+inbound_traffic_bytes_per_user{username="ci"} 313336703
+# HELP outbound_tcp_sockets Number of active outbound TCP connections
+# TYPE outbound_tcp_sockets gauge
+outbound_tcp_sockets 0
+# HELP outbound_traffic_bytes Total number of bytes downloaded by clients
+# TYPE outbound_traffic_bytes counter
+outbound_traffic_bytes{protocol_type="HTTP2"} 1128
+# HELP outbound_traffic_bytes_per_user Total number of bytes downloaded per user
+# TYPE outbound_traffic_bytes_per_user counter
+outbound_traffic_bytes_per_user{username="ci"} 1128
+# HELP outbound_udp_sockets Number of active outbound UDP sockets
+# TYPE outbound_udp_sockets gauge
+outbound_udp_sockets 2
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 29
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 1048576
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 17
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 13983744
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1798822796
+# HELP process_threads Number of OS threads in the process.
+# TYPE process_threads gauge
+process_threads 3
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 25047040

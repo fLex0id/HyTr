@@ -1,0 +1,5 @@
+{
+  "fail_closed": true,
+  "restored": true,
+  "seconds_until_probe_batch_completion": 7.577
+}

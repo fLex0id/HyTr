@@ -1,0 +1,9 @@
+{
+  "stage": "A1",
+  "rate": 200,
+  "payload": 1060,
+  "warmup_s": 2,
+  "measured_s": 15,
+  "window_bytes": 212992,
+  "pace_us": 1000
+}

@@ -1,0 +1,85 @@
+A5-200-pair-a-full2-retry2
+A5-200-pair-a-full2-retry2 {
+  "valid": true,
+  "error": null,
+  "returncode": 0,
+  "after_all_probes_ok": true,
+  "after_path_ok": true,
+  "transport_ok": true,
+  "protocol_deltas": {
+    "HTTP2": 205135859
+  },
+  "capture_ok": true,
+  "receiver_drops": 0,
+  "tx_mbps": 199.99957085368862,
+  "rx_mbps": 96.36174122109155,
+  "loss_pct": 51.769844005130146
+}
+A5-200-pair-a-full3
+A5-200-pair-a-full3 {
+  "valid": true,
+  "error": null,
+  "returncode": 0,
+  "after_all_probes_ok": true,
+  "after_path_ok": true,
+  "transport_ok": true,
+  "protocol_deltas": {
+    "HTTP2": 212826159
+  },
+  "capture_ok": true,
+  "receiver_drops": 0,
+  "tx_mbps": 200.00058915285618,
+  "rx_mbps": 100.31193031071497,
+  "loss_pct": 49.76633797643602
+}
+A5-100-pair-a-full3
+A5-100-pair-a-full3 {
+  "valid": true,
+  "error": null,
+  "returncode": 0,
+  "after_all_probes_ok": true,
+  "after_path_ok": true,
+  "transport_ok": true,
+  "protocol_deltas": {
+    "HTTP2": 186660057
+  },
+  "capture_ok": true,
+  "receiver_drops": 0,
+  "tx_mbps": 100.00103830056189,
+  "rx_mbps": 87.5796008283826,
+  "loss_pct": 12.417732030980776
+}
+A5-200-stock-full4
+A5-200-stock-full4 {
+  "valid": true,
+  "error": null,
+  "returncode": 0,
+  "after_all_probes_ok": true,
+  "after_path_ok": true,
+  "transport_ok": true,
+  "protocol_deltas": {
+    "HTTP2": 56877900
+  },
+  "capture_ok": true,
+  "receiver_drops": 0,
+  "tx_mbps": 199.99981869113125,
+  "rx_mbps": 26.519537799817744,
+  "loss_pct": 86.6972502980209
+}
+A5-100-stock-full4
+A5-100-stock-full4 {
+  "valid": true,
+  "error": null,
+  "returncode": 0,
+  "after_all_probes_ok": true,
+  "after_path_ok": true,
+  "transport_ok": true,
+  "protocol_deltas": {
+    "HTTP2": 161769135
+  },
+  "capture_ok": true,
+  "receiver_drops": 0,
+  "tx_mbps": 100.00048115283685,
+  "rx_mbps": 76.33080700133787,
+  "loss_pct": 23.6302511512275
+}
