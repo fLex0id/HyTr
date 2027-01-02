@@ -1,7 +1,7 @@
 name: HYTR 0.4.8 final exact-ELF comparison
 on:
   push:
-    branches: [feature/hytr-0.4.8]
+    branches: [main, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-final-r18.yml', 'experiments/hytr048_compare.py']
   workflow_dispatch:
 permissions:

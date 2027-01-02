@@ -1,7 +1,7 @@
 name: HYTR 0.4.7 dependency and installation checks
 on:
   push:
-    branches: [feature/hytr-0.4.7, feature/hytr-0.4.8]
+    branches: [main, feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-install-check.yml', 'hytr/check_dependencies.sh']
 permissions:
   contents: read

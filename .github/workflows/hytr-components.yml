@@ -1,7 +1,7 @@
 name: HYTR independent component validation
 on:
   push:
-    branches: [feature/hytr-0.4.0, feature/hytr-0.4.8]
+    branches: [main, feature/hytr-0.4.0, feature/hytr-0.4.8]
     paths:
       - 'components.toml'
       - 'components.lock.json'

@@ -1,7 +1,7 @@
 name: HYTR 0.4.7 Direct Link DNS on Debian arm64
 on:
   push:
-    branches: [feature/hytr-0.4.7, feature/hytr-0.4.8]
+    branches: [main, feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-deb-direct.yml', 'hytr/check_rolling_upgrade.py', 'hytr/check_rolling_upgrade_node.sh', 'hytr/ci_rolling_assets.py']
 permissions:
   contents: read

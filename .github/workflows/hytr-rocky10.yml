@@ -2,7 +2,7 @@ name: HYTR 0.4.7 Rocky 10 native acceptance
 on:
   workflow_dispatch:
   push:
-    branches: [feature/hytr-0.4.7, feature/hytr-0.4.8]
+    branches: [main, feature/hytr-0.4.7, feature/hytr-0.4.8]
     paths: ['.github/workflows/hytr-rocky10.yml', 'experiments/rocky10*', 'hytr/check_rolling_upgrade.py', 'hytr/check_rolling_upgrade_node.sh', 'hytr/ci_rolling_assets.py']
 permissions:
   contents: read
@@ -44,7 +44,7 @@ jobs:
           PYLAB
           docker exec hytr-clean bash /ci/rocky10_install.sh
       - name: Native rolling migration, HTTP/2 recovery, rollback and reapply
-        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/feature/hytr-0.4.8') && steps.image.outcome == 'success' }}
+        if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.ref == 'refs/heads/feature/hytr-0.4.8' || github.ref == 'refs/heads/main')) && steps.image.outcome == 'success' }}
         run: |
           set -euo pipefail
           baseline="$RUNNER_TEMP/0.4.7.sh"

@@ -1,5 +1,14 @@
 # HYTR — доказательная база
 
+## HYTR 0.4.8 · архитектурная приёмка GO
+
+- [Принятая эксплуатационная ревизия и исходные измерения](https://github.com/fLex0id/HyTr/blob/4eda72b776234570522d981d64eebd559f623225/docs/validation/HYTR-048-VM-ACCEPTANCE-2027-01-02.md).
+- [Проверенный кандидат, компонентные контрольные суммы, полная матрица и A1/A5](https://github.com/fLex0id/HyTr/blob/88aa1308b381dd3259b40e995a879500044dc727/docs/validation/HYTR-048-CANDIDATE-2027-01-02.md): зафиксированный промежуточный статус INCONCLUSIVE устранён последующей эксплуатационной проверкой и решением архитектора; оставшиеся ограничения приняты как WAIVER.
+- [Принятое исправление TrustTunnel Server](https://github.com/fLex0id/HyTr/blob/e9f26d2a1dc76af38a4bd7458b053aae34e5f8b2/docs/validation/HYTR-047-UDP-FINAL-2027-01-02.md).
+- [Release Notes 0.4.8](releases/0.4.8.md), [переход и откат](UPGRADE-0.4.8.md). Обязательная окончательная CI-матрица и проверка публичных артефактов привязываются к точной ревизии в [GitHub Release](https://github.com/fLex0id/HyTr/releases/tag/v0.4.8).
+
+Эксплуатационная программа на трёх VM по 2 vCPU закончена: 24/24 основных UDP-позиций, 1008/1008 контрольных проб, A5 при 200 Мбит/с 33,43 → 95,32 Мбит/с при сохраняющихся потерях 52,31% и описанном CPU WAIVER. IPv6/Gecko, раздельные IP, HTTP/2 и независимость пользовательского IPv6 подтверждены фактическими наблюдениями. Дополнительные нагрузочные испытания на VM не требуются при неизменных принятых ELF и коде.
+
 ## HYTR 0.4.7 · функциональная приёмка
 
 [Установщик из CI](https://github.com/fLex0id/HyTr/actions/runs/52401930426/artifacts/18095838913) собран из [e834f284](https://github.com/fLex0id/HyTr/commit/e834f284d76609fabc59c2bfde669a3cfea25ecb). Замороженная ревизия [b0e599b5](https://github.com/fLex0id/HyTr/commit/b0e599b5ac2b6116653f0c1d2ababf48c56a4b97) даёт те же файлы установщика, деинсталлятора и lock. Статус публикации определяется [страницей релизов](https://github.com/fLex0id/HyTr/releases).

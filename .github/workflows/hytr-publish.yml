@@ -14,7 +14,7 @@ jobs:
   publish:
     if: github.repository == 'fLex0id/HyTr' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 75
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -25,6 +25,40 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+      - name: Require all mandatory 0.4.8 runs for this exact main revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $(cat hytr/VERSION) == 0.4.8 ]] || exit 0
+          test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.4.7
+          workflows=(hytr-components.yml hytr-install-check.yml hytr-migration.yml hytr-rocky10.yml hytr-deb-direct.yml hytr-menu-characterization.yml hytr-final-r18.yml)
+          deadline=$((SECONDS + 3600))
+          while :; do
+            test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
+            pending=0
+            : > gated-runs.md
+            for workflow in "${workflows[@]}"; do
+              runs=$(gh api --method GET "repos/$GH_REPO/actions/workflows/$workflow/runs" -f head_sha="$SOURCE_SHA" -f branch=main -f event=push -F per_page=100)
+              exact=$(jq -c --arg sha "$SOURCE_SHA" '[.workflow_runs[] | select(.head_sha == $sha and .head_branch == "main" and .event == "push")]' <<<"$runs")
+              # Fail closed on a red/cancelled run; do not silently accept a skipped check.
+              if jq -e 'any(.[]; .status == "completed" and .conclusion != "success")' <<<"$exact" >/dev/null; then
+                jq -c '.[] | {id,status,conclusion,html_url}' <<<"$exact"
+                echo "Mandatory workflow $workflow failed; publication stopped." >&2
+                exit 1
+              fi
+              if jq -e 'length > 0 and all(.[]; .status == "completed" and .conclusion == "success")' <<<"$exact" >/dev/null; then
+                jq -r --arg name "$workflow" '.[] | "- [\($name) #\(.id)](\(.html_url)): PASS"' <<<"$exact" >> gated-runs.md
+              else
+                echo "Waiting for $workflow on $SOURCE_SHA"
+                pending=1
+              fi
+            done
+            (( pending == 0 )) && break
+            if (( SECONDS >= deadline )); then echo "Missing or incomplete mandatory workflows; publication stopped." >&2; exit 1; fi
+            sleep 25
+          done
+          cat gated-runs.md
       - name: Require exact green candidate and verify package
         shell: bash
         run: |
@@ -45,6 +79,13 @@ jobs:
             echo "83c4c23fddf6c3443067e1158b0b4499e3035abb4110a7576a6a059074d98cda  hytr.sh" | sha256sum -c -
             echo "41e0350c6620a89f8b5f7cd59f648abcef6aefe3b64677e4f648bcf05519ae0a  hytr-uninstall.sh" | sha256sum -c -
             echo "eee801942a8440135ac05f20d46988b68d55726dda0153b79ef2aeb9bd142a2a  components.lock.json" | sha256sum -c -
+          elif [[ "$version" == 0.4.8 ]]; then
+            echo "f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  hytr.sh" | sha256sum -c -
+            echo "41e0350c6620a89f8b5f7cd59f648abcef6aefe3b64677e4f648bcf05519ae0a  hytr-uninstall.sh" | sha256sum -c -
+            echo "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d  components.lock.json" | sha256sum -c -
+            grep -Fx 'HYTR_TT_BUILD=1.3.1-r1' hytr.sh
+            grep -Fx 'HYTR_TT_HASH_X86_64=cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd' hytr.sh
+            grep -Fx 'HYTR_TT_HASH_AARCH64=cda55d494afd75cefdcb39dab8fa5318f2a8bb6698e18254a95f27b8c8a715f8' hytr.sh
           fi
           bash -n hytr.sh
           bash -n hytr-uninstall.sh
@@ -82,6 +123,19 @@ jobs:
           if [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == true ]]; then
             gh release edit "$tag" --draft=false --prerelease --latest=false
           fi
+      - name: Verify the permanent approved TrustTunnel Server component
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ $(cat hytr/VERSION) == 0.4.8 ]] || exit 0
+          tag=hytr-server-v1.3.1-r1
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = c8ec511fbdee83d265d8cfd298d9613c33d86c1f
+          test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false
+          mkdir -p server-verify
+          python3 build/component_registry.py manifest trusttunnel-server > candidate/server-checksums.txt
+          gh release download "$tag" --pattern 'trusttunnel_endpoint-hytr-1.3.1-r1-*' --dir server-verify
+          (cd server-verify; sha256sum -c ../candidate/server-checksums.txt)
+          (cd candidate; sha256sum -c components.lock.json.sha256)
       - name: Publish stable release from exact candidate
         shell: bash
         run: |
@@ -108,6 +162,43 @@ jobs:
           elif [[ "$version" == 0.4.7 ]]; then
             printf '\n' >> release-notes.md
             cat docs/releases/0.4.7.md >> release-notes.md
+          elif [[ "$version" == 0.4.8 ]]; then
+            printf '\n' >> release-notes.md
+            cat docs/releases/0.4.8.md >> release-notes.md
+            printf '\n## Mandatory CI on the exact release revision\n\n- [Main candidate #%s](https://github.com/%s/actions/runs/%s): PASS\n' "$RUN_ID" "$GH_REPO" "$RUN_ID" >> release-notes.md
+            cat gated-runs.md >> release-notes.md
+          fi
+          if [[ "$version" == 0.4.8 ]]; then
+            # Keep the existing public paths, add the approved server/lock manifests.
+            assets=(hytr.sh hytr.sh.sha256 hytr-uninstall.sh hytr-uninstall.sh.sha256 README.md client-checksums.txt hysteria-checksums.txt components.lock.json components.lock.json.sha256 server-checksums.txt)
+            cp candidate/hysteria/hysteria-checksums.txt candidate/hysteria-checksums.txt
+            (cd candidate; sha256sum "${assets[@]}" > SHA256SUMS)
+            assets+=(SHA256SUMS)
+            args=()
+            for asset in "${assets[@]}"; do args+=("candidate/$asset"); done
+            gh release create "$tag" --target "$SOURCE_SHA" --draft --latest=false --title "HYTR $version" --notes-file release-notes.md "${args[@]}"
+            mkdir -p draft-verify
+            gh release download "$tag" --dir draft-verify
+            for asset in "${assets[@]}"; do cmp "candidate/$asset" "draft-verify/$asset"; done
+            (cd draft-verify; sha256sum -c SHA256SUMS; sha256sum -c hytr.sh.sha256; sha256sum -c hytr-uninstall.sh.sha256; sha256sum -c components.lock.json.sha256)
+            # Verify public bytes while 0.4.7 is still stable/Latest. A failure
+            # leaves only a non-Latest prerelease, never a new stable release.
+            gh release edit "$tag" --draft=false --prerelease --latest=false
+            mkdir -p public-verify
+            for asset in "${assets[@]}"; do
+              curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/download/$tag/$asset" -o "public-verify/$asset"
+              cmp "candidate/$asset" "public-verify/$asset"
+            done
+            (cd public-verify; sha256sum -c SHA256SUMS)
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = "$SOURCE_SHA"
+            test "$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)" = "$SOURCE_SHA"
+            test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = v0.4.7
+            gh release edit "$tag" --draft=false --prerelease=false --latest
+            test "$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease')" = false
+            test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$tag"
+            curl -q -fsSL --retry 5 --retry-all-errors --proto '=https' --proto-redir '=https' "https://github.com/$GH_REPO/releases/latest/download/hytr.sh" -o latest-hytr.sh
+            cmp candidate/hytr.sh latest-hytr.sh
+            exit 0
           fi
           gh release create "$tag" --target "$SOURCE_SHA" --draft --title "HYTR $version" --notes-file release-notes.md \
             candidate/hytr.sh candidate/hytr.sh.sha256 candidate/hytr-uninstall.sh candidate/hytr-uninstall.sh.sha256 candidate/README.md candidate/client-checksums.txt candidate/hysteria/hysteria-checksums.txt
