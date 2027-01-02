@@ -1,0 +1,1791 @@
+HYTR 0.4.6 → 0.4.8, 2027-01-02. Lab and public NAT addresses are redacted.
+
+=== install-start.txt ===
+2027-01-02T17:55:14,043164926+03:00
+
+=== exit-update-start.txt ===
+2027-01-02T18:19:34,762850387+03:00
+
+=== exit-update-end.txt ===
+2027-01-02T18:20:52,766157209+03:00
+
+=== gateway-update-start.txt ===
+2027-01-02T18:21:56,868712898+03:00
+
+=== gateway-update-end.txt ===
+2027-01-02T18:24:08,623664984+03:00
+
+=== verify-end.txt ===
+2027-01-02T18:26:51,562718524+03:00
+
+=== restore-start.txt ===
+2027-01-02T18:27:26,713124238+03:00
+
+=== restore-end.txt ===
+2027-01-02T18:28:40,060387627+03:00
+
+=== host-comparison.txt ===
+hy2-rpm baseline=d1e33bd563b3bbdd7dec92fa83b7981f0e4c59efda15d78b02ed7034e4ec77ba restored=d1e33bd563b3bbdd7dec92fa83b7981f0e4c59efda15d78b02ed7034e4ec77ba identical_excluding_timestamp=yes
+hy2-rpm2 baseline=65123255ee49dc8020dbc0b0dcaf579687fb38f16ee5e13c6bc8957c40930b5c restored=65123255ee49dc8020dbc0b0dcaf579687fb38f16ee5e13c6bc8957c40930b5c identical_excluding_timestamp=yes
+hy2-deb baseline=2fb1783bc825f49c153f13df85c330ac6f3609497a0bdca513fc810473467620 restored=2fb1783bc825f49c153f13df85c330ac6f3609497a0bdca513fc810473467620 identical_excluding_timestamp=yes
+
+=== hy2-rpm.latest.txt ===
+https://github.com/fLex0id/HyTr/releases/tag/v0.4.8
+f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  hytr.sh
+
+=== hy2-rpm.046-status.txt ===
+
+$ hytr version
+hytr 0.4.6
+exit=0
+
+$ hytr status
+  │ Вход              gw.rolling-ci.test:18446/UDP · salamander
+  │ Адрес входа       LAB_INGRESS_IPV4
+  │ TrustTunnel       exit.rolling-ci.test:18443 · gw · HTTP/2
+  │ Port hopping      выключен
+
+  Службы и таймеры
+  │ sing-box             ● активно
+  │ trusttunnel-client   ● активно
+  │ tt-watchdog.timer    ● активно
+  │ hytr-cert.timer      ● активно
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess
+UNCONN 0      0      LAB_INGRESS_IPV4:18446      0.0.0.0:*    users:(("sing-box",pid=26102,fd=6))
+
+  Российские сайты напрямую
+  │ Режим                   ○ выключен — всё идёт через туннель
+  │ DNS российских сайтов   Яндекс DoH · напрямую
+  │ Домены .ru .su .рф      да
+  │ IP-адреса России        нет
+  │ Защита заблокированных  да
+  │ Выход через туннель     LAB_NAT_PUBLIC_IPV4
+exit=0
+
+$ hytr components status
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_executable_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_version": "2.14.0-q2048-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "present",
+        "version": "2.14.0"
+      },
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 25421,
+        "service_state": "active",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "running",
+        "version": "2.14.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_executable_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_version": "1.3.0-r2",
+      "installed": {
+        "approval": "approved",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "present",
+        "version": "1.3.0"
+      },
+      "name": "hytr-client",
+      "path": "/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2",
+      "running": {
+        "approval": "approved",
+        "pid": 26013,
+        "service_state": "active",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "running",
+        "version": "1.3.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7",
+      "approved_executable_sha256": null,
+      "approved_version": "1.14.8",
+      "installed": {
+        "approval": "unknown",
+        "sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+        "state": "present",
+        "version": null
+      },
+      "name": "sing-box",
+      "path": "/usr/local/bin/sing-box",
+      "running": {
+        "approval": "unknown",
+        "pid": 26102,
+        "service_state": "active",
+        "sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+        "state": "running",
+        "version": null
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53",
+  "mode": "reverse-hy2",
+  "role": "gateway"
+}
+exit=0
+
+$ hytr components verify
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_executable_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_version": "2.14.0-q2048-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "present",
+        "version": "2.14.0"
+      },
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 25421,
+        "service_state": "active",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "running",
+        "version": "2.14.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_executable_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_version": "1.3.0-r2",
+      "installed": {
+        "approval": "approved",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "present",
+        "version": "1.3.0"
+      },
+      "name": "hytr-client",
+      "path": "/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2",
+      "running": {
+        "approval": "approved",
+        "pid": 26013,
+        "service_state": "active",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "running",
+        "version": "1.3.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "6e8f1df4be5a483351e55a2e6ab24e21b7a2c804d2d787a7899c7a969ee9f9b7",
+      "approved_executable_sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+      "approved_version": "1.14.8",
+      "installed": {
+        "approval": "approved",
+        "sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+        "state": "present",
+        "version": "1.14.8"
+      },
+      "name": "sing-box",
+      "path": "/usr/local/bin/sing-box",
+      "running": {
+        "approval": "approved",
+        "pid": 26102,
+        "service_state": "active",
+        "sha256": "f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c",
+        "state": "running",
+        "version": "1.14.8"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53",
+  "mode": "reverse-hy2",
+  "role": "gateway"
+}
+exit=0
+
+$ hytr transport status
+
+  Межсерверный транспорт
+  reverse-hy2 · gateway
+  │ Обфускация        gecko
+  │ MTU               1120
+  │ Внешний UDP / IPv6 [LAB_GATEWAY_IPV6]:18445
+  │ TrustTunnel       10.77.0.2:18443
+  │ hytr-link-guard   ● работает
+  │ wg-quick@wg-hytr  ● работает
+  │ hytr-transport    ● работает
+  ✓ Link guard
+RawUqZAzZRoqCacLd6cBG8MO84GN4wVzeCdYvabpeTw=	1798902675
+RawUqZAzZRoqCacLd6cBG8MO84GN4wVzeCdYvabpeTw=	80316	43988
+  │ Выход через туннель LAB_NAT_PUBLIC_IPV4
+exit=0
+
+$ hytr monitor status
+  │ Мониторинг        active
+  │ Период (сек)      120
+🖥 HYTR · VPS-1
+🟢 Hysteria2 (sing-box): работает
+🟢 TrustTunnelClient: работает
+🟢 Выход через каскад: доступен (watchdog)
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:12 UTC
+Очередь: 0
+Последний цикл: 2027-01-02 15:12 UTC
+exit=0
+
+$ hytr cert status
+  │ Источник          external
+subject=CN=gw.rolling-ci.test
+issuer=CN=gw.rolling-ci.test
+notBefore=Jan  2 14:57:23 2027 GMT
+notAfter=Jan  4 14:57:23 2027 GMT
+NEXT                        LEFT LAST                        PASSED UNIT            ACTIVATES
+Sat 2027-01-02 18:23:46 MSK 9min Sat 2027-01-02 18:13:41 MSK 5s ago hytr-cert.timer hytr-cert.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+exit=0
+
+$ hytr perf
+
+  Сеть и производительность
+  Роль: gateway; режим: reverse-hy2
+  │ net.core.rmem_max 16777216
+  │ net.core.wmem_max 16777216
+  │ net.core.rmem_default 1048576
+  │ net.core.wmem_default 212992
+  │ net.ipv4.tcp_congestion_control cubic
+  │ net.core.default_qdisc fq_codel
+
+  UDP: накопленные счётчики ядра
+  InDatagrams: 717
+  NoPorts: 0
+  InErrors: 0
+  OutDatagrams: 532
+  RcvbufErrors: 0
+  SndbufErrors: 0
+  Снимите показания до и после теста; важен прирост ошибок, а не абсолютное число.
+
+  Интерфейсы и MTU
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens18            UP             bc:24:11:34:42:2e <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens19            UP             bc:24:11:0c:db:b9 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wg-hytr          UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+4: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none 
+    RX:  bytes packets errors dropped  missed   mcast           
+         86896     233      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+         47376     189      0       0       0       0 
+
+  Фактические UDP-буферы и потери сокетов HYTR
+UNCONN 0      0                                 LAB_INGRESS_IPV4:18446      0.0.0.0:*    users:(("sing-box",pid=26102,fd=6))
+	 skmem:(r0,rb16777216,t0,tb16777216,f0,w0,o0,bl0,d0)
+UNCONN 0      0                                              *:34066            *:*    users:(("hytr-hysteria",pid=25421,fd=6))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)
+UNCONN 0      0      [LAB_GATEWAY_IPV6]:18445         [::]:*    users:(("hytr-hysteria",pid=25421,fd=3))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+
+  TCP TrustTunnel: активные сокеты
+Recv-Q Send-Q Local Address:Port  Peer Address:Port
+0      0          10.77.0.1:59620    10.77.0.2:18443
+	 cubic wscale:9,9 rto:209 rtt:8.19/11.123 ato:41 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:10 bytes_sent:9492 bytes_acked:9493 bytes_received:18106 segs_out:49 segs_in:63 data_segs_out:40 data_segs_in:34 send 10432234bps lastsnd:338 lastrcv:341 lastack:337 pacing_rate 20863512bps delivery_rate 12896600bps delivered:41 app_limited busy:318ms rcv_space:10680 rcv_ssthresh:48640 minrtt:0.741 snd_wnd:58880 rcv_wnd:50176
+  HYTR не ограничивает Echo Request; действует системный firewall.
+  hytr speedtest — загрузка через туннель и напрямую (без участка клиент → VPS-1).
+  Настройки системы не изменены.
+exit=0
+
+Runtime executable SHA256
+hytr-transport 8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e  /proc/25421/exe
+trusttunnel-client 490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826  /proc/26013/exe
+sing-box f2cee371635fc99156d6c86258d9edad03caa36091f62c96eef9817aa7aad48c  /proc/26102/exe
+wireguard-tools v1.0.20250521 - https://git.zx2c4.com/wireguard-tools/
+4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  /usr/local/sbin/hytr
+4: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/none
+
+=== hy2-rpm.final-status.txt ===
+hy2-rpm
+2027-01-02T18:24:36,015725319+03:00
+
+$ hytr version
+hytr 0.4.8
+exit=0
+
+$ hytr status
+  │ Вход              gw.rolling-ci.test:18446/UDP · salamander
+  │ Адрес входа       LAB_INGRESS_IPV4
+  │ TrustTunnel       exit.rolling-ci.test:18443 · gw · HTTP/2
+  │ Port hopping      выключен
+
+  Службы и таймеры
+  │ sing-box             ● активно
+  │ trusttunnel-client   ● активно
+  │ tt-watchdog.timer    ● активно
+  │ hytr-cert.timer      ● активно
+State  Recv-Q Send-Q  Local Address:Port  Peer Address:PortProcess
+UNCONN 0      0      LAB_INGRESS_IPV4:18446      0.0.0.0:*    users:(("sing-box",pid=29388,fd=6))
+
+  Российские сайты напрямую
+  │ Режим                   ○ выключен — всё идёт через туннель
+  │ DNS российских сайтов   Яндекс DoH · напрямую
+  │ Домены .ru .su .рф      да
+  │ IP-адреса России        нет
+  │ Защита заблокированных  да
+  │ Выход через туннель     LAB_NAT_PUBLIC_IPV4
+exit=0
+
+$ hytr components status
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 29347,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_executable_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_version": "1.3.0-r2",
+      "installed": {
+        "approval": "approved",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "present",
+        "version": "1.3.0"
+      },
+      "kind": "patched",
+      "name": "hytr-client",
+      "path": "/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2",
+      "running": {
+        "approval": "approved",
+        "pid": 26013,
+        "service_state": "active",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "running",
+        "version": "1.3.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a",
+      "approved_executable_sha256": null,
+      "approved_version": "1.14.12",
+      "installed": {
+        "approval": "unknown",
+        "sha256": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+        "state": "present",
+        "version": null
+      },
+      "kind": "official",
+      "name": "sing-box",
+      "path": "/usr/local/bin/sing-box",
+      "running": {
+        "approval": "unknown",
+        "pid": 29388,
+        "service_state": "active",
+        "sha256": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+        "state": "running",
+        "version": null
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "gateway"
+}
+exit=0
+
+$ hytr components verify
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 29347,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_executable_sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+      "approved_version": "1.3.0-r2",
+      "installed": {
+        "approval": "approved",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "present",
+        "version": "1.3.0"
+      },
+      "kind": "patched",
+      "name": "hytr-client",
+      "path": "/opt/trusttunnel_client/trusttunnel_client-hytr-1.3.0-r2",
+      "running": {
+        "approval": "approved",
+        "pid": 26013,
+        "service_state": "active",
+        "sha256": "490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826",
+        "state": "running",
+        "version": "1.3.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "46c37c49897680f296d2af2b142ddc02fce6f9db139ffbf51b61389f6c22be2a",
+      "approved_executable_sha256": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+      "approved_version": "1.14.12",
+      "installed": {
+        "approval": "approved",
+        "sha256": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+        "state": "present",
+        "version": "1.14.12"
+      },
+      "kind": "official",
+      "name": "sing-box",
+      "path": "/usr/local/bin/sing-box",
+      "running": {
+        "approval": "approved",
+        "pid": 29388,
+        "service_state": "active",
+        "sha256": "e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c",
+        "state": "running",
+        "version": "1.14.12"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "gateway"
+}
+exit=0
+
+$ hytr transport status
+
+  Межсерверный транспорт
+  reverse-hy2 · gateway
+  │ Обфускация        gecko
+  │ MTU               1120
+  │ Внешний UDP / IPv6 [LAB_GATEWAY_IPV6]:18445
+  │ TrustTunnel       10.77.0.2:18443
+  │ hytr-link-guard   ● работает
+  │ wg-quick@wg-hytr  ● работает
+  │ hytr-transport    ● работает
+  ✓ Link guard
+RawUqZAzZRoqCacLd6cBG8MO84GN4wVzeCdYvabpeTw=	1798903439
+RawUqZAzZRoqCacLd6cBG8MO84GN4wVzeCdYvabpeTw=	275492	160940
+  │ Выход через туннель LAB_NAT_PUBLIC_IPV4
+exit=0
+
+$ hytr monitor status
+  │ Мониторинг        active
+  │ Период (сек)      120
+🖥 HYTR · VPS-1
+🟢 Hysteria2 (sing-box): работает
+🟢 TrustTunnelClient: работает
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:24 UTC
+Очередь: 0
+Последний цикл: 2027-01-02 15:24 UTC
+exit=0
+
+$ hytr cert status
+  │ Источник          external
+subject=CN=gw.rolling-ci.test
+issuer=CN=gw.rolling-ci.test
+notBefore=Jan  2 14:57:23 2027 GMT
+notAfter=Jan  4 14:57:23 2027 GMT
+NEXT                        LEFT LAST                              PASSED UNIT            ACTIVATES
+Sat 2027-01-02 18:26:08 MSK  28s Sat 2027-01-02 18:23:49 MSK 1min 50s ago hytr-cert.timer hytr-cert.service
+
+1 timers listed.
+Pass --all to see loaded but inactive timers, too.
+exit=0
+
+$ hytr perf
+
+  Сеть и производительность
+  Роль: gateway; режим: reverse-hy2
+  │ net.core.rmem_max 16777216
+  │ net.core.wmem_max 16777216
+  │ net.core.rmem_default 1048576
+  │ net.core.wmem_default 212992
+  │ net.ipv4.tcp_congestion_control cubic
+  │ net.core.default_qdisc fq_codel
+
+  UDP: накопленные счётчики ядра
+  InDatagrams: 2034
+  NoPorts: 14
+  InErrors: 0
+  OutDatagrams: 1365
+  RcvbufErrors: 0
+  SndbufErrors: 0
+  Снимите показания до и после теста; важен прирост ошибок, а не абсолютное число.
+
+  Интерфейсы и MTU
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens18            UP             bc:24:11:34:42:2e <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens19            UP             bc:24:11:0c:db:b9 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wg-hytr          UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+4: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none 
+    RX:  bytes packets errors dropped  missed   mcast           
+        281940     729      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+        164524     686      0       0       0       0 
+
+  Фактические UDP-буферы и потери сокетов HYTR
+UNCONN 0      0                                 LAB_INGRESS_IPV4:18446      0.0.0.0:*    users:(("sing-box",pid=29388,fd=6))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+UNCONN 0      0                                      127.0.0.1:1054       0.0.0.0:*    users:(("sing-box",pid=28340,fd=9))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)   
+UNCONN 0      0                                              *:46081            *:*    users:(("hytr-hysteria",pid=29347,fd=6))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)   
+UNCONN 0      0      [LAB_GATEWAY_IPV6]:18445         [::]:*    users:(("hytr-hysteria",pid=29347,fd=3))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+
+  TCP TrustTunnel: активные сокеты
+Recv-Q Send-Q Local Address:Port  Peer Address:Port                                                                                                                                                                                                                                                                                                                                                                                                                                            
+0      0          10.77.0.1:54712    10.77.0.2:18443
+	 cubic wscale:9,9 rto:212 rtt:11.536/15.388 ato:46 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:10 bytes_sent:17035 bytes_acked:17036 bytes_received:35888 segs_out:98 segs_in:96 data_segs_out:74 data_segs_in:63 send 7406380bps lastsnd:744 lastrcv:744 lastack:702 pacing_rate 14811792bps delivery_rate 13780640bps delivered:75 app_limited busy:389ms rcv_space:10680 rcv_ssthresh:48640 minrtt:0.88 snd_wnd:58880 rcv_wnd:48640
+0      0          10.77.0.1:42002    10.77.0.2:18443
+	 cubic wscale:9,9 rto:210 rtt:9.271/12.628 ato:41 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:10 bytes_sent:4904 bytes_acked:4905 bytes_received:7273 segs_out:25 segs_in:25 data_segs_out:17 data_segs_in:15 send 9215834bps lastsnd:391 lastrcv:394 lastack:390 pacing_rate 18430920bps delivery_rate 15189328bps delivered:18 app_limited busy:127ms rcv_space:10680 rcv_ssthresh:60416 minrtt:1.043 snd_wnd:61952 rcv_wnd:60416   
+  HYTR не ограничивает Echo Request; действует системный firewall.
+  hytr speedtest — загрузка через туннель и напрямую (без участка клиент → VPS-1).
+  Настройки системы не изменены.
+exit=0
+
+Runtime executable SHA256
+hytr-transport 365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115  /proc/29347/exe
+trusttunnel-client 490b9208dbee3f193ca7f6b20463ea071a555c1d5cdfc68189ad8eae4033a826  /proc/26013/exe
+sing-box e65b2468a3da341e2e12f0497014d3ce8456d512483f512f4e629721e61ebe0c  /proc/29388/exe
+wireguard-tools v1.0.20250521 - https://git.zx2c4.com/wireguard-tools/
+f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  /usr/local/sbin/hytr
+{"mode":"reverse-hy2","role":"gateway","listener":true,"family":6,"obfs":"gecko","port":18445,"tt_port":18443}
+4: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/none 
+[{"listen":"LAB_INGRESS_IPV4","listen_port":18446,"obfs":"salamander"}]
+upstream_protocol = "http2"
+
+=== hy2-rpm.wireguard-phm.txt ===
+hy2-rpm
+wireguard-tools-1.0.20250521-2.el10.x86_64
+995c6337a60f970ff799812ecf5efe6af17cdbeba6b174971e4af3bac309ac00  /usr/bin/wg
+03d6c674d4e136b36641bab9d6788acee6df2c4971c13e78e6f4e8f23c1abb2c  /usr/bin/wg-quick
+/lib/modules/6.12.0-211.73.1.el10_2.x86_64/kernel/drivers/net/wireguard/wireguard.ko.xz
+{"last_tick":1798903560,"last_peer_sync":1798903440,"reference_period":null}
+
+=== hy2-rpm.update.txt ===
+Загрузить и установить компоненты hysteria2 2.14.1, sing-box 1.14.12? [y/N] y
+░█░█░█░█░█▀▀░▀█▀░█▀▀░█▀▄░▀█▀░█▀█░░░▀▀▄
+░█▀█░░█░░▀▀█░░█░░█▀▀░█▀▄░░█░░█▀█░░░▄▀░
+░▀░▀░░▀░░▀▀▀░░▀░░▀▀▀░▀░▀░▀▀▀░▀░▀░░░▀▀▀
+
+a powerful, lightning fast and censorship resistant proxy
+Aperture Internet Laboratory <https://github.com/apernet>
+
+Version:	v2.14.1
+BuildDate:	2026-12-16T00:32:21Z
+BuildType:	release
+Toolchain:	go1.27.5 linux/amd64
+CommitHash:	9e099131c474a699d2c310bab676d0d717c497f0
+Platform:	linux
+Architecture:	amd64
+Libraries:	quic-go=v0.65.1-0.20261109005002-2895f039137a
+trusttunnel_client 1.3.0
+sing-box version 1.14.12
+
+Environment: go1.26.12 linux/amd64
+Tags: with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme,with_clash_api,with_tailscale,with_cloudflared,with_naive_outbound,with_usbip,with_openvpn,with_openconnect,http2legacy,badlinkname,tfogo_checklinkname0,with_purego
+Revision: 68c269c0f816ab3740a29f8531ba544e56694506
+CGO: disabled
+HYTR: component transaction accepted
+  ✓ Обновлено: 0.4.8
+Connection to LAB_GATEWAY_IPV4 closed.
+
+=== hy2-rpm.repeat.txt ===
+  ✓ Актуальная версия 0.4.8
+Connection to LAB_GATEWAY_IPV4 closed.
+
+=== hy2-rpm.retention.result ===
+hy2-rpm: 14 checksums unchanged, including selected configuration, profiles, credentials, pairing and TLS
+
+=== hy2-rpm.repeat.result ===
+hy2-rpm: PIDs, inodes, mtimes, executable hashes and component generation hashes unchanged
+
+=== hy2-rpm.restore-summary.txt ===
+active
+active
+active
+active
+{"server_version":"19.0.3","min_client_version":"18.0.0-aa"}
+
+=== hy2-rpm2.latest.txt ===
+https://github.com/fLex0id/HyTr/releases/tag/v0.4.8
+f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  hytr.sh
+
+=== hy2-rpm2.046-status.txt ===
+
+$ hytr version
+hytr 0.4.6
+exit=0
+
+$ hytr status
+
+  Сервер exit.rolling-ci.test
+  │ TrustTunnel      ● работает · v1.3.1
+  │ Адрес            exit.rolling-ci.test:18443 (TCP + UDP)
+  │ Пользователи     2 · онлайн 1
+  │ DNS приложений   Cloudflare
+  │ Сертификат       самоподписанный (тест) · 89 дн.
+  │ IPv6 на выходе   выключен (сайты открываются по IPv4)
+
+  Проверки
+  ✓ TrustTunnel работает
+  ✓ Порт 18443: TCP (HTTP/2) и UDP (HTTP/3)
+  ✓ nginx работает (сайт и продление сертификата)
+  ✓ Внутренний HTTPS TrustTunnel: exit.rolling-ci.test:18443
+
+  Подключения
+      ПОЛЬЗОВАТЕЛЬ  СЕССИИ  IP               ТРАФИК ↓ / ↑
+    ● gw            1       10.77.0.1        5.6 КБ / 3.3 КБ
+    ○ fixture       —
+      трафик — с последнего запуска службы
+exit=0
+
+$ hytr components status
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_executable_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_version": "2.14.0-q2048-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "present",
+        "version": "2.14.0"
+      },
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 77300,
+        "service_state": "active",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "running",
+        "version": "2.14.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97",
+      "approved_executable_sha256": null,
+      "approved_version": "1.3.1",
+      "installed": {
+        "approval": "unknown",
+        "sha256": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "state": "present",
+        "version": null
+      },
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "unknown",
+        "pid": 79248,
+        "service_state": "active",
+        "sha256": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "state": "running",
+        "version": null
+      },
+      "verification": "sha256+gpg"
+    }
+  ],
+  "lock_sha256": "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr components verify
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_executable_sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+      "approved_version": "2.14.0-q2048-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "present",
+        "version": "2.14.0"
+      },
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 77300,
+        "service_state": "active",
+        "sha256": "8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e",
+        "state": "running",
+        "version": "2.14.0"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "29fd330eafab37eb8ab668dcbd57aa8f99b46e26b268e5dc9b416a483fadca97",
+      "approved_executable_sha256": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+      "approved_version": "1.3.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "state": "present",
+        "version": "1.3.1"
+      },
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "approved",
+        "pid": 79248,
+        "service_state": "active",
+        "sha256": "70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767",
+        "state": "running",
+        "version": "1.3.1"
+      },
+      "verification": "sha256+gpg"
+    }
+  ],
+  "lock_sha256": "26a14f6ef7d97d40e046bdd9469f69165f6c4e624a0923b332393482bc659b53",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr transport status
+
+  Межсерверный транспорт
+  reverse-hy2 · server
+  │ Обфускация        gecko
+  │ MTU               1120
+  │ Внешний UDP / IPv6 [LAB_GATEWAY_IPV6]:18445
+  │ TrustTunnel       10.77.0.2:18443
+  │ Публичный TrustTunnel нет
+  │ hytr-link-guard   ● работает
+  │ wg-quick@wg-hytr  ● работает
+  │ hytr-transport    ● работает
+  ✓ Link guard
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	1798902675
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	43188	79600
+exit=0
+
+$ hytr monitor status
+  │ Мониторинг        active
+  │ Период (сек)      120
+  │ Центр мониторинга active
+🖥 HYTR · VPS-2
+🟢 TrustTunnel: работает
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:12 UTC
+Ожидает отправки: 1
+Очередь: 1
+Последний цикл: 2027-01-02 15:12 UTC
+exit=0
+
+$ hytr cert status
+  │ Источник          self (тестовый)
+subject=CN=exit.rolling-ci.test
+issuer=CN=exit.rolling-ci.test
+notBefore=Jan  2 14:57:52 2027 GMT
+notAfter=Apr  2 14:57:52 2027 GMT
+exit=0
+
+$ hytr perf
+
+  Сеть и производительность
+  Роль: server; режим: reverse-hy2
+  │ net.core.rmem_max 16777216
+  │ net.core.wmem_max 16777216
+  │ net.core.rmem_default 1048576
+  │ net.core.wmem_default 212992
+  │ net.ipv4.tcp_congestion_control bbr
+  │ net.core.default_qdisc fq_codel
+
+  UDP: накопленные счётчики ядра
+  InDatagrams: 687
+  NoPorts: 1
+  InErrors: 0
+  OutDatagrams: 488
+  RcvbufErrors: 0
+  SndbufErrors: 0
+  Снимите показания до и после теста; важен прирост ошибок, а не абсолютное число.
+
+  Интерфейсы и MTU
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens18            UP             bc:24:11:36:79:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens19            UP             bc:24:11:c4:d7:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+hyu-exit@if2     UP             2e:e5:8b:c2:a0:1b <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wg-hytr          UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none 
+    RX:  bytes packets errors dropped  missed   mcast           
+         43188     171      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+         79600     209      0       0       0       0 
+
+  Фактические UDP-буферы и потери сокетов HYTR
+UNCONN 0      0                              127.0.0.1:51820      0.0.0.0:*    users:(("hytr-hysteria",pid=77300,fd=6))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)   
+UNCONN 0      0                                      *:41427            *:*    users:(("hytr-hysteria",pid=77300,fd=3))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+
+  TCP TrustTunnel: активные сокеты
+Recv-Q Send-Q Local Address:Port  Peer Address:Port
+0      0          10.77.0.2:18443    10.77.0.1:59620
+	 bbr wscale:9,9 rto:204 rtt:3.271/1.936 ato:40 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:33 bytes_sent:12935 bytes_acked:12935 bytes_received:6890 segs_out:40 segs_in:33 data_segs_out:23 data_segs_in:25 bbr:(bw:15485128bps,mrtt:1.192,pacing_gain:2.88672,cwnd_gain:2.88672) send 86197493bps lastsnd:19281 lastrcv:19275 lastack:19275 pacing_rate 110535824bps delivery_rate 15485272bps delivered:24 app_limited busy:41ms rcv_rtt:3 rcv_space:10800 rcv_ssthresh:56832 minrtt:1.192 snd_wnd:54272 rcv_wnd:60416
+  HYTR не ограничивает Echo Request; действует системный firewall.
+  hytr speedtest — загрузка через туннель и напрямую (без участка клиент → VPS-1).
+  Настройки системы не изменены.
+exit=0
+
+Runtime executable SHA256
+hytr-transport 8e525e23ef6edbb94a282577f9f00025e0b52c1daadbdbf9d207bfaa8acb128e  /proc/77300/exe
+trusttunnel 70e0349a55d977f6df8b14e476f8897aa2c1d8d5d441c3cba14f2039b8e35767  /proc/79248/exe
+wireguard-tools v1.0.20250521 - https://git.zx2c4.com/wireguard-tools/
+4287bb802d21d3767bb8a65caa1717a9c7d4cbcb3df84a3c4e62d3abc4c7f9e9  /usr/local/sbin/hytr
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/none
+
+=== hy2-rpm2.final-status.txt ===
+hy2-rpm2
+2027-01-02T18:24:36,009545803+03:00
+
+$ hytr version
+hytr 0.4.8
+exit=0
+
+$ hytr status
+
+  Сервер exit.rolling-ci.test
+  │ TrustTunnel      ● работает · hytr-server-v1.3.1-r1
+  │ Адрес            exit.rolling-ci.test:18443 (TCP + UDP)
+  │ Пользователи     2 · онлайн 1
+  │ DNS приложений   Cloudflare
+  │ Сертификат       самоподписанный (тест) · 89 дн.
+  │ IPv6 на выходе   выключен (сайты открываются по IPv4)
+
+  Проверки
+  ✓ TrustTunnel работает
+  ✓ Порт 18443: TCP (HTTP/2) и UDP (HTTP/3)
+  ✓ nginx работает (сайт и продление сертификата)
+  ✓ Внутренний HTTPS TrustTunnel: exit.rolling-ci.test:18443
+
+  Подключения
+      ПОЛЬЗОВАТЕЛЬ  СЕССИИ  IP               ТРАФИК ↓ / ↑
+    ● gw            1       10.77.0.1        42.5 КБ / 16.7 КБ
+    ○ fixture       —
+      трафик — с последнего запуска службы
+exit=0
+
+$ hytr components status
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 80708,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_executable_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_version": "1.3.1-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "present",
+        "version": "1.3.1"
+      },
+      "kind": "patched",
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "approved",
+        "pid": 80738,
+        "service_state": "active",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "running",
+        "version": "1.3.1"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr components verify
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 80708,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_executable_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_version": "1.3.1-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "present",
+        "version": "1.3.1"
+      },
+      "kind": "patched",
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "approved",
+        "pid": 80738,
+        "service_state": "active",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "running",
+        "version": "1.3.1"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr transport status
+
+  Межсерверный транспорт
+  reverse-hy2 · server
+  │ Обфускация        gecko
+  │ MTU               1120
+  │ Внешний UDP / IPv6 [LAB_GATEWAY_IPV6]:18445
+  │ TrustTunnel       10.77.0.2:18443
+  │ Публичный TrustTunnel нет
+  │ hytr-link-guard   ● работает
+  │ wg-quick@wg-hytr  ● работает
+  │ hytr-transport    ● работает
+  ✓ Link guard
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	1798903439
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	159132	276656
+exit=0
+
+$ hytr monitor status
+  │ Мониторинг        active
+  │ Период (сек)      120
+  │ Центр мониторинга active
+🖥 HYTR · VPS-2
+🟢 TrustTunnel: работает
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:24 UTC
+Ожидает отправки: 1
+Очередь: 1
+Последний цикл: 2027-01-02 15:24 UTC
+exit=0
+
+$ hytr cert status
+  │ Источник          self (тестовый)
+subject=CN=exit.rolling-ci.test
+issuer=CN=exit.rolling-ci.test
+notBefore=Jan  2 14:57:52 2027 GMT
+notAfter=Apr  2 14:57:52 2027 GMT
+exit=0
+
+$ hytr perf
+
+  Сеть и производительность
+  Роль: server; режим: reverse-hy2
+  │ net.core.rmem_max 16777216
+  │ net.core.wmem_max 16777216
+  │ net.core.rmem_default 1048576
+  │ net.core.wmem_default 212992
+  │ net.ipv4.tcp_congestion_control bbr
+  │ net.core.default_qdisc fq_codel
+
+  UDP: накопленные счётчики ядра
+  InDatagrams: 1739
+  NoPorts: 9
+  InErrors: 0
+  OutDatagrams: 1046
+  RcvbufErrors: 0
+  SndbufErrors: 0
+  Снимите показания до и после теста; важен прирост ошибок, а не абсолютное число.
+
+  Интерфейсы и MTU
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens18            UP             bc:24:11:36:79:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens19            UP             bc:24:11:c4:d7:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+hyu-exit@if2     UP             2e:e5:8b:c2:a0:1b <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wg-hytr          UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none 
+    RX:  bytes packets errors dropped  missed   mcast           
+        159132     658      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+        276656     720      0       0       0       0 
+
+  Фактические UDP-буферы и потери сокетов HYTR
+UNCONN 0      0                              127.0.0.1:51820      0.0.0.0:*    users:(("hytr-hysteria",pid=80708,fd=6))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)   
+UNCONN 0      0                                   [::]:59872         [::]:*    users:(("hytr-hysteria",pid=80708,fd=3))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+UNCONN 0      0                                   [::]:51320         [::]:*    users:(("hytr-hysteria",pid=80708,fd=7))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+
+  TCP TrustTunnel: активные сокеты
+Recv-Q Send-Q Local Address:Port  Peer Address:Port                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+0      0          10.77.0.2:18443    10.77.0.1:54712
+	 bbr wscale:9,9 rto:206 rtt:5.702/4.579 ato:42 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:53 bytes_sent:36368 bytes_retrans:525 bytes_acked:35843 bytes_received:16969 segs_out:93 segs_in:96 data_segs_out:62 data_segs_in:72 bbr:(bw:19221584bps,mrtt:0.968,pacing_gain:2.88672,cwnd_gain:2.88672) send 79416345bps lastsnd:1399 lastrcv:1395 lastack:1395 pacing_rate 138342608bps delivery_rate 19221592bps delivered:63 app_limited busy:166ms retrans:0/1 dsack_dups:1 rcv_rtt:2 rcv_space:10800 rcv_ssthresh:58880 minrtt:0.968 snd_wnd:48640 rcv_wnd:58880
+0      0          10.77.0.2:18443    10.77.0.1:42002
+	 bbr wscale:9,9 rto:202 rtt:1.294/0.394 ato:40 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:17 bytes_sent:2355 bytes_acked:2355 bytes_received:2573 segs_out:10 segs_in:14 data_segs_out:7 data_segs_in:7 bbr:(bw:23865544bps,mrtt:0.865,pacing_gain:2.88672,cwnd_gain:2.88672) send 112247295bps lastsnd:1510 lastrcv:1509 lastack:1509 pacing_rate 188550840bps delivery_rate 23865920bps delivered:8 app_limited busy:4ms rcv_rtt:3 rcv_space:10800 rcv_ssthresh:57856 minrtt:0.865 snd_wnd:63488 rcv_wnd:63488                                                  
+  HYTR не ограничивает Echo Request; действует системный firewall.
+  hytr speedtest — загрузка через туннель и напрямую (без участка клиент → VPS-1).
+  Настройки системы не изменены.
+exit=0
+
+Runtime executable SHA256
+hytr-transport 365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115  /proc/80708/exe
+trusttunnel cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd  /proc/80738/exe
+wireguard-tools v1.0.20250521 - https://git.zx2c4.com/wireguard-tools/
+f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  /usr/local/sbin/hytr
+{"mode":"reverse-hy2","role":"server","listener":false,"family":6,"obfs":"gecko","port":18445,"tt_port":18443}
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/none 
+{"peer_received":1798903440,"measurement":{"hysteria":"ok","ingress":"ok","tt":"ok","wg":"ok"},"pending_count":2}
+
+=== hy2-rpm2.wireguard-phm.txt ===
+hy2-rpm2
+wireguard-tools-1.0.20250521-2.el10.x86_64
+995c6337a60f970ff799812ecf5efe6af17cdbeba6b174971e4af3bac309ac00  /usr/bin/wg
+03d6c674d4e136b36641bab9d6788acee6df2c4971c13e78e6f4e8f23c1abb2c  /usr/bin/wg-quick
+/lib/modules/6.12.0-211.73.1.el10_2.x86_64/kernel/drivers/net/wireguard/wireguard.ko.xz
+{"last_tick":1798903560,"last_peer_sync":null,"reference_period":0}
+
+=== hy2-rpm2.update.txt ===
+Загрузить и установить компоненты hysteria2 2.14.1, trusttunnel-server 1.3.1-r1? [y/N] y
+░█░█░█░█░█▀▀░▀█▀░█▀▀░█▀▄░▀█▀░█▀█░░░▀▀▄
+░█▀█░░█░░▀▀█░░█░░█▀▀░█▀▄░░█░░█▀█░░░▄▀░
+░▀░▀░░▀░░▀▀▀░░▀░░▀▀▀░▀░▀░▀▀▀░▀░▀░░░▀▀▀
+
+a powerful, lightning fast and censorship resistant proxy
+Aperture Internet Laboratory <https://github.com/apernet>
+
+Version:	v2.14.1
+BuildDate:	2026-12-16T00:32:21Z
+BuildType:	release
+Toolchain:	go1.27.5 linux/amd64
+CommitHash:	9e099131c474a699d2c310bab676d0d717c497f0
+Platform:	linux
+Architecture:	amd64
+Libraries:	quic-go=v0.65.1-0.20261109005002-2895f039137a
+1.3.1
+HYTR: component transaction accepted
+  ✓ Обновлено: 0.4.8
+Connection to LAB_EXIT_IPV4 closed.
+
+=== hy2-rpm2.repeat.txt ===
+  ✓ Актуальная версия 0.4.8
+Connection to LAB_EXIT_IPV4 closed.
+
+=== hy2-rpm2.retention.result ===
+hy2-rpm2: 10 checksums unchanged, including selected configuration, profiles, credentials, pairing and TLS
+hy2-rpm2: 10 checksums unchanged immediately after update, while the gateway remained 0.4.6
+
+=== hy2-rpm2.repeat.result ===
+hy2-rpm2: PIDs, inodes, mtimes, executable hashes and component generation hashes unchanged
+
+=== hy2-rpm2.restore-summary.txt ===
+active
+active
+active
+active
+{"server_version":"19.0.3","min_client_version":"18.0.0-aa"}
+07f1140cbb395f7ceabb130c6e308bf22c04143d01018e1cf31700fb8c40c650  /etc/nginx/nginx.conf
+
+=== hy2-rpm2.mixed-status.txt ===
+hy2-rpm2
+2027-01-02T18:21:22,653317072+03:00
+
+$ hytr version
+hytr 0.4.8
+exit=0
+
+$ hytr status
+
+  Сервер exit.rolling-ci.test
+  │ TrustTunnel      ● работает · hytr-server-v1.3.1-r1
+  │ Адрес            exit.rolling-ci.test:18443 (TCP + UDP)
+  │ Пользователи     2 · онлайн 1
+  │ DNS приложений   Cloudflare
+  │ Сертификат       самоподписанный (тест) · 89 дн.
+  │ IPv6 на выходе   выключен (сайты открываются по IPv4)
+
+  Проверки
+  ✓ TrustTunnel работает
+  ✓ Порт 18443: TCP (HTTP/2) и UDP (HTTP/3)
+  ✓ nginx работает (сайт и продление сертификата)
+  ✓ Внутренний HTTPS TrustTunnel: exit.rolling-ci.test:18443
+
+  Подключения
+      ПОЛЬЗОВАТЕЛЬ  СЕССИИ  IP               ТРАФИК ↓ / ↑
+    ● gw            1       10.77.0.1        5.6 КБ / 1.8 КБ
+    ○ fixture       —
+      трафик — с последнего запуска службы
+exit=0
+
+$ hytr components status
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 80708,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_executable_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_version": "1.3.1-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "present",
+        "version": "1.3.1"
+      },
+      "kind": "patched",
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "approved",
+        "pid": 80738,
+        "service_state": "active",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "running",
+        "version": "1.3.1"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr components verify
+{
+  "architecture": "linux-x86_64",
+  "components": [
+    {
+      "approved_asset_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_executable_sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+      "approved_version": "2.14.1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "present",
+        "version": "2.14.1"
+      },
+      "kind": "official",
+      "name": "hysteria2",
+      "path": "/usr/local/bin/hytr-hysteria",
+      "running": {
+        "approval": "approved",
+        "pid": 80708,
+        "service_state": "active",
+        "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115",
+        "state": "running",
+        "version": "2.14.1"
+      },
+      "verification": "sha256"
+    },
+    {
+      "approved_asset_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_executable_sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+      "approved_version": "1.3.1-r1",
+      "installed": {
+        "approval": "approved",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "present",
+        "version": "1.3.1"
+      },
+      "kind": "patched",
+      "name": "trusttunnel-server",
+      "path": "/opt/trusttunnel/trusttunnel_endpoint",
+      "running": {
+        "approval": "approved",
+        "pid": 80738,
+        "service_state": "active",
+        "sha256": "cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd",
+        "state": "running",
+        "version": "1.3.1"
+      },
+      "verification": "sha256"
+    }
+  ],
+  "lock_sha256": "78b2d7aae99ca1cc53ea9fdfe03e054140cd080506e4a9b31cbeccc413e68e3d",
+  "mode": "reverse-hy2",
+  "role": "server"
+}
+exit=0
+
+$ hytr transport status
+
+  Межсерверный транспорт
+  reverse-hy2 · server
+  │ Обфускация        gecko
+  │ MTU               1120
+  │ Внешний UDP / IPv6 [LAB_GATEWAY_IPV6]:18445
+  │ TrustTunnel       10.77.0.2:18443
+  │ Публичный TrustTunnel нет
+  │ hytr-link-guard   ● работает
+  │ wg-quick@wg-hytr  ● работает
+  │ hytr-transport    ● работает
+  ✓ Link guard
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	1798903205
+mch31511sEmdDzF7jC/p7paq7whob7l0hhekdaQOyyI=	110644	196144
+exit=0
+
+$ hytr monitor status
+  │ Мониторинг        active
+  │ Период (сек)      120
+  │ Центр мониторинга active
+🖥 HYTR · VPS-2
+🟢 TrustTunnel: работает
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:20 UTC
+Ожидает отправки: 1
+Очередь: 1
+Последний цикл: 2027-01-02 15:20 UTC
+exit=0
+
+$ hytr cert status
+  │ Источник          self (тестовый)
+subject=CN=exit.rolling-ci.test
+issuer=CN=exit.rolling-ci.test
+notBefore=Jan  2 14:57:52 2027 GMT
+notAfter=Apr  2 14:57:52 2027 GMT
+exit=0
+
+$ hytr perf
+
+  Сеть и производительность
+  Роль: server; режим: reverse-hy2
+  │ net.core.rmem_max 16777216
+  │ net.core.wmem_max 16777216
+  │ net.core.rmem_default 1048576
+  │ net.core.wmem_default 212992
+  │ net.ipv4.tcp_congestion_control bbr
+  │ net.core.default_qdisc fq_codel
+
+  UDP: накопленные счётчики ядра
+  InDatagrams: 1379
+  NoPorts: 4
+  InErrors: 0
+  OutDatagrams: 851
+  RcvbufErrors: 0
+  SndbufErrors: 0
+  Снимите показания до и после теста; важен прирост ошибок, а не абсолютное число.
+
+  Интерфейсы и MTU
+lo               UNKNOWN        00:00:00:00:00:00 <LOOPBACK,UP,LOWER_UP> 
+ens18            UP             bc:24:11:36:79:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+ens19            UP             bc:24:11:c4:d7:12 <BROADCAST,MULTICAST,UP,LOWER_UP> 
+hyu-exit@if2     UP             2e:e5:8b:c2:a0:1b <BROADCAST,MULTICAST,UP,LOWER_UP> 
+wg-hytr          UNKNOWN        <POINTOPOINT,NOARP,UP,LOWER_UP> 
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
+    link/none 
+    RX:  bytes packets errors dropped  missed   mcast           
+        116500     491      0       0       0       0 
+    TX:  bytes packets errors dropped carrier collsns           
+        205248     543      0       0       0       0 
+
+  Фактические UDP-буферы и потери сокетов HYTR
+UNCONN 0      0                              127.0.0.1:51820      0.0.0.0:*    users:(("hytr-hysteria",pid=80708,fd=6))
+	 skmem:(r0,rb1048576,t0,tb212992,f4096,w0,o0,bl0,d0)   
+UNCONN 0      0                                   [::]:59872         [::]:*    users:(("hytr-hysteria",pid=80708,fd=3))
+	 skmem:(r0,rb16777216,t0,tb16777216,f4096,w0,o0,bl0,d0)
+
+  TCP TrustTunnel: активные сокеты
+Recv-Q Send-Q Local Address:Port  Peer Address:Port
+0      0          10.77.0.2:18443    10.77.0.1:57512
+	 bbr wscale:9,9 rto:203 rtt:2.872/2.169 ato:40 mss:1068 pmtu:1120 rcvmss:1068 advmss:1068 cwnd:46 bytes_sent:14750 bytes_acked:14750 bytes_received:7995 segs_out:52 segs_in:52 data_segs_out:36 data_segs_in:39 bbr:(bw:29180208bps,mrtt:0.939,pacing_gain:2.88672,cwnd_gain:2.88672) send 136846797bps lastsnd:109 lastrcv:108 lastack:108 pacing_rate 124324240bps delivery_rate 29180320bps delivered:37 app_limited busy:97ms rcv_rtt:2 rcv_space:10800 rcv_ssthresh:60416 minrtt:0.939 snd_wnd:53248 rcv_wnd:60928
+  HYTR не ограничивает Echo Request; действует системный firewall.
+  hytr speedtest — загрузка через туннель и напрямую (без участка клиент → VPS-1).
+  Настройки системы не изменены.
+exit=0
+
+Runtime executable SHA256
+hytr-transport 365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115  /proc/80708/exe
+trusttunnel cae94cb5d98674a76afdc1638676a492415fd50ff9f6c28f0acbd4084de918bd  /proc/80738/exe
+wireguard-tools v1.0.20250521 - https://git.zx2c4.com/wireguard-tools/
+f135f03e6d7a794230cba81840356fda8b61328eb8c918986602c64d55c469ad  /usr/local/sbin/hytr
+{"mode":"reverse-hy2","role":"server","listener":false,"family":6,"obfs":"gecko","port":18445,"tt_port":18443}
+5: wg-hytr: <POINTOPOINT,NOARP,UP,LOWER_UP> mtu 1120 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000\    link/none 
+{"peer_received":1798903205,"measurement":{"cascade":"ok","hysteria":"ok","ingress":"ok","tt":"ok","wg":"ok"},"pending_count":1}
+
+=== hy2-rpm.mixed-control.txt ===
+hytr 0.4.6
+Тест поставлен в очередь центра мониторинга.
+active
+active
+active
+
+=== hy2-rpm.046-gateway-probe.txt ===
+time=2027-01-02T18:13:15,561413519+03:00
+LISTEN 0      128    127.0.0.1:1080  0.0.0.0:*
+hytr rolling upgrade
+ESTAB 0      31     10.77.0.1:59620 10.77.0.2:18443 users:(("trusttunnel_cli",pid=26013,fd=36))
+UNCONN 0      0      [LAB_GATEWAY_IPV6]:18445 [::]:* users:(("hytr-hysteria",pid=25421,fd=3))
+  │ Мониторинг        active
+  │ Период (сек)      120
+🖥 HYTR · VPS-1
+🟢 Hysteria2 (sing-box): работает
+🟢 TrustTunnelClient: работает
+🟢 Выход через каскад: доступен (watchdog)
+🟢 Межсерверный Hysteria2: работает
+🟢 WireGuard: работает
+Наблюдение: 02.01 15:12 UTC
+Очередь: 0
+Последний цикл: 2027-01-02 15:12 UTC
+
+=== hy2-rpm.046-local-hysteria-confirmed.txt ===
+{"phase": "lab-baseline", "kind": "tcp", "index": 0, "success": true, "ms": 27.7, "error": null}
+{"phase": "lab-baseline", "kind": "udp", "index": 0, "success": true, "ms": 7.3, "error": null}
+{"phase": "lab-baseline", "kind": "dns", "index": 0, "success": true, "ms": 117.8, "error": null}
+{"phase": "lab-baseline", "kind": "tcp", "index": 1, "success": true, "ms": 16.4, "error": null}
+{"phase": "lab-baseline", "kind": "udp", "index": 1, "success": true, "ms": 6.9, "error": null}
+{"phase": "lab-baseline", "kind": "dns", "index": 1, "success": true, "ms": 119.7, "error": null}
+{"phase": "lab-baseline", "kind": "tcp", "index": 2, "success": true, "ms": 14.8, "error": null}
+{"phase": "lab-baseline", "kind": "udp", "index": 2, "success": true, "ms": 6.2, "error": null}
+{"phase": "lab-baseline", "kind": "dns", "index": 2, "success": true, "ms": 120.4, "error": null}
+
+=== hy2-rpm.046-udp-retry.txt ===
+{"port": 1080, "attempt": 1, "success": true}
+{"port": 18080, "attempt": 1, "success": true}
+
+=== hy2-rpm2.046-udp-observation.txt ===
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on hyu-exit, link-type EN10MB (Ethernet), snapshot length 262144 bytes
+18:16:42.779022 IP LAB_EGRESS_IPV4.50279 > 93.184.216.34.18083: UDP, length 6
+18:16:42.779409 IP 93.184.216.34.18083 > LAB_EGRESS_IPV4.50279: UDP, length 6
+18:16:42.784376 IP LAB_EGRESS_IPV4.44659 > 93.184.216.34.18083: UDP, length 6
+18:16:42.784467 IP 93.184.216.34.18083 > LAB_EGRESS_IPV4.44659: UDP, length 6
+
+4 packets captured
+4 packets received by filter
+0 packets dropped by kernel
+
+=== hy2-rpm2.origin-egress-route.txt ===
+LAB_EGRESS_IPV4 via 93.184.216.35 dev hyu-app src 93.184.216.34 uid 0 
+    cache 
+hytr rolling upgrade
+Started hyu-origin-http.service - [systemd-run] /usr/bin/python3 /root/hytr-046-to-048/fixture.py.
+93.184.216.35 - - [02/Jan/2027 17:56:44] "GET /marker HTTP/1.1" 200 -
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:12:55] "GET /marker HTTP/1.1" 200 -
+  │ Выход пользователей LAB_EGRESS_IPV4
+table inet hytr_egress {
+	chain input {
+		type filter hook input priority filter - 10; policy accept;
+		ip daddr LAB_EGRESS_IPV4 ct direction reply accept
+		ip daddr LAB_EGRESS_IPV4 ct state related meta l4proto { icmp, ipv6-icmp } accept
+		ip daddr LAB_EGRESS_IPV4 counter packets 0 bytes 0 drop
+	}
+
+	chain source {
+		type nat hook postrouting priority srcnat - 10; policy accept;
+		meta skgid 991 oifname != "lo" ct direction original udp sport 18443 return
+		meta nfproto ipv4 meta skgid 991 oifname != "lo" ct direction original snat ip to LAB_EGRESS_IPV4
+	}
+
+	chain output {
+		type filter hook postrouting priority srcnat + 10; policy accept;
+		meta skgid 991 oifname != "lo" jump user
+		ip saddr LAB_EGRESS_IPV4 counter packets 8 bytes 480 drop
+	}
+
+	chain user {
+		ct direction reply return
+		udp sport 18443 return
+		ip saddr LAB_EGRESS_IPV4 fib saddr type local counter packets 33 bytes 5579 accept
+		counter packets 0 bytes 0 drop
+	}
+}
+
+=== hy2-deb.client-artifact.txt ===
+sing-box.tar.gz: ЦЕЛ
+sing-box: ЦЕЛ
+sing-box version 1.14.12
+
+Environment: go1.26.12 linux/amd64
+Tags: with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_acme,with_clash_api,with_tailscale,with_cloudflared,with_naive_outbound,with_usbip,with_openvpn,with_openconnect,http2legacy,badlinkname,tfogo_checklinkname0,with_purego
+Revision: 68c269c0f816ab3740a29f8531ba544e56694506
+CGO: disabled
+
+=== hy2-deb.046-ingress-reachability.txt ===
+LAB_INGRESS_IPV4 dev ens18 src LAB_CLIENT_IPV4 uid 0 
+    cache 
+PING LAB_INGRESS_IPV4 (LAB_INGRESS_IPV4) 56(84) bytes of data.
+64 bytes from LAB_INGRESS_IPV4: icmp_seq=1 ttl=64 time=0.538 ms
+64 bytes from LAB_INGRESS_IPV4: icmp_seq=2 ttl=64 time=0.493 ms
+
+--- LAB_INGRESS_IPV4 ping statistics ---
+2 packets transmitted, 2 received, 0% packet loss, time 1019ms
+rtt min/avg/max/mdev = 0.493/0.515/0.538/0.022 ms
+
+=== hy2-deb.restore-summary.txt ===
+active
+active
+Apache loopback HTTP 200
+
+=== rolling-outage.txt ===
+2027-01-02T18:25:53,839727769+03:00
+active
+active
+active
+2027-01-02T18:25:59,383415816+03:00
+
+=== rolling-outage.probes.jsonl ===
+{"kind": "tcp", "outcome": "blocked", "detail": "curl=28", "elapsed_ms": 4020.3}
+{"kind": "udp", "outcome": "blocked", "detail": "timeout", "elapsed_ms": 4006.4}
+{"kind": "dns", "outcome": "blocked", "detail": "timeout", "elapsed_ms": 4005.9}
+
+=== rolling-outage.gateway-direct.txt ===
+tcpdump: data link type LINUX_SLL2
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+
+0 packets captured
+1 packet received by filter
+0 packets dropped by kernel
+
+=== rolling-outage.origin.txt ===
+
+
+=== rolling-recovery.txt ===
+2027-01-02T18:26:04,173923501+03:00
+active
+active
+active
+active
+
+=== hy2-rpm2.046-doh-capture.txt ===
+(selected packet headers and capture counters)
+18:19:12.069833 IP LAB_EGRESS_IPV4.51652 > 9.9.9.9.https: tcp 0
+18:19:12.103092 IP 9.9.9.9.https > LAB_EGRESS_IPV4.51652: tcp 0
+18:19:12.103161 IP LAB_EGRESS_IPV4.51652 > 9.9.9.9.https: tcp 0
+18:19:12.106217 IP LAB_EGRESS_IPV4.51652 > 9.9.9.9.https: tcp 1527
+77 packets captured
+77 packets received by filter
+0 packets dropped by kernel
+
+=== mixed.start.txt ===
+2027-01-02T18:21:22,950840871+03:00
+
+=== mixed.probes.jsonl ===
+{"phase": "mixed", "kind": "tcp", "index": 0, "success": true, "ms": 23.5, "error": null}
+{"phase": "mixed", "kind": "udp", "index": 0, "success": true, "ms": 15.8, "error": null}
+{"phase": "mixed", "kind": "dns", "index": 0, "success": true, "ms": 9.4, "error": null}
+{"phase": "mixed", "kind": "tcp", "index": 1, "success": true, "ms": 19.4, "error": null}
+{"phase": "mixed", "kind": "udp", "index": 1, "success": true, "ms": 5.3, "error": null}
+{"phase": "mixed", "kind": "dns", "index": 1, "success": true, "ms": 1.6, "error": null}
+{"phase": "mixed", "kind": "tcp", "index": 2, "success": true, "ms": 18.9, "error": null}
+{"phase": "mixed", "kind": "udp", "index": 2, "success": true, "ms": 5.8, "error": null}
+{"phase": "mixed", "kind": "dns", "index": 2, "success": true, "ms": 119.8, "error": null}
+
+=== mixed.origin.txt ===
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:21:24] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:21:24] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:21:24] "GET /marker HTTP/1.1" 200 -
+
+=== mixed.gateway-direct.txt ===
+tcpdump: data link type LINUX_SLL2
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+
+0 packets captured
+2 packets received by filter
+0 packets dropped by kernel
+
+=== mixed.exit-path.txt ===
+(selected packet headers and capture counters)
+18:21:24.583804 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.59872: UDP, length 292
+18:21:24.585251 ens18 Out IP6 LAB_EXIT_IPV6.59872 > LAB_GATEWAY_IPV6.18445: UDP, length 183
+18:21:24.586860 ens18 Out IP6 LAB_EXIT_IPV6.59872 > LAB_GATEWAY_IPV6.18445: UDP, length 231
+18:21:24.587247 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.59872: UDP, length 32
+18:21:24.585166 hyu-exit Out IP LAB_EGRESS_IPV4.52703 > 93.184.216.34.18083: UDP, length 6
+18:21:24.585711 hyu-exit In  IP 93.184.216.34.18083 > LAB_EGRESS_IPV4.52703: UDP, length 6
+18:21:24.589898 hyu-exit Out IP LAB_EGRESS_IPV4.46132 > 93.184.216.34.18081: tcp 0
+18:21:24.589922 hyu-exit In  IP 93.184.216.34.18081 > LAB_EGRESS_IPV4.46132: tcp 0
+18:21:24.617462 ens18 Out IP LAB_EGRESS_IPV4.53352 > 9.9.9.9.https: tcp 0
+18:21:24.650442 ens18 In  IP 9.9.9.9.https > LAB_EGRESS_IPV4.53352: tcp 0
+18:21:24.650498 ens18 Out IP LAB_EGRESS_IPV4.53352 > 9.9.9.9.https: tcp 0
+18:21:24.653432 ens18 Out IP LAB_EGRESS_IPV4.53352 > 9.9.9.9.https: tcp 1527
+157 packets captured
+159 packets received by filter
+0 packets dropped by kernel
+
+=== final.start.txt ===
+2027-01-02 18:24:35
+
+=== final.probes.jsonl ===
+{"phase": "final", "kind": "tcp", "index": 0, "success": true, "ms": 26.8, "error": null}
+{"phase": "final", "kind": "udp", "index": 0, "success": true, "ms": 17.9, "error": null}
+{"phase": "final", "kind": "dns", "index": 0, "success": true, "ms": 223.4, "error": null}
+{"phase": "final", "kind": "tcp", "index": 1, "success": true, "ms": 22.8, "error": null}
+{"phase": "final", "kind": "udp", "index": 1, "success": true, "ms": 6.3, "error": null}
+{"phase": "final", "kind": "dns", "index": 1, "success": true, "ms": 187.5, "error": null}
+{"phase": "final", "kind": "tcp", "index": 2, "success": true, "ms": 27.4, "error": null}
+{"phase": "final", "kind": "udp", "index": 2, "success": true, "ms": 6.1, "error": null}
+{"phase": "final", "kind": "dns", "index": 2, "success": true, "ms": 119.6, "error": null}
+
+=== final.origin.txt ===
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:24:36] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:24:36] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:24:36] "GET /marker HTTP/1.1" 200 -
+
+=== final.gateway-direct.txt ===
+tcpdump: data link type LINUX_SLL2
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+
+0 packets captured
+1 packet received by filter
+0 packets dropped by kernel
+
+=== final.exit-path.txt ===
+(selected packet headers and capture counters)
+18:24:36.318356 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.51320: UDP, length 292
+18:24:36.318698 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.51320: UDP, length 196
+18:24:36.319097 ens18 Out IP6 LAB_EXIT_IPV6.51320 > LAB_GATEWAY_IPV6.18445: UDP, length 36
+18:24:36.320320 ens18 Out IP6 LAB_EXIT_IPV6.51320 > LAB_GATEWAY_IPV6.18445: UDP, length 306
+18:24:36.319613 ens18 Out IP LAB_EGRESS_IPV4.36594 > 9.9.9.9.https: tcp 0
+18:24:36.319963 hyu-exit Out IP LAB_EGRESS_IPV4.39426 > 93.184.216.34.18083: UDP, length 6
+18:24:36.322064 hyu-exit In  IP 93.184.216.34.18083 > LAB_EGRESS_IPV4.39426: UDP, length 6
+18:24:36.326151 hyu-exit Out IP LAB_EGRESS_IPV4.41072 > 93.184.216.34.18081: tcp 0
+18:24:36.352723 ens18 In  IP 9.9.9.9.https > LAB_EGRESS_IPV4.36594: tcp 0
+18:24:36.352775 ens18 Out IP LAB_EGRESS_IPV4.36594 > 9.9.9.9.https: tcp 0
+18:24:36.364132 ens18 Out IP LAB_EGRESS_IPV4.36594 > 9.9.9.9.https: tcp 1592
+307 packets captured
+321 packets received by filter
+13 packets dropped by kernel
+
+=== recovered-1.start.txt ===
+2027-01-02 18:26:04
+
+=== recovered-1.probes.jsonl ===
+{"phase": "recovered-1", "kind": "tcp", "index": 0, "success": false, "ms": 4016.3, "error": "Command '['curl', '-q', '--noproxy', '', '--proxy', 'socks5h://127.0.0.1:11080', '-fsS', '--max-time', '4', 'http://93.184.216.34:18081/marker']' returned non-zero exit status 28."}
+{"phase": "recovered-1", "kind": "udp", "index": 0, "success": false, "ms": 4005.3, "error": "timed out"}
+{"phase": "recovered-1", "kind": "dns", "index": 0, "success": true, "ms": 11.2, "error": null}
+{"phase": "recovered-1", "kind": "tcp", "index": 1, "success": false, "ms": 4017.5, "error": "Command '['curl', '-q', '--noproxy', '', '--proxy', 'socks5h://127.0.0.1:11080', '-fsS', '--max-time', '4', 'http://93.184.216.34:18081/marker']' returned non-zero exit status 28."}
+{"phase": "recovered-1", "kind": "udp", "index": 1, "success": false, "ms": 4004.8, "error": "timed out"}
+{"phase": "recovered-1", "kind": "dns", "index": 1, "success": true, "ms": 2.0, "error": null}
+{"phase": "recovered-1", "kind": "tcp", "index": 2, "success": true, "ms": 2744.2, "error": null}
+{"phase": "recovered-1", "kind": "udp", "index": 2, "success": true, "ms": 2740.0, "error": null}
+{"phase": "recovered-1", "kind": "dns", "index": 2, "success": true, "ms": 1.8, "error": null}
+
+=== recovered-1.origin.txt ===
+echo LAB_EGRESS_IPV4
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:26:16] "GET /marker HTTP/1.1" 200 -
+
+=== recovered-1.gateway-direct.txt ===
+tcpdump: data link type LINUX_SLL2
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+
+0 packets captured
+1 packet received by filter
+0 packets dropped by kernel
+
+=== recovered-1.exit-path.txt ===
+(selected packet headers and capture counters)
+18:26:14.008016 ens18 Out IP6 LAB_EXIT_IPV6.57944 > LAB_GATEWAY_IPV6.18445: UDP, length 1409
+18:26:14.008064 ens18 Out IP6 LAB_EXIT_IPV6.57944 > LAB_GATEWAY_IPV6.18445: UDP, length 33
+18:26:14.008634 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.57944: UDP, length 1417
+18:26:14.008634 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.57944: UDP, length 32
+18:26:16.401537 hyu-exit Out IP LAB_EGRESS_IPV4.55969 > 93.184.216.34.18083: UDP, length 6
+18:26:16.401614 hyu-exit Out IP LAB_EGRESS_IPV4.34444 > 93.184.216.34.18081: tcp 0
+18:26:16.401662 hyu-exit In  IP 93.184.216.34.18081 > LAB_EGRESS_IPV4.34444: tcp 0
+18:26:16.401723 hyu-exit Out IP LAB_EGRESS_IPV4.34444 > 93.184.216.34.18081: tcp 0
+62 packets captured
+63 packets received by filter
+0 packets dropped by kernel
+
+=== recovered-2.start.txt ===
+2027-01-02 18:26:18
+
+=== recovered-2.probes.jsonl ===
+{"phase": "recovered-2", "kind": "tcp", "index": 0, "success": true, "ms": 22.5, "error": null}
+{"phase": "recovered-2", "kind": "udp", "index": 0, "success": true, "ms": 10.1, "error": null}
+{"phase": "recovered-2", "kind": "dns", "index": 0, "success": true, "ms": 2.7, "error": null}
+{"phase": "recovered-2", "kind": "tcp", "index": 1, "success": true, "ms": 20.2, "error": null}
+{"phase": "recovered-2", "kind": "udp", "index": 1, "success": true, "ms": 4.9, "error": null}
+{"phase": "recovered-2", "kind": "dns", "index": 1, "success": true, "ms": 1.5, "error": null}
+{"phase": "recovered-2", "kind": "tcp", "index": 2, "success": true, "ms": 19.4, "error": null}
+{"phase": "recovered-2", "kind": "udp", "index": 2, "success": true, "ms": 4.8, "error": null}
+{"phase": "recovered-2", "kind": "dns", "index": 2, "success": true, "ms": 1.4, "error": null}
+
+=== recovered-2.origin.txt ===
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:26:20] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:26:20] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+LAB_EGRESS_IPV4 - - [02/Jan/2027 18:26:20] "GET /marker HTTP/1.1" 200 -
+echo LAB_EGRESS_IPV4
+echo LAB_EGRESS_IPV4
+
+=== recovered-2.gateway-direct.txt ===
+tcpdump: data link type LINUX_SLL2
+dropped privs to tcpdump
+tcpdump: verbose output suppressed, use -v[v]... for full protocol decode
+listening on any, link-type LINUX_SLL2 (Linux cooked v2), snapshot length 262144 bytes
+
+0 packets captured
+1 packet received by filter
+0 packets dropped by kernel
+
+=== recovered-2.exit-path.txt ===
+(selected packet headers and capture counters)
+18:26:20.124653 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.57944: UDP, length 340
+18:26:20.125901 ens18 Out IP6 LAB_EXIT_IPV6.57944 > LAB_GATEWAY_IPV6.18445: UDP, length 151
+18:26:20.127183 ens18 Out IP6 LAB_EXIT_IPV6.57944 > LAB_GATEWAY_IPV6.18445: UDP, length 183
+18:26:20.127485 ens18 In  IP6 LAB_GATEWAY_IPV6.18445 > LAB_EXIT_IPV6.57944: UDP, length 32
+18:26:20.127357 hyu-exit Out IP LAB_EGRESS_IPV4.58223 > 93.184.216.34.18083: UDP, length 6
+18:26:20.127626 hyu-exit In  IP 93.184.216.34.18083 > LAB_EGRESS_IPV4.58223: UDP, length 6
+18:26:20.135524 hyu-exit Out IP LAB_EGRESS_IPV4.57988 > 93.184.216.34.18081: tcp 0
+18:26:20.135565 hyu-exit In  IP 93.184.216.34.18081 > LAB_EGRESS_IPV4.57988: tcp 0
+18:26:22.673669 ens18 Out IP LAB_EGRESS_IPV4.51682 > 9.9.9.9.https: tcp 0
+18:26:22.729295 ens18 In  IP 9.9.9.9.https > LAB_EGRESS_IPV4.51682: tcp 0
+18:26:22.729386 ens18 Out IP LAB_EGRESS_IPV4.51682 > 9.9.9.9.https: tcp 0
+18:26:22.729517 ens18 Out IP LAB_EGRESS_IPV4.51682 > 9.9.9.9.https: tcp 0
+131 packets captured
+133 packets received by filter
