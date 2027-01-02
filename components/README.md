@@ -3,6 +3,11 @@
 The registry approves existing release bytes. This directory also preserves
 reviewable source patches; it does not select newly built binaries automatically.
 
+For both TrustTunnel components, see the [patch maintenance and reconsideration
+methodology](../docs/TRUSTTUNNEL-PATCH-MAINTENANCE.md): independent functional
+patch IDs, exact source and evidence references, upstream-first review,
+reproducible builds, and release acceptance criteria.
+
 ## TrustTunnelClient HYTR r2
 
 - Upstream TrustTunnelClient `232f151ea9864849a422666f1ce73ddc1bb4de3a`.
